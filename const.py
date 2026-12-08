@@ -91,14 +91,16 @@ CONNECTION_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="rate_down",
         translation_key="rate_down",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
-        icon="mdi:download-network",
     ),
     SensorEntityDescription(
         key="rate_up",
         translation_key="rate_up",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
-        icon="mdi:upload-network",
     ),
 )
 CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
@@ -107,19 +109,16 @@ CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
         translation_key="connection_state",
         device_class=SensorDeviceClass.ENUM,
         options=list(CONNECTION_STATES),
-        icon="mdi:wan",
     ),
     SensorEntityDescription(
         key="ipv4",
         translation_key="ipv4",
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:ip-network",
     ),
     SensorEntityDescription(
         key="ipv6",
         translation_key="ipv6",
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:ip-network",
     ),
     SensorEntityDescription(
         key="bandwidth_down",
@@ -148,16 +147,15 @@ CONNECTION_SENSORS_KEYS: list[str] = [
 # One per fan: key and name come from the fan reported by the box.
 FAN_SENSOR = SensorEntityDescription(
     key="fan",
+    translation_key="fan",
     native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
     state_class=SensorStateClass.MEASUREMENT,
     entity_category=EntityCategory.DIAGNOSTIC,
-    icon="mdi:fan",
 )
 CALL_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="missed",
         translation_key="missed",
-        icon="mdi:phone-missed",
     ),
 )
 DISK_PARTITION_SENSORS: tuple[SensorEntityDescription, ...] = (
@@ -165,7 +163,6 @@ DISK_PARTITION_SENSORS: tuple[SensorEntityDescription, ...] = (
         key="partition_free_space",
         translation_key="partition_free_space",
         native_unit_of_measurement=PERCENTAGE,
-        icon="mdi:harddisk",
     ),
 )
 
@@ -258,22 +255,25 @@ HOME_NODES_COVERS: dict[str, CoverEntityDescription] = {
     ),
 }
 
-DEVICE_ICONS = {
-    "freebox_delta": "mdi:television-guide",
-    "freebox_hd": "mdi:television-guide",
-    "freebox_mini": "mdi:television-guide",
-    "freebox_player": "mdi:television-guide",
-    "ip_camera": "mdi:cctv",
-    "ip_phone": "mdi:phone-voip",
-    "laptop": "mdi:laptop",
-    "multimedia_device": "mdi:play-network",
-    "nas": "mdi:nas",
-    "networking_device": "mdi:network",
-    "printer": "mdi:printer",
-    "router": "mdi:router-wireless",
-    "smartphone": "mdi:cellphone",
-    "tablet": "mdi:tablet",
-    "television": "mdi:television",
-    "vg_console": "mdi:gamepad-variant",
-    "workstation": "mdi:desktop-tower-monitor",
-}
+# Host types with their own tracker icon (icons.json); others use "other"
+TRACKER_HOST_TYPES = frozenset(
+    {
+        "freebox_delta",
+        "freebox_hd",
+        "freebox_mini",
+        "freebox_player",
+        "ip_camera",
+        "ip_phone",
+        "laptop",
+        "multimedia_device",
+        "nas",
+        "networking_device",
+        "printer",
+        "router",
+        "smartphone",
+        "tablet",
+        "television",
+        "vg_console",
+        "workstation",
+    }
+)

@@ -14,10 +14,13 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, Device
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
-from .const import DEFAULT_DEVICE_NAME, DEVICE_ICONS
+from .const import DEFAULT_DEVICE_NAME, TRACKER_HOST_TYPES
 from .entity import FreeboxEntity
 from .pubsub import TOPIC_HOST_LIST, host_topic
 from .router import FreeboxConfigEntry, FreeboxRouter
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -43,9 +46,10 @@ async def async_setup_entry(
     _add_new_devices()
 
 
-def icon_for_freebox_device(device: dict[str, Any]) -> str:
-    """Icon matching the Freebox host type."""
-    return DEVICE_ICONS.get(device.get("host_type"), "mdi:help-network")
+def tracker_translation_key(device: dict[str, Any]) -> str:
+    """Translation key of a tracker: its host type, for an icon (icons.json)."""
+    host_type = device.get("host_type")
+    return host_type if host_type in TRACKER_HOST_TYPES else "other"
 
 
 class FreeboxDevice(FreeboxEntity, ScannerEntity):
@@ -61,7 +65,7 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
             device.get("primary_name") or ""
         ).strip() or DEFAULT_DEVICE_NAME
         self._attr_name = None  # the tracker is named after its device
-        self._attr_icon = icon_for_freebox_device(device)
+        self._attr_translation_key = tracker_translation_key(device)
 
     @property
     def _device(self) -> dict[str, Any]:

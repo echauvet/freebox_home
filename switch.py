@@ -2,23 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
-from freebox_api.exceptions import InsufficientPermissionsError
-
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import FreeboxHomeCategory
-from .entity import FreeboxEntity, FreeboxHomeEntity
+from .entity import (
+    FreeboxEntity,
+    FreeboxHomeEntity,
+    async_add_node_entities,
+    command_error,
+)
 from .nodes import binary_state, find_endpoint_id
 from .pubsub import TOPIC_WIFI
 from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -30,16 +37,21 @@ async def async_setup_entry(
 
     Shutters are skipped: they are handled by the cover platform.
     """
-    router = entry.runtime_data
-    entities: list[SwitchEntity] = [FreeboxWifiSwitch(router)]
-    entities.extend(
+    async_add_entities([FreeboxWifiSwitch(entry.runtime_data)])
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeSwitch]:
+    """One switch per boolean slot of a node (shutters excepted)."""
+    if node.get("category") == FreeboxHomeCategory.SHUTTER:
+        return []
+    return [
         FreeboxHomeNodeSwitch(router, node, endpoint)
-        for node in router.home_nodes.values()
-        if node.get("category") != FreeboxHomeCategory.SHUTTER
         for endpoint in node.get("show_endpoints") or []
         if endpoint.get("ep_type") == "slot" and endpoint.get("value_type") == "bool"
-    )
-    async_add_entities(entities)
+    ]
 
 
 class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
@@ -96,12 +108,8 @@ class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
         """Switch the Wi-Fi, turning Freebox errors into Home Assistant errors."""
         try:
             await self._router.set_wifi_enabled(enabled)
-        except InsufficientPermissionsError as err:
-            raise HomeAssistantError(
-                f"Home Assistant lacks the Freebox permission to change Wi-Fi: {err}"
-            ) from err
         except FREEBOX_ERRORS as err:
-            raise HomeAssistantError(f"Freebox command failed: {err}") from err
+            raise command_error(err) from err
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable Wi-Fi."""

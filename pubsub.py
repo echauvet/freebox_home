@@ -22,6 +22,8 @@ TOPIC_WIFI = "wifi"
 TOPIC_STORAGE = "storage"
 TOPIC_LAN_PORTS = "lan_ports"  # LAN switch ports: link, speed, traffic
 TOPIC_HOST_LIST = "host_list"  # a new LAN host appeared
+TOPIC_NODE_LIST = "node_list"  # a new home node appeared
+TOPIC_DISK_LIST = "disk_list"  # a new disk partition appeared
 
 
 def node_topic(node_id: int) -> str:

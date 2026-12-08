@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import hmac
 from typing import Any
 
@@ -15,10 +16,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import FreeboxHomeCategory
-from .entity import FreeboxHomeEntity
+from .const import DOMAIN, FreeboxHomeCategory
+from .entity import FreeboxHomeEntity, async_add_node_entities
 from .nodes import alarm_state as freebox_alarm_state, find_endpoint_id
 from .router import FreeboxConfigEntry, FreeboxRouter
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -26,13 +30,17 @@ async def async_setup_entry(
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create one alarm panel per Freebox Home alarm node."""
-    router = entry.runtime_data
-    async_add_entities(
-        FreeboxAlarm(router, node)
-        for node in router.home_nodes.values()
-        if node.get("category") == FreeboxHomeCategory.ALARM
-    )
+    """Create one alarm panel per Freebox Home alarm node, also for new nodes."""
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxAlarm]:
+    """Alarm panel of an alarm node."""
+    if node.get("category") != FreeboxHomeCategory.ALARM:
+        return []
+    return [FreeboxAlarm(router, node)]
 
 
 class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
@@ -91,7 +99,9 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
         if code is None or not hmac.compare_digest(
             str(code).encode(), self._code.encode()
         ):
-            raise ServiceValidationError("Invalid alarm code")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_alarm_code"
+            )
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Disarm."""

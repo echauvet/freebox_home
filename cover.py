@@ -12,6 +12,7 @@ reached for position covers, until the state stops changing otherwise.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.components.cover import (
@@ -24,7 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import HOME_NODES_COVERS, FreeboxHomeCategory
-from .entity import FreeboxHomeEntity
+from .entity import FreeboxHomeEntity, async_add_node_entities
 from .nodes import (
     binary_state,
     find_endpoint_id,
@@ -34,26 +35,27 @@ from .nodes import (
 )
 from .router import FreeboxConfigEntry, FreeboxRouter
 
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create cover entities for shutter, opener and basic shutter nodes."""
-    router = entry.runtime_data
-    entities: list[CoverEntity] = []
-    for node in router.home_nodes.values():
-        category = node.get("category")
-        if category in (FreeboxHomeCategory.SHUTTER, FreeboxHomeCategory.OPENER):
-            entities.append(
-                FreeboxHomeNodeCover(router, node, HOME_NODES_COVERS[category])
-            )
-        elif category == FreeboxHomeCategory.BASIC_SHUTTER:
-            entities.append(
-                FreeboxHomeNodeBasicCover(router, node, HOME_NODES_COVERS[category])
-            )
-    async_add_entities(entities)
+    """Create covers for shutter, opener and basic shutter nodes, also new ones."""
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(router: FreeboxRouter, node: Mapping[str, Any]) -> list[CoverEntity]:
+    """Cover of a shutter, opener or basic shutter node."""
+    category = node.get("category")
+    if category in (FreeboxHomeCategory.SHUTTER, FreeboxHomeCategory.OPENER):
+        return [FreeboxHomeNodeCover(router, node, HOME_NODES_COVERS[category])]
+    if category == FreeboxHomeCategory.BASIC_SHUTTER:
+        return [FreeboxHomeNodeBasicCover(router, node, HOME_NODES_COVERS[category])]
+    return []
 
 
 class FreeboxCoverBase(FreeboxHomeEntity, CoverEntity):

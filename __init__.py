@@ -11,13 +11,21 @@ from datetime import date, datetime
 import logging
 
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
-import voluptuous as vol
 
-from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
+from homeassistant.helpers import (
+    config_validation as cv,
+    entity_registry as er,
+    issue_registry as ir,
+)
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -39,47 +47,48 @@ from .router import (
     get_api,
 )
 from .utilities import is_reboot_due, is_token_refused
-from .validation import FreeboxOptions, sanitize_options, validate_port
+from .validation import FreeboxOptions, sanitize_options
 
 _LOGGER = logging.getLogger(__name__)
 
-# Legacy YAML configuration: imported into a config entry, then deprecated.
-FREEBOX_SCHEMA = vol.Schema(
-    {vol.Required(CONF_HOST): cv.string, vol.Required(CONF_PORT): validate_port}
-)
-
-CONFIG_SCHEMA = vol.Schema(
-    vol.All(
-        cv.deprecated(DOMAIN),
-        {DOMAIN: vol.Schema(vol.All(cv.ensure_list, [FREEBOX_SCHEMA]))},
-    ),
-    extra=vol.ALLOW_EXTRA,
-)
+# Configured from the UI only: a ``freebox_home:`` YAML block is reported.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 REBOOT_STORE_VERSION = 1
+# Home Assistant version from which the deprecated reboot action is removed
+REBOOT_SERVICE_REMOVAL = "2027.6.0"
 # Entries below this minor version still have the unique IDs of version 1
 STABLE_UNIQUE_IDS_MINOR_VERSION = 2
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Import legacy YAML configuration and register the domain services."""
-    for entry_config in config.get(DOMAIN, []):
-        hass.async_create_task(
-            hass.config_entries.flow.async_init(
-                DOMAIN, context={"source": SOURCE_IMPORT}, data=entry_config
-            )
-        )
+    """Register the domain actions."""
 
     async def async_reboot(call: ServiceCall) -> None:
-        """Deprecated service: reboot every configured Freebox."""
-        _LOGGER.warning(
-            "The '%s.%s' service is deprecated: use the 'Reboot Freebox' button instead",
+        """Deprecated action: reboot every configured Freebox.
+
+        Each use raises a repair issue pointing to the reboot button.
+        """
+        ir.async_create_issue(
+            hass,
             DOMAIN,
-            SERVICE_REBOOT,
+            "deprecated_reboot_service",
+            breaks_in_ha_version=REBOOT_SERVICE_REMOVAL,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="deprecated_reboot_service",
         )
         for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.state is ConfigEntryState.LOADED:
+            if entry.state is not ConfigEntryState.LOADED:
+                continue
+            try:
                 await entry.runtime_data.reboot()
+            except FREEBOX_ERRORS as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="action_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
 
     hass.services.async_register(DOMAIN, SERVICE_REBOOT, async_reboot)
     return True
@@ -109,11 +118,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
             isinstance(err, AuthorizationError) and is_token_refused(err)
         ):
             raise ConfigEntryAuthFailed(
-                f"Freebox at {host} refused the application: {err}"
+                translation_domain=DOMAIN,
+                translation_key="auth_failed",
+                translation_placeholders={"host": host, "error": str(err)},
             ) from err
         if isinstance(err, (InvalidTokenError, FreeboxUnreachable, *FREEBOX_ERRORS)):
             raise ConfigEntryNotReady(
-                f"Freebox at {host}:{port} not ready: {err}"
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={
+                    "host": host,
+                    "port": str(port),
+                    "error": str(err),
+                },
             ) from err
         raise
 
@@ -263,3 +280,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> 
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     ).async_remove()
     await async_remove_token(hass, entry.data[CONF_HOST])
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: FreeboxConfigEntry, device: DeviceEntry
+) -> bool:
+    """Allow deleting a device the box no longer reports (stale device).
+
+    The router itself and the devices the box still reports are kept: they
+    would come back at the next update.
+    """
+    return not entry.runtime_data.reports_device(device)

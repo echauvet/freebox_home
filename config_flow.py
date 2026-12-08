@@ -26,6 +26,7 @@ from .open_helper import async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
     async_close_api,
+    async_copy_token,
     async_remove_token,
     async_secure_token,
     get_api,
@@ -254,10 +255,6 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
-        """Import a legacy YAML entry."""
-        return await self.async_step_user(import_data)
-
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
@@ -269,7 +266,65 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         port = properties.get("https_port")
         if not host or not port:
             return self.async_abort(reason="not_supported")
+        try:
+            port = int(port)
+        except (TypeError, ValueError):
+            return self.async_abort(reason="not_supported")
+        # Already configured: follow a port change (it may change on reboot).
+        await self.async_set_unique_id(host)
+        self._abort_if_unique_id_configured(updates={CONF_PORT: port})
         return await self.async_step_user({CONF_HOST: host, CONF_PORT: port})
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the host or port of the box (e.g. a new remote access domain).
+
+        The saved token is reused: it belongs to the box, not to its address.
+        """
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                host = validate_host(user_input[CONF_HOST])
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
+            else:
+                if host != entry.data[CONF_HOST] and any(
+                    other.unique_id == host
+                    for other in self._async_current_entries()
+                    if other.entry_id != entry.entry_id
+                ):
+                    return self.async_abort(reason="already_configured")
+                self._host = host
+                self._port = int(user_input[CONF_PORT])
+                self._registration_name = entry.data.get(CONF_REGISTRATION_NAME)
+                await async_copy_token(self.hass, entry.data[CONF_HOST], host)
+                try:
+                    await async_close_api(await self._async_connect())
+                except Exception as err:  # noqa: BLE001 - mapped to a form error
+                    self._log_error("reconfigure", err)
+                    errors["base"] = self._error_key(err)
+                else:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        unique_id=host,
+                        title=host,
+                        data_updates={CONF_HOST: host, CONF_PORT: self._port},
+                    )
+        current = user_input or entry.data
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_HOST, default=current[CONF_HOST]): str,
+                    vol.Required(CONF_PORT, default=current[CONF_PORT]): _int_in(
+                        PORT_RANGE
+                    ),
+                }
+            ),
+            errors=errors,
+        )
 
 
 class FreeboxOptionsFlowHandler(OptionsFlow):

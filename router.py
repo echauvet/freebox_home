@@ -25,6 +25,7 @@ from contextlib import suppress
 from datetime import timedelta
 import logging
 from pathlib import Path
+import shutil
 import socket
 import time
 from typing import Any
@@ -37,7 +38,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util, slugify
@@ -72,8 +73,10 @@ from .polling import (
 from .pubsub import (
     TOPIC_AVAILABILITY,
     TOPIC_CALLS,
+    TOPIC_DISK_LIST,
     TOPIC_HOST_LIST,
     TOPIC_LAN_PORTS,
+    TOPIC_NODE_LIST,
     TOPIC_STORAGE,
     TOPIC_SYSTEM,
     TOPIC_WIFI,
@@ -202,6 +205,20 @@ async def async_remove_token(hass: HomeAssistant, host: str) -> None:
     await hass.async_add_executor_job(token_path(hass, host).unlink, True)
 
 
+async def async_copy_token(hass: HomeAssistant, old_host: str, new_host: str) -> None:
+    """Reuse the application token of ``old_host`` for ``new_host`` (same box).
+
+    Nothing is copied when there is no token, or one already exists.
+    """
+    source, target = token_path(hass, old_host), token_path(hass, new_host)
+
+    def _copy() -> None:
+        if source.exists() and not target.exists():
+            shutil.copy2(source, target)
+
+    await hass.async_add_executor_job(_copy)
+
+
 async def async_close_api(api: Freepybox) -> None:
     """Log out and close the HTTP session, whatever the state of the box.
 
@@ -262,7 +279,6 @@ class FreeboxRouter:
         self.supports_raid = True
         self.supports_lan_ports = True
         self.home_granted = False
-        self._home_permission_logged = False
 
         self.devices: dict[str, dict[str, Any]] = {}
         self.disks: dict[int, dict[str, Any]] = {}
@@ -477,7 +493,7 @@ class FreeboxRouter:
     # Keys are topics; values are compared to find what changed.
 
     def _snapshot_home(self) -> Snapshot:
-        return {
+        snapshot: Snapshot = {
             node_topic(node_id): (
                 node_id in self.present_node_ids,
                 node.get("label"),  # renamed in the Freebox app
@@ -485,6 +501,8 @@ class FreeboxRouter:
             )
             for node_id, node in self.home_nodes.items()
         }
+        snapshot[TOPIC_NODE_LIST] = frozenset(self.home_nodes)
+        return snapshot
 
     def _snapshot_hosts(self) -> Snapshot:
         snapshot: Snapshot = {
@@ -513,7 +531,14 @@ class FreeboxRouter:
         return {TOPIC_LAN_PORTS: (dict(self.lan_ports), dict(self.lan_port_stats))}
 
     def _snapshot_storage(self) -> Snapshot:
-        return {TOPIC_STORAGE: (dict(self.disks), dict(self.raids))}
+        return {
+            TOPIC_STORAGE: (dict(self.disks), dict(self.raids)),
+            TOPIC_DISK_LIST: frozenset(
+                (disk_id, partition.get("id"))
+                for disk_id, disk in self.disks.items()
+                for partition in disk.get("partitions") or []
+            ),
+        }
 
     @property
     def home_pushed(self) -> bool:
@@ -775,14 +800,8 @@ class FreeboxRouter:
                 _LOGGER.warning("Error checking Freebox permissions: %s", err)
                 return
             self.home_granted = bool((permissions or {}).get("home", False))
+            self._set_home_permission_issue(not self.home_granted)
             if not self.home_granted:
-                if not self._home_permission_logged:
-                    _LOGGER.error(
-                        "Home automation permission not granted: allow 'home' for"
-                        " the Home Assistant application in Freebox OS, then"
-                        " reload the integration"
-                    )
-                    self._home_permission_logged = True
                 return
 
         try:
@@ -808,6 +827,22 @@ class FreeboxRouter:
             if node_id in present and node.get("category") == FreeboxHomeCategory.ALARM:
                 with suppress(*FREEBOX_ERRORS):
                     await self._fetch_node(node_id)
+
+    def _set_home_permission_issue(self, missing: bool) -> None:
+        """Show (or clear) a repair issue while the 'home' permission is missing."""
+        issue_id = f"home_permission_{self.config_entry.entry_id}"
+        if not missing:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="home_permission",
+            translation_placeholders={"host": self._host},
+        )
 
     async def _update_wifi(self) -> None:
         """Refresh the global Wi-Fi state."""
@@ -969,6 +1004,23 @@ class FreeboxRouter:
         await async_close_api(self._api)
 
     # -------------------------------------------------------------- properties
+
+    def reports_device(self, device: dr.DeviceEntry) -> bool:
+        """True when ``device`` is the router or something the box still reports.
+
+        Used to tell stale devices (deletable by the user) from live ones.
+        """
+        identifiers = {
+            str(ident) for domain, ident in device.identifiers if domain == DOMAIN
+        }
+        live = {self.mac, *map(str, self.present_node_ids), *map(str, self.disks)}
+        if identifiers & live:
+            return True
+        hosts = {mac.lower() for mac in self.devices}
+        return any(
+            kind == dr.CONNECTION_NETWORK_MAC and mac.lower() in hosts
+            for kind, mac in device.connections
+        )
 
     @property
     def device_info(self) -> DeviceInfo:

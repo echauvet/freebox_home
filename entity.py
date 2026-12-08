@@ -14,7 +14,7 @@ feature of its device. Unique IDs are built from stable keys (see
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 import logging
 from typing import Any
 
@@ -25,6 +25,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .nodes import (
@@ -34,11 +35,51 @@ from .nodes import (
     node_manufacturer_model,
     node_signature,
 )
-from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, node_topic
-from .router import FREEBOX_ERRORS, FreeboxRouter
+from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, TOPIC_NODE_LIST, node_topic
+from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 from .utilities import lan_port_name
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def command_error(err: Exception) -> HomeAssistantError:
+    """Translated error for a command the box refused or did not answer."""
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=(
+            "missing_permission"
+            if isinstance(err, InsufficientPermissionsError)
+            else "command_failed"
+        ),
+        translation_placeholders={"error": str(err)},
+    )
+
+
+@callback
+def async_add_node_entities(
+    entry: FreeboxConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    build: Callable[[FreeboxRouter, Mapping[str, Any]], Iterable[Entity]],
+) -> None:
+    """Create the entities of each home node: now, then for each new node.
+
+    ``build`` returns the entities of one node for the calling platform.
+    """
+    router = entry.runtime_data
+    known: set[int] = set()
+
+    @callback
+    def _add_new_nodes() -> None:
+        entities: list[Entity] = []
+        for node_id, node in list(router.home_nodes.items()):
+            if node_id not in known:
+                known.add(node_id)
+                entities.extend(build(router, node))
+        if entities:
+            async_add_entities(entities)
+
+    entry.async_on_unload(router.signals.subscribe(TOPIC_NODE_LIST, _add_new_nodes))
+    _add_new_nodes()
 
 
 class FreeboxEntity(Entity):
@@ -177,19 +218,18 @@ class FreeboxHomeEntity(FreeboxEntity):
                 lacks permission, or the box does not answer.
         """
         if endpoint_id is None:
-            raise HomeAssistantError(f"{self.entity_id}: this command is not supported")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_not_supported",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
         # The fast refresh compares with the state *before* the command: the
         # box may report the requested value right away.
         before = node_signature(self.node)
         try:
             await self._router.async_set_endpoint(self._node_id, endpoint_id, value)
-        except InsufficientPermissionsError as err:
-            raise HomeAssistantError(
-                "Home Assistant lacks the Freebox permission to control home"
-                f" devices: {err}"
-            ) from err
         except FREEBOX_ERRORS as err:
-            raise HomeAssistantError(f"Freebox command failed: {err}") from err
+            raise command_error(err) from err
 
         await self._router.async_refresh_node(self._node_id)
         # Always follow the device: what the box reports right after a

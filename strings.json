@@ -25,6 +25,14 @@
       "reauth_confirm": {
         "title": "Reauthenticate Freebox",
         "description": "The Freebox {host} refused the Home Assistant application (token revoked or missing). Click \"Submit\", then accept the request on the Freebox front panel."
+      },
+      "reconfigure": {
+        "title": "Reconfigure the Freebox",
+        "description": "Change the host or port used to reach the Freebox API. The application token is kept; if none exists for this box, accept the request on its front panel.",
+        "data": {
+          "host": "Host",
+          "port": "Port"
+        }
       }
     },
     "error": {
@@ -41,7 +49,8 @@
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "not_supported": "This Freebox cannot be configured automatically",
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
-      "already_in_progress": "[%key:common::config_flow::abort::already_in_progress%]"
+      "already_in_progress": "[%key:common::config_flow::abort::already_in_progress%]",
+      "reconfigure_successful": "Re-configuration was successful"
     }
   },
   "options": {
@@ -118,6 +127,9 @@
       },
       "last_action": {
         "name": "Last action"
+      },
+      "fan": {
+        "name": "{name}"
       }
     },
     "binary_sensor": {
@@ -143,6 +155,45 @@
       "wifi": {
         "name": "Wi-Fi"
       }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Freebox at {host}:{port} is not ready: {error}"
+    },
+    "auth_failed": {
+      "message": "The Freebox at {host} refused the application: {error}"
+    },
+    "action_failed": {
+      "message": "Freebox action failed: {error}"
+    },
+    "command_failed": {
+      "message": "Freebox command failed: {error}"
+    },
+    "missing_permission": {
+      "message": "Home Assistant lacks the Freebox permission for this command (Freebox OS → Access management → Applications): {error}"
+    },
+    "command_not_supported": {
+      "message": "{entity_id}: this command is not supported by the device"
+    },
+    "invalid_alarm_code": {
+      "message": "Invalid alarm code"
+    }
+  },
+  "issues": {
+    "deprecated_reboot_service": {
+      "title": "The freebox_home.reboot action is deprecated",
+      "description": "Replace the `freebox_home.reboot` action in your automations and scripts with a press of the Freebox **Reboot** button entity (`button.press`), then restart Home Assistant to clear this message."
+    },
+    "home_permission": {
+      "title": "Freebox home automation permission missing",
+      "description": "The Freebox at {host} does not let Home Assistant read its home automation devices. In Freebox OS, open **Settings → Access management → Applications**, allow **Home automation and alarm** for Home Assistant, then reload the Freebox Home integration."
+    }
+  },
+  "services": {
+    "reboot": {
+      "name": "Reboot",
+      "description": "Deprecated: reboots every configured Freebox. Use the Reboot button instead."
     }
   }
 }

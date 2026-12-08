@@ -5,6 +5,7 @@ Home nodes (motion, opening, tamper), LAN port links and degraded RAID arrays.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.components.binary_sensor import (
@@ -20,10 +21,18 @@ from .const import (
     RAID_DEGRADED_SENSOR,
     FreeboxHomeCategory,
 )
-from .entity import FreeboxEntity, FreeboxHomeEntity, FreeboxLanPortEntity
+from .entity import (
+    FreeboxEntity,
+    FreeboxHomeEntity,
+    FreeboxLanPortEntity,
+    async_add_node_entities,
+)
 from .nodes import binary_state
 from .pubsub import TOPIC_STORAGE
 from .router import FreeboxConfigEntry, FreeboxRouter
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -46,24 +55,32 @@ async def async_setup_entry(
     entities.extend(
         FreeboxRaidDegradedSensor(router, raid) for raid in router.raids.values()
     )
-    for node in router.home_nodes.values():
-        category = node.get("category")
-        for endpoint in node.get("show_endpoints") or []:
-            if endpoint.get("ep_type") != "signal":
-                continue
-            description: BinarySensorEntityDescription | None = None
-            if endpoint.get("name") == "cover":
-                description = HOME_NODES_BINARY_SENSORS["cover"]
-            elif endpoint.get("name") == "trigger":
-                if category == FreeboxHomeCategory.PIR:
-                    description = HOME_NODES_BINARY_SENSORS["motion"]
-                elif category == FreeboxHomeCategory.DWS:
-                    description = HOME_NODES_BINARY_SENSORS["opening"]
-            if description is not None:
-                entities.append(
-                    FreeboxHomeNodeBinarySensor(router, node, endpoint, description)
-                )
     async_add_entities(entities)
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeBinarySensor]:
+    """Binary sensors of the signal endpoints of a node."""
+    category = node.get("category")
+    entities: list[FreeboxHomeNodeBinarySensor] = []
+    for endpoint in node.get("show_endpoints") or []:
+        if endpoint.get("ep_type") != "signal":
+            continue
+        description: BinarySensorEntityDescription | None = None
+        if endpoint.get("name") == "cover":
+            description = HOME_NODES_BINARY_SENSORS["cover"]
+        elif endpoint.get("name") == "trigger":
+            if category == FreeboxHomeCategory.PIR:
+                description = HOME_NODES_BINARY_SENSORS["motion"]
+            elif category == FreeboxHomeCategory.DWS:
+                description = HOME_NODES_BINARY_SENSORS["opening"]
+        if description is not None:
+            entities.append(
+                FreeboxHomeNodeBinarySensor(router, node, endpoint, description)
+            )
+    return entities
 
 
 class FreeboxHomeNodeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):

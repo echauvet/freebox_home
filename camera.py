@@ -8,6 +8,7 @@ Credentials are never logged.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 import logging
 from typing import Any
 from urllib.parse import quote
@@ -20,7 +21,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import FreeboxHomeCategory
-from .entity import FreeboxHomeEntity
+from .entity import FreeboxHomeEntity, async_add_node_entities
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,18 +29,26 @@ _LOGGER = logging.getLogger(__name__)
 SNAPSHOT_TIMEOUT = 10  # seconds
 
 
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create one camera entity per Freebox Home camera node."""
-    router = entry.runtime_data
-    async_add_entities(
-        FreeboxHomeNodeCamera(router, node)
-        for node in router.home_nodes.values()
-        if node.get("category") == FreeboxHomeCategory.CAMERA
-    )
+    """Create one camera entity per Freebox Home camera node, also for new nodes."""
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeCamera]:
+    """Camera of a camera node."""
+    if node.get("category") != FreeboxHomeCategory.CAMERA:
+        return []
+    return [FreeboxHomeNodeCamera(router, node)]
 
 
 class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
@@ -84,7 +93,9 @@ class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
                 async with session.get(
                     f"http://{ip}/img/snapshot.cgi",
                     params={"size": 4, "quality": 1},
-                    auth=aiohttp.BasicAuth(login, password),
+                    headers={
+                        "Authorization": aiohttp.encode_basic_auth(login, password)
+                    },
                 ) as response:
                     response.raise_for_status()
                     self._last_image = await response.read()

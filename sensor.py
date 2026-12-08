@@ -7,6 +7,7 @@ values (battery level, keyfob last action).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 import logging
 from typing import Any
@@ -17,7 +18,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import UnitOfDataRate, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
@@ -33,7 +34,12 @@ from .const import (
     LAN_PORT_SPEED_SENSOR,
     LAN_PORT_TRAFFIC_SENSORS,
 )
-from .entity import FreeboxEntity, FreeboxHomeEntity, FreeboxLanPortEntity
+from .entity import (
+    FreeboxEntity,
+    FreeboxHomeEntity,
+    FreeboxLanPortEntity,
+    async_add_node_entities,
+)
 from .nodes import (
     as_text,
     find_endpoint,
@@ -41,11 +47,15 @@ from .nodes import (
     partition_free_percent,
     rate_to_kilobytes,
 )
-from .pubsub import TOPIC_CALLS, TOPIC_STORAGE, TOPIC_SYSTEM
+from .pubsub import TOPIC_CALLS, TOPIC_DISK_LIST, TOPIC_STORAGE, TOPIC_SYSTEM
 from .router import FreeboxConfigEntry, FreeboxRouter
 from .utilities import connection_state, lan_port_speed
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -89,23 +99,46 @@ async def async_setup_entry(
     entities.extend(
         FreeboxCallSensor(router, description) for description in CALL_SENSORS
     )
-    entities.extend(
-        FreeboxDiskSensor(router, disk, partition, description)
-        for disk in router.disks.values()
-        for partition in disk.get("partitions") or []
-        for description in DISK_PARTITION_SENSORS
+    _LOGGER.debug("%s: %d router sensor(s)", router.name, len(entities))
+    async_add_entities(entities)
+
+    # Disks and home nodes: now, then each new partition or node
+    known_partitions: set[tuple[Any, Any]] = set()
+
+    @callback
+    def _add_new_partitions() -> None:
+        new: list[SensorEntity] = []
+        for disk in list(router.disks.values()):
+            for partition in disk.get("partitions") or []:
+                if (key := (disk["id"], partition.get("id"))) in known_partitions:
+                    continue
+                known_partitions.add(key)
+                new.extend(
+                    FreeboxDiskSensor(router, disk, partition, description)
+                    for description in DISK_PARTITION_SENSORS
+                )
+        if new:
+            async_add_entities(new)
+
+    entry.async_on_unload(
+        router.signals.subscribe(TOPIC_DISK_LIST, _add_new_partitions)
     )
-    entities.extend(
+    _add_new_partitions()
+    async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeSensor]:
+    """Battery level and keyfob last action of a node."""
+    return [
         FreeboxHomeNodeSensor(
             router, node, endpoint, HOME_NODES_SENSORS[endpoint["name"]]
         )
-        for node in router.home_nodes.values()
         for endpoint in node.get("show_endpoints") or []
         if endpoint.get("ep_type") == "signal"
         and endpoint.get("name") in HOME_NODES_SENSORS
-    )
-    _LOGGER.debug("%s: %d sensor(s)", router.name, len(entities))
-    async_add_entities(entities)
+    ]
 
 
 class FreeboxSensor(FreeboxEntity, SensorEntity):
@@ -154,9 +187,8 @@ class FreeboxFanSensor(FreeboxEntity, SensorEntity):
         """Initialise from the fan reported at startup (id and name vary by model)."""
         super().__init__(router)
         self._fan_id = fan_id
-        self.entity_description = replace(
-            FAN_SENSOR, key=fan_id, name=str(fan.get("name") or fan_id)
-        )
+        self.entity_description = replace(FAN_SENSOR, key=fan_id)
+        self._attr_translation_placeholders = {"name": str(fan.get("name") or fan_id)}
         self._attr_unique_id = f"{router.mac} {fan_id}"
 
     @property

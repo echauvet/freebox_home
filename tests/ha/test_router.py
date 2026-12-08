@@ -1,0 +1,393 @@
+"""Router: helpers, polling loops, pushed events, fast refresh and errors."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+import logging
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from freebox_api import Freepybox
+from freebox_api.exceptions import AuthorizationError, HttpRequestError
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.freebox_home.const import DOMAIN
+from custom_components.freebox_home.polling import HOME_VALUE_EVENT
+from custom_components.freebox_home.router import (
+    async_close_api,
+    async_secure_token,
+    get_api,
+)
+from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.util import dt as dt_util
+
+from .conftest import async_poll
+from .const import HOST, HOST_MAC, MAC, PIR_ID, SHUTTER_ID, SYSTEM_CONFIG
+
+NODEV = HttpRequestError(
+    'Request failed (APIResponse: {"success": false, "error_code": "nodev"})'
+)
+REFUSED_TOKEN = AuthorizationError(
+    'Starting session failed (APIResponse: {"success": false, '
+    '"error_code": "invalid_token"})'
+)
+
+
+def _node(api: MagicMock, node_id: int) -> dict[str, Any]:
+    return next(node for node in api.nodes if node["id"] == node_id)
+
+
+async def test_get_api(hass: HomeAssistant, config_dir: Path) -> None:
+    """The client is named after this machine unless a name is given."""
+    with patch(
+        "custom_components.freebox_home.router.socket.gethostname",
+        return_value="ha-host",
+    ):
+        api = await get_api(hass, HOST)
+    assert isinstance(api, Freepybox)
+    assert api.app_desc["device_name"] == "ha-host"
+    assert api.app_desc["app_id"] == "hass"
+    token_file = Path(api.token_file)
+    assert token_file.parent.is_dir()
+    assert token_file.name == "abcd1234_fbxos_fr.conf"
+
+    api = await get_api(hass, HOST, "Maison")
+    assert api.app_desc["device_name"] == "Maison"
+
+
+async def test_secure_token(hass: HomeAssistant, config_dir: Path) -> None:
+    """The token is made private; a failure is only logged."""
+    token = config_dir / "tokens" / "box.conf"
+    token.parent.mkdir()
+    token.write_text("{}")
+    token.chmod(0o644)
+    api = MagicMock(token_file=str(token))
+    await async_secure_token(hass, api)
+    assert token.stat().st_mode & 0o777 == 0o600
+    assert token.parent.stat().st_mode & 0o777 == 0o700
+
+    with patch.object(Path, "chmod", side_effect=OSError("read-only")):
+        await async_secure_token(hass, api)
+
+
+async def test_close_api() -> None:
+    """Logout for an open session (errors ignored), then the session closes."""
+    session = MagicMock(closed=False, close=AsyncMock())
+    access = MagicMock(session_token="token", post=AsyncMock(side_effect=OSError))
+    api = MagicMock(_access=access, _session=session)
+    await async_close_api(api)
+    access.post.assert_awaited_once_with("login/logout")
+    session.close.assert_awaited_once()
+
+    # Closed already, never opened
+    await async_close_api(MagicMock(_access=None, _session=MagicMock(closed=True)))
+
+
+async def test_bridge_mode(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """In bridge mode only the router is tracked, and hosts are not asked again."""
+    mock_api.lan.get_hosts_list.side_effect = NODEV
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    router = config_entry.runtime_data
+    assert not router.supports_hosts
+    assert list(router.devices) == [MAC]
+    await async_poll(hass, config_entry, "hosts")
+    mock_api.lan.get_hosts_list.assert_awaited_once()
+
+
+async def test_every_request_failing(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Failing data sets are logged: the entry still loads, values unknown."""
+    error = HttpRequestError("busy")
+    for method in (
+        mock_api.lan.get_hosts_list,
+        mock_api.connection.get_status,
+        mock_api.call.get_calls_log,
+        mock_api.storage.get_disks,
+        mock_api.storage.get_raids,
+        mock_api.switch.get_status,
+        mock_api.get_permissions,
+        mock_api.wifi.get_global_config,
+    ):
+        method.side_effect = error
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    router = config_entry.runtime_data
+    assert router.supports_raid
+    # A box refusing the LAN ports from the start does not have them
+    assert not router.supports_lan_ports
+    assert "lan_ports" not in router.poll_intervals
+    assert router.wifi_enabled is None
+    assert hass.states.get("switch.freebox_delta_wi_fi").state == "unknown"
+
+    # Permissions known, then the node list fails
+    mock_api.get_permissions.side_effect = None
+    mock_api.home.get_home_nodes.side_effect = TimeoutError
+    await async_poll(hass, config_entry, "home")
+    assert router.home_granted
+    assert not router.home_nodes
+
+
+async def test_transient_errors_after_startup(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Errors on data already known keep the previous values."""
+    router = init_integration.runtime_data
+    mock_api.storage.get_raids.side_effect = HttpRequestError("busy")
+    mock_api.switch.get_status.side_effect = HttpRequestError("busy")
+    await async_poll(hass, init_integration, "storage", "lan_ports")
+    assert router.supports_raid
+    assert router.supports_lan_ports
+    mock_api.storage.get_raids.side_effect = TimeoutError
+    mock_api.switch.get_status.side_effect = TimeoutError
+    await async_poll(hass, init_integration, "storage", "lan_ports")
+    assert router.raids
+    assert router.lan_ports
+
+    mock_api.storage.get_raids.side_effect = HttpRequestError("Unknown function")
+    await async_poll(hass, init_integration, "storage")
+    assert not router.supports_raid
+
+
+async def test_home_permission_issue(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """A repair issue is shown while the home permission is missing."""
+    mock_api.get_permissions.return_value = {"home": False}
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    issue_id = f"home_permission_{config_entry.entry_id}"
+    issues = ir.async_get(hass)
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+    assert hass.states.get("cover.cuisine") is None
+
+    # Granted in Freebox OS: the issue goes, the devices come
+    mock_api.get_permissions.return_value = {"home": True}
+    await async_poll(hass, config_entry, "home")
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    assert hass.states.get("cover.cuisine") is not None
+
+
+async def test_without_home_automation(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Boxes without home automation never ask for home nodes."""
+    mock_api.system.get_config.return_value = {
+        **SYSTEM_CONFIG,
+        "model_info": {"pretty_name": "Freebox Pop", "has_home_automation": False},
+    }
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    router = config_entry.runtime_data
+    assert "home" not in router.poll_intervals
+    mock_api.home.get_home_nodes.assert_not_awaited()
+
+
+async def test_poll_loop_errors(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An unexpected error is logged once with its trace, until recovery."""
+    mock_api.wifi.get_global_config.side_effect = RuntimeError("bug")
+    await async_poll(hass, init_integration, "wifi")
+    await async_poll(hass, init_integration, "wifi")
+    errors = [
+        record
+        for record in caplog.records
+        if record.levelno == logging.ERROR and "polling wifi" in record.message
+    ]
+    assert len(errors) == 1
+
+    mock_api.wifi.get_global_config.side_effect = None
+    with caplog.at_level(logging.INFO):
+        await async_poll(hass, init_integration, "wifi")
+    assert "Polling wifi works again" in caplog.text
+
+
+async def test_poll_intervals(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Groups also run on their own after their interval."""
+    mock_api.call.get_calls_log.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=301))
+    await async_poll(hass, init_integration)
+    mock_api.call.get_calls_log.assert_awaited()
+
+
+async def test_box_unreachable_then_back(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """While the box is down only the system group polls; it wakes the others back."""
+    mock_api.system.get_config.side_effect = HttpRequestError("down")
+    await async_poll(hass, init_integration, "system")
+    await async_poll(hass, init_integration, "system")
+    mock_api.wifi.get_global_config.reset_mock()
+    await async_poll(hass, init_integration, "wifi")
+    mock_api.wifi.get_global_config.assert_not_awaited()
+
+    mock_api.system.get_config.side_effect = None
+    await async_poll(hass, init_integration, "system")
+    await async_poll(hass, init_integration)
+    mock_api.wifi.get_global_config.assert_awaited()
+
+
+async def test_token_revoked(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A token revoked while running starts reauthentication."""
+    mock_api.system.get_config.side_effect = REFUSED_TOKEN
+    await async_poll(hass, init_integration, "system")
+    await hass.async_block_till_done()
+    assert hass.states.get("cover.cuisine").state == STATE_UNAVAILABLE
+    assert any(
+        flow["context"]["source"] == SOURCE_REAUTH
+        for flow in hass.config_entries.flow.async_progress()
+    )
+
+
+async def test_lan_host_events(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Pushed presence updates the trackers, and creates new ones."""
+    router = init_integration.runtime_data
+    router._on_lan_host_event(
+        "lan_host_l3addr_unreachable", {"l2ident": {"id": HOST_MAC}}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("device_tracker.telephone").state == "not_home"
+
+    # The host's own flag wins over the event name
+    router._on_lan_host_event(
+        "lan_host_l3addr_unreachable",
+        {"l2ident": {"id": HOST_MAC}, "active": True},
+    )
+    router._on_lan_host_event(
+        "lan_host_l3addr_reachable",
+        {"l2ident": {"id": "CC:00:00:00:00:04"}, "primary_name": "Console"},
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("device_tracker.telephone").state == "home"
+    assert hass.states.get("device_tracker.console").state == "home"
+
+    # A host pushed while the list is fetched is fresher than the list
+    async def _hosts_with_event() -> list[dict[str, Any]]:
+        router._on_lan_host_event(
+            "lan_host_l3addr_reachable", {"l2ident": {"id": "CC:00:00:00:00:04"}}
+        )
+        return [{"l2ident": {"id": "CC:00:00:00:00:04"}, "active": False}]
+
+    mock_api.lan.get_hosts_list.side_effect = _hosts_with_event
+    await async_poll(hass, init_integration, "hosts")
+    assert hass.states.get("device_tracker.console").state == "home"
+    mock_api.lan.get_hosts_list.side_effect = None
+
+    # Events without usable host, or about the router: full refresh
+    mock_api.lan.get_hosts_list.reset_mock()
+    router._on_lan_host_event("lan_host_l3addr_reachable", {"l2ident": {"id": MAC}})
+    router._on_lan_host_event("lan_host_l3addr_reachable", "garbage")
+    await async_poll(hass, init_integration)
+    mock_api.lan.get_hosts_list.assert_awaited()
+
+
+async def test_home_events(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A pushed home event refreshes its node; others refresh the list."""
+    router = init_integration.runtime_data
+    router.events.connected = True
+    router._on_events_connection(True)
+    assert not router.home_pushed
+    pir = _node(mock_api, PIR_ID)
+    pir["show_endpoints"][0]["value"] = False
+    mock_api.home.get_home_node.reset_mock()
+    router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
+    # A second event during the refresh: refreshed once more
+    router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
+    assert router.home_pushed
+    await asyncio.gather(*router._node_event_tasks.values())
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.detecteur").state == "on"
+    assert mock_api.home.get_home_node.await_count == 2
+
+    mock_api.home.get_home_nodes.reset_mock()
+    router._on_home_event("home_node_status_changed", {"id": 999})
+    await async_poll(hass, init_integration)
+    mock_api.home.get_home_nodes.assert_awaited()
+
+    router.events.connected = False
+    router._on_events_connection(False)
+    assert not router.home_pushed
+
+
+async def test_node_refresh_errors(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failing node refresh is logged and never raises."""
+    router = init_integration.runtime_data
+    mock_api.home.get_home_node.side_effect = HttpRequestError("busy")
+    await router.async_refresh_node(PIR_ID)
+    mock_api.home.get_home_node.side_effect = RuntimeError("bug")
+    await router.async_refresh_node(PIR_ID)
+    assert "Unexpected error refreshing home node" in caplog.text
+
+
+async def test_nodes_appear_disappear_renamed(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Nodes are added, made unavailable when gone, renamed with the app."""
+    shutter = _node(mock_api, SHUTTER_ID)
+    shutter["label"] = "Cuisine Est"
+    mock_api.nodes.append({"label": "no id"})
+    await async_poll(hass, init_integration, "home")
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SHUTTER_ID)})
+    assert device.name == "Cuisine Est"
+
+    mock_api.nodes.remove(shutter)
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get("cover.cuisine").state == STATE_UNAVAILABLE
+
+
+async def test_fast_refresh(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """After a command the node is followed until the target is reached."""
+    router = init_integration.runtime_data
+    await hass.services.async_call(
+        "cover",
+        "set_cover_position",
+        {"entity_id": "cover.cuisine", "position": 0},
+        blocking=True,
+    )
+    assert router.fast_refresh_node_ids == [SHUTTER_ID]
+    _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 100
+    task = router._fast_refresh_tasks[SHUTTER_ID]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
+    await task
+    await hass.async_block_till_done()
+    assert router.fast_refresh_node_ids == []
+    assert hass.states.get("cover.cuisine").state == "closed"
+
+    # Started without a command: compares with the current state
+    router.start_fast_refresh(PIR_ID)
+    router.start_fast_refresh(PIR_ID)  # restarts
+    assert router.fast_refresh_node_ids == [PIR_ID]
+    router.stop_fast_refresh(PIR_ID)
+    await asyncio.sleep(0)
+    assert router.fast_refresh_node_ids == []

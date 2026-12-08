@@ -4,7 +4,8 @@
             "already_configured": "L'appareil est déjà configuré",
             "not_supported": "Cette Freebox ne peut pas être configurée automatiquement",
             "reauth_successful": "Réauthentification réussie",
-            "already_in_progress": "La configuration est déjà en cours"
+            "already_in_progress": "La configuration est déjà en cours",
+            "reconfigure_successful": "La reconfiguration a réussi"
         },
         "error": {
             "home_permission": "Accordez la permission « Gestion de l'alarme et de la maison »",
@@ -42,6 +43,14 @@
             "reauth_confirm": {
                 "title": "Réauthentifier la Freebox",
                 "description": "La Freebox {host} refuse l'application Home Assistant (jeton révoqué ou absent). Cliquez sur « Valider », puis acceptez la demande sur la façade de la Freebox."
+            },
+            "reconfigure": {
+                "title": "Reconfigurer la Freebox",
+                "description": "Modifiez l'hôte ou le port utilisés pour joindre l'API de la Freebox. Le jeton de l'application est conservé ; s'il n'en existe pas pour cette box, acceptez la demande sur sa façade.",
+                "data": {
+                    "host": "Hôte",
+                    "port": "Port"
+                }
             }
         }
     },
@@ -119,6 +128,9 @@
             },
             "last_action": {
                 "name": "Dernière action"
+            },
+            "fan": {
+                "name": "{name}"
             }
         },
         "binary_sensor": {
@@ -144,6 +156,45 @@
             "wifi": {
                 "name": "Wi-Fi"
             }
+        }
+    },
+    "exceptions": {
+        "cannot_connect": {
+            "message": "La Freebox {host}:{port} n'est pas prête : {error}"
+        },
+        "auth_failed": {
+            "message": "La Freebox {host} a refusé l'application : {error}"
+        },
+        "action_failed": {
+            "message": "L'action Freebox a échoué : {error}"
+        },
+        "command_failed": {
+            "message": "La commande Freebox a échoué : {error}"
+        },
+        "missing_permission": {
+            "message": "Home Assistant n'a pas la permission Freebox nécessaire à cette commande (Freebox OS → Gestion des accès → Applications) : {error}"
+        },
+        "command_not_supported": {
+            "message": "{entity_id} : cette commande n'est pas prise en charge par l'appareil"
+        },
+        "invalid_alarm_code": {
+            "message": "Code d'alarme invalide"
+        }
+    },
+    "issues": {
+        "deprecated_reboot_service": {
+            "title": "L'action freebox_home.reboot est obsolète",
+            "description": "Remplacez l'action `freebox_home.reboot` dans vos automatisations et scripts par un appui sur l'entité bouton **Redémarrer** de la Freebox (`button.press`), puis redémarrez Home Assistant pour effacer ce message."
+        },
+        "home_permission": {
+            "title": "Permission domotique Freebox manquante",
+            "description": "La Freebox {host} n'autorise pas Home Assistant à lire ses appareils domotiques. Dans Freebox OS, ouvrez **Paramètres → Gestion des accès → Applications**, autorisez **Domotique et alarme** pour Home Assistant, puis rechargez l'intégration Freebox Home."
+        }
+    },
+    "services": {
+        "reboot": {
+            "name": "Redémarrer",
+            "description": "Obsolète : redémarre toutes les Freebox configurées. Utilisez plutôt le bouton Redémarrer."
         }
     }
 }

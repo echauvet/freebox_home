@@ -11,11 +11,10 @@ from homeassistant.components.button import (
     ButtonEntityDescription,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .entity import FreeboxEntity
+from .entity import FreeboxEntity, command_error
 from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 
 
@@ -37,11 +36,14 @@ BUTTON_DESCRIPTIONS: tuple[FreeboxButtonEntityDescription, ...] = (
     FreeboxButtonEntityDescription(
         key="mark_calls_as_read",
         translation_key="mark_calls_as_read",
-        icon="mdi:phone-check",
         entity_category=EntityCategory.DIAGNOSTIC,
         async_press=lambda router: router.async_mark_calls_as_read(),
     ),
 )
+
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
@@ -78,4 +80,4 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
         try:
             await self.entity_description.async_press(self._router)
         except FREEBOX_ERRORS as err:
-            raise HomeAssistantError(f"{self.name} failed: {err}") from err
+            raise command_error(err) from err
