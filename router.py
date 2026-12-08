@@ -23,18 +23,15 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from datetime import timedelta
-import json
 import logging
 from pathlib import Path
+import socket
 import time
 from typing import Any
 
 import aiohttp
 from freebox_api import Freepybox
-from freebox_api.api.call import Call
-from freebox_api.api.home import Home
-from freebox_api.api.wifi import Wifi
-from freebox_api.exceptions import AuthorizationError, HttpRequestError, NotOpenError
+from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
@@ -62,6 +59,7 @@ from .fast_refresh import FastRefreshTracker
 from .nodes import as_text, node_signature
 from .polling import (
     CALLS_INTERVAL,
+    HOME_VALUE_EVENT,
     LAN_PORTS_INTERVAL,
     STORAGE_INTERVAL,
     SYSTEM_INTERVAL,
@@ -84,13 +82,15 @@ from .pubsub import (
     host_topic,
     node_topic,
 )
-from .utilities import freebox_model_name, safe_get
+from .utilities import api_error_code, freebox_model_name, is_token_refused, safe_get
 from .validation import FreeboxOptions
 
 _LOGGER = logging.getLogger(__name__)
 
-# Errors meaning "the box did not answer properly"
+# Errors meaning "the box did not answer properly", including a refused login
+# (a refused token is told apart with is_token_refused)
 FREEBOX_ERRORS: tuple[type[Exception], ...] = (
+    AuthorizationError,
     HttpRequestError,
     aiohttp.ClientError,
     asyncio.TimeoutError,
@@ -113,17 +113,30 @@ class FreeboxAuthFailed(FreeboxUnreachable):
     """The box refuses the application token (revoked in Freebox OS)."""
 
 
-def _api_error_code(err: Exception) -> str | None:
-    """Extract ``error_code`` from the JSON payload embedded in an API error message."""
-    message = str(err)
-    start = message.find("{")
-    if start < 0:
-        return None
+async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
+    """System configuration of the box, checked to identify it (``mac``).
+
+    Raises:
+        FreeboxAuthFailed: the application token is refused.
+        FreeboxUnreachable: the box does not answer, refuses the login for
+            another reason (rate limit...), or answers garbage.
+    """
     try:
-        payload = json.loads(message[start:])
-    except ValueError:
-        return None
-    return payload.get("error_code") if isinstance(payload, dict) else None
+        config = await api.system.get_config()
+    except AuthorizationError as err:
+        if is_token_refused(err):
+            raise FreeboxAuthFailed(
+                f"Freebox refused the application token: {err}"
+            ) from err
+        raise FreeboxUnreachable(f"Freebox login failed: {err}") from err
+    except FREEBOX_ERRORS as err:
+        raise FreeboxUnreachable(f"Error communicating with Freebox: {err}") from err
+    except (KeyError, ValueError) as err:
+        # Malformed JSON, or a reply without "success"
+        raise FreeboxUnreachable(f"Unexpected answer from Freebox: {err!r}") from err
+    if not isinstance(config, Mapping) or not config.get("mac"):
+        raise FreeboxUnreachable("Unexpected answer from Freebox (no system data)")
+    return config
 
 
 async def get_hosts_list_if_supported(
@@ -140,7 +153,7 @@ async def get_hosts_list_if_supported(
     try:
         hosts = await fbx_api.lan.get_hosts_list()
     except HttpRequestError as err:
-        if _api_error_code(err) == "nodev":
+        if api_error_code(err) == "nodev":
             _LOGGER.warning("Hosts list not supported (bridge mode?)")
             return False, []
         raise
@@ -165,15 +178,23 @@ def token_path(hass: HomeAssistant, host: str) -> Path:
     )
 
 
-async def get_api(hass: HomeAssistant, host: str) -> Freepybox:
-    """Create the Freepybox client of ``host`` (not opened yet)."""
+async def get_api(
+    hass: HomeAssistant, host: str, registration_name: str | None = None
+) -> Freepybox:
+    """Create the Freepybox client of ``host`` (not opened yet).
+
+    ``registration_name`` is the name shown for the application in Freebox
+    OS; it defaults to the host name of this machine. It is descriptive only:
+    a saved token stays valid when it changes.
+    """
     token_file = token_path(hass, host)
     await hass.async_add_executor_job(
         lambda: token_file.parent.mkdir(
             mode=TOKEN_DIR_MODE, parents=True, exist_ok=True
         )
     )
-    return Freepybox(APP_DESC, token_file, API_VERSION)
+    app_desc = {**APP_DESC, "device_name": registration_name or socket.gethostname()}
+    return Freepybox(app_desc, token_file, API_VERSION)
 
 
 async def async_remove_token(hass: HomeAssistant, host: str) -> None:
@@ -251,7 +272,9 @@ class FreeboxRouter:
         # disappears keeps its last data (entities must not crash) but its
         # entities become unavailable.
         self.present_node_ids: set[int] = set()
+        # Temperatures by sensor id, and their names (they vary by model)
         self.sensors_temperature: dict[str, Any] = {}
+        self.temperature_names: dict[str, str] = {}
         self.sensors_connection: dict[str, Any] = {}
         # Fans by id: {"id", "name", "value" (rpm)}
         self.fans: dict[str, dict[str, Any]] = {}
@@ -269,7 +292,6 @@ class FreeboxRouter:
         self._api_lock = asyncio.Lock()
         self._background_tasks: list[asyncio.Task] = []
         self._wake: dict[str, asyncio.Event] = {}
-        self._node_event_refreshes: set[int] = set()
         self._failing_groups: set[str] = set()
         # When the last pushed event of each LAN host was received
         self._host_event_at: dict[str, float] = {}
@@ -279,8 +301,12 @@ class FreeboxRouter:
             self._on_home_event,
             self._on_events_connection,
         )
-        # A home automation event was pushed on the current connection
+        # A home endpoint value change was pushed on the current connection
         self._home_event_seen = False
+        # Nodes refreshed after a pushed event, and those with another event
+        # received during that refresh (refreshed once more afterwards)
+        self._node_event_tasks: dict[int, asyncio.Task] = {}
+        self._node_event_pending: set[int] = set()
 
         self.signals = PubSub()
         # False while the box does not answer: every entity is unavailable.
@@ -290,15 +316,14 @@ class FreeboxRouter:
 
     # -------------------------------------------------------------------- setup
 
-    async def async_setup(self) -> None:
+    async def async_setup(self, syst_datas: Mapping[str, Any]) -> None:
         """Read every data set once, before the entities are created.
 
-        Raises:
-            FreeboxUnreachable: if the box does not answer. A failing
-                secondary request is only logged.
+        ``syst_datas`` is the system configuration the router was built from
+        (see :func:`async_get_system_config`). A failing request is logged:
+        the entities of its data set start empty or unknown.
         """
         async with self._api_lock:
-            syst_datas = await self._get_system_config()
             await self._update_device_trackers()
             await self._update_system(syst_datas)
             await self._update_calls()
@@ -323,34 +348,6 @@ class FreeboxRouter:
             hw_version=self.hw_version,
         )
         self.device_id = device.id
-
-    async def _get_system_config(self) -> Mapping[str, Any]:
-        """System configuration of the box.
-
-        Raises:
-            FreeboxAuthFailed: the application token is refused.
-            FreeboxUnreachable: the box does not answer, or answers garbage.
-        """
-        try:
-            config = await self._api.system.get_config()
-        except AuthorizationError as err:
-            raise FreeboxAuthFailed(
-                f"Freebox refused the application token: {err}"
-            ) from err
-        except NotOpenError as err:
-            raise FreeboxUnreachable(f"Freebox connection is closed: {err}") from err
-        except FREEBOX_ERRORS as err:
-            raise FreeboxUnreachable(
-                f"Error communicating with Freebox: {err}"
-            ) from err
-        except (KeyError, ValueError) as err:
-            # Malformed JSON, or a reply without "success"
-            raise FreeboxUnreachable(
-                f"Unexpected answer from Freebox: {err!r}"
-            ) from err
-        if not isinstance(config, Mapping):
-            raise FreeboxUnreachable("Unexpected answer from Freebox (not JSON)")
-        return config
 
     # ------------------------------------------------------ background updates
 
@@ -449,10 +446,13 @@ class FreeboxRouter:
             if not self.available and name != "system":
                 continue  # the system group detects the return of the box
             async with self._api_lock:
-                before = snapshot()
-                try:
-                    await update()
-                except Exception:  # a loop must survive any error
+                try:  # a loop must survive any error
+                    before = snapshot()
+                    try:
+                        await update()
+                    finally:  # publish what a partial update changed
+                        self.signals.publish_all(changed_keys(before, snapshot()))
+                except Exception:
                     # Full trace once, then quiet until the group recovers:
                     # the home group runs every few seconds.
                     if name not in self._failing_groups:
@@ -464,7 +464,6 @@ class FreeboxRouter:
                     if name in self._failing_groups:
                         self._failing_groups.discard(name)
                         _LOGGER.info("Polling %s works again", name)
-                self.signals.publish_all(changed_keys(before, snapshot()))
 
     def _wake_group(self, name: str) -> None:
         """Poll a group now instead of waiting for its interval.
@@ -531,7 +530,7 @@ class FreeboxRouter:
     async def _poll_system(self) -> None:
         """System data; also tells whether the box is reachable at all."""
         try:
-            syst_datas = await self._get_system_config()
+            syst_datas = await async_get_system_config(self._api)
         except FreeboxAuthFailed as err:
             if self.available:
                 _LOGGER.error("%s: reauthentication needed", err)
@@ -582,27 +581,41 @@ class FreeboxRouter:
         self.signals.publish(host_topic(mac), *((TOPIC_HOST_LIST,) if is_new else ()))
 
     def _on_home_event(self, event: str, result: Any) -> None:
-        """A home automation event: refresh the node it names, or the list."""
-        if not self._home_event_seen:
-            _LOGGER.info("The Freebox pushes home events: home polling relaxed")
+        """A home automation event: refresh the node it names, or the list.
+
+        Home polling is only relaxed once endpoint value changes (sensor
+        triggers) are pushed: other home events do not cover them.
+        """
+        if event == HOME_VALUE_EVENT and not self._home_event_seen:
+            _LOGGER.info("The Freebox pushes home value changes: polling relaxed")
             self._home_event_seen = True
         node_id = event_node_id(result)
         if node_id is None or node_id not in self.home_nodes:
             self._wake_group("home")
             return
-        if node_id in self._node_event_refreshes:
-            return  # a refresh of this node is already pending
-        self._node_event_refreshes.add(node_id)
-
-        async def _refresh() -> None:
-            try:
-                await self.async_refresh_node(node_id)
-            finally:
-                self._node_event_refreshes.discard(node_id)
-
-        self.config_entry.async_create_background_task(
-            self.hass, _refresh(), f"{DOMAIN} event refresh node {node_id}"
+        if node_id in self._node_event_tasks:
+            # Refresh in progress: it may read the state from before this
+            # event, so refresh once more when it ends.
+            self._node_event_pending.add(node_id)
+            return
+        self._node_event_tasks[node_id] = (
+            self.config_entry.async_create_background_task(
+                self.hass,
+                self._refresh_node_after_events(node_id),
+                f"{DOMAIN} event refresh node {node_id}",
+            )
         )
+
+    async def _refresh_node_after_events(self, node_id: int) -> None:
+        """Refresh a node until no event arrived during the last refresh."""
+        try:
+            while True:
+                self._node_event_pending.discard(node_id)
+                await self.async_refresh_node(node_id)
+                if node_id not in self._node_event_pending:
+                    return
+        finally:
+            self._node_event_tasks.pop(node_id, None)
 
     async def _update_device_trackers(self) -> None:
         """Refresh LAN hosts, plus a synthetic entry for the router itself.
@@ -638,8 +651,10 @@ class FreeboxRouter:
     async def _update_system(self, syst_datas: Mapping[str, Any]) -> None:
         """Refresh temperatures, connection rates and router attributes."""
         for sensor in syst_datas.get("sensors") or []:
-            if "name" in sensor:
-                self.sensors_temperature[sensor["name"]] = sensor.get("value")
+            if "id" in sensor:
+                sensor_id = str(sensor["id"])
+                self.sensors_temperature[sensor_id] = sensor.get("value")
+                self.temperature_names[sensor_id] = str(sensor.get("name") or sensor_id)
         # Fan speeds; ids and names vary between models (none on some).
         for fan in syst_datas.get("fans") or []:
             if "id" in fan:
@@ -820,6 +835,9 @@ class FreeboxRouter:
         except FREEBOX_ERRORS as err:
             _LOGGER.debug("Error refreshing home node %s: %s", node_id, err)
             return
+        except Exception:  # runs in background tasks: log, never raise
+            _LOGGER.exception("Unexpected error refreshing home node %s", node_id)
+            return
         if node_signature(self.home_nodes.get(node_id)) != before:
             self.signals.publish(node_topic(node_id))
 
@@ -828,17 +846,24 @@ class FreeboxRouter:
         node_id: int,
         stop_when_stable: bool = True,
         is_done: Callable[[], bool] | None = None,
+        initial_signature: tuple | None = None,
     ) -> None:
         """Poll one node every ``temp_refresh_interval`` seconds until done.
 
-        The stop rule is :class:`~.fast_refresh.FastRefreshTracker`. Starting
-        it again for the same node restarts it. Requests never overlap.
+        The stop rule is :class:`~.fast_refresh.FastRefreshTracker`;
+        ``initial_signature`` is the node state before the command (default:
+        the current one). Starting it again for the same node restarts it.
+        Requests never overlap.
         """
         self.stop_fast_refresh(node_id)
+        if initial_signature is None:
+            initial_signature = node_signature(self.home_nodes.get(node_id))
         self._fast_refresh_tasks[node_id] = (
             self.config_entry.async_create_background_task(
                 self.hass,
-                self._fast_refresh_loop(node_id, stop_when_stable, is_done),
+                self._fast_refresh_loop(
+                    node_id, stop_when_stable, is_done, initial_signature
+                ),
                 f"{DOMAIN} fast refresh node {node_id}",
             )
         )
@@ -854,22 +879,18 @@ class FreeboxRouter:
         if task is not None and not task.done():
             task.cancel()
 
-    def stop_all_fast_refresh(self) -> None:
-        """Cancel every fast refresh."""
-        for node_id in list(self._fast_refresh_tasks):
-            self.stop_fast_refresh(node_id)
-
     async def _fast_refresh_loop(
         self,
         node_id: int,
         stop_when_stable: bool,
         is_done: Callable[[], bool] | None,
+        initial_signature: tuple,
     ) -> None:
         """Poll one node until the tracker gives a stop reason."""
         tracker = FastRefreshTracker(
             started=time.monotonic(),
             duration=self.options.temp_refresh_duration,
-            initial_signature=node_signature(self.home_nodes.get(node_id)),
+            initial_signature=initial_signature,
             stop_when_stable=stop_when_stable,
             no_change_timeout=FAST_REFRESH_NO_CHANGE_TIMEOUT,
             is_done=is_done,
@@ -929,11 +950,22 @@ class FreeboxRouter:
         self._wake_group("wifi")
 
     async def close(self) -> None:
-        """Stop background work and close the API session."""
-        self.stop_all_fast_refresh()
-        for task in self._background_tasks:
-            task.cancel()
+        """Stop background work, wait for it to end, then close the API session.
+
+        Waiting matters: a task blocked on the request lock would otherwise
+        resume on a closed session.
+        """
+        tasks = [
+            *self._background_tasks,
+            *self._fast_refresh_tasks.values(),
+            *self._node_event_tasks.values(),
+        ]
         self._background_tasks.clear()
+        self._fast_refresh_tasks.clear()
+        self._node_event_tasks.clear()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await async_close_api(self._api)
 
     # -------------------------------------------------------------- properties
@@ -957,18 +989,3 @@ class FreeboxRouter:
     def sensors(self) -> dict[str, Any]:
         """Temperature and connection sensor values, by key."""
         return {**self.sensors_temperature, **self.sensors_connection}
-
-    @property
-    def call(self) -> Call:
-        """Call API."""
-        return self._api.call
-
-    @property
-    def wifi(self) -> Wifi:
-        """Wi-Fi API."""
-        return self._api.wifi
-
-    @property
-    def home(self) -> Home:
-        """Home automation API."""
-        return self._api.home

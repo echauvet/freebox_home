@@ -57,9 +57,10 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
         self._mac = mac
         self._topics = (host_topic(mac),)
         device = router.devices[mac]
-        self._attr_name = (
+        self._host_name = (
             device.get("primary_name") or ""
         ).strip() or DEFAULT_DEVICE_NAME
+        self._attr_name = None  # the tracker is named after its device
         self._attr_icon = icon_for_freebox_device(device)
 
     @property
@@ -80,7 +81,7 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
             return DeviceInfo(connections=connections)
         return DeviceInfo(
             connections=connections,
-            name=self._attr_name,
+            name=self._host_name,
             via_device_id=self._router.device_id,
         )
 

@@ -9,7 +9,6 @@
             "unknown": "Beklenmeyen hata",
             "home_permission": "Ev ve Alarm için izin ver",
             "camera_permission": "Kamera için izin ver",
-            "provisioning_permission": "Sağlama için izin ver",
             "settings_permission": "Ayarlar için izin ver",
             "invalid_token": "Home Assistant jetonunu sildiniz, lütfen yapılandırmanızı temizleyin"
         },

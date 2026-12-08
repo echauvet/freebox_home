@@ -4,15 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import socket
 from typing import Any
 
-import aiohttp
 from freebox_api import Freepybox
-from freebox_api.exceptions import (
-    AuthorizationError,
-    HttpRequestError,
-    InvalidTokenError,
-)
+from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import voluptuous as vol
 
 from homeassistant.config_entries import (
@@ -25,15 +21,17 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import DOMAIN, FreeboxHomeCategory
+from .const import CONF_REGISTRATION_NAME, DOMAIN, FreeboxHomeCategory
 from .open_helper import async_open_freebox
 from .router import (
+    FREEBOX_ERRORS,
     async_close_api,
     async_remove_token,
     async_secure_token,
     get_api,
     get_hosts_list_if_supported,
 )
+from .utilities import is_token_refused
 from .validation import (
     CONF_ALARM_CODE,
     CONF_REBOOT_INTERVAL_DAYS,
@@ -62,11 +60,14 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     """Set up a Freebox: host/port, then authorisation on the box, then permissions."""
 
     VERSION = 1
+    # 2: unique IDs built from stable keys (see migration.py)
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialise the flow."""
         self._host: str = ""
         self._port: int = DEFAULT_PORT
+        self._registration_name: str | None = None
 
     @staticmethod
     @callback
@@ -109,7 +110,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
         The caller must close it with :func:`~.router.async_close_api`.
         """
-        fbx = await get_api(self.hass, self._host)
+        fbx = await get_api(self.hass, self._host, self._registration_name)
         try:
             await async_open_freebox(self.hass, fbx, self._host, self._port)
             await async_secure_token(self.hass, fbx)
@@ -125,17 +126,23 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
             return "invalid_token"
         if isinstance(err, AuthorizationError):
             return "register_failed"
-        if isinstance(err, (HttpRequestError, aiohttp.ClientError, TimeoutError)):
+        if isinstance(err, FREEBOX_ERRORS):  # after the refused logins above
             return "cannot_connect"
         return "unknown"
 
     async def async_step_link(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Request an application token: the user must accept it on the box."""
-        if user_input is None:
-            return self.async_show_form(step_id="link")
+        """Request an application token: the user must accept it on the box.
 
+        The form also asks for the name the application gets in Freebox OS.
+        """
+        if user_input is None:
+            return self._show_link_form()
+
+        self._registration_name = (
+            str(user_input.get(CONF_REGISTRATION_NAME) or "").strip() or None
+        )
         try:
             fbx = await self._async_connect()
             try:
@@ -145,13 +152,30 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                 await async_close_api(fbx)
         except Exception as err:  # noqa: BLE001 - mapped to a form error
             self._log_error("link", err)
-            return self.async_show_form(
-                step_id="link", errors={"base": self._error_key(err)}
-            )
+            if isinstance(err, AuthorizationError) and is_token_refused(err):
+                # A token saved earlier and revoked since: drop it, so that
+                # submitting again shows a new request on the box.
+                await async_remove_token(self.hass, self._host)
+            return self._show_link_form({"base": self._error_key(err)})
 
         if (freebox_config.get("model_info") or {}).get("has_home_automation"):
             return await self.async_step_permissions()
         return self._create_entry()
+
+    def _show_link_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        """Link form, with the registration name (default: this host name)."""
+        return self.async_show_form(
+            step_id="link",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_REGISTRATION_NAME,
+                        default=self._registration_name or socket.gethostname(),
+                    ): str
+                }
+            ),
+            errors=errors or {},
+        )
 
     def _log_error(self, step: str, err: Exception) -> None:
         """Log a failed step: with a traceback only when unexpected."""
@@ -195,9 +219,10 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
     def _create_entry(self) -> ConfigFlowResult:
         """Create the entry, titled after the host."""
-        return self.async_create_entry(
-            title=self._host, data={CONF_HOST: self._host, CONF_PORT: self._port}
-        )
+        data: dict[str, Any] = {CONF_HOST: self._host, CONF_PORT: self._port}
+        if self._registration_name:
+            data[CONF_REGISTRATION_NAME] = self._registration_name
+        return self.async_create_entry(title=self._host, data=data)
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
@@ -205,6 +230,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         """The box refused the application token (or it is missing)."""
         self._host = entry_data[CONF_HOST]
         self._port = entry_data[CONF_PORT]
+        self._registration_name = entry_data.get(CONF_REGISTRATION_NAME)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(

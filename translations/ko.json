@@ -9,7 +9,6 @@
             "unknown": "예상치 못한 오류가 발생했습니다",
             "home_permission": "홈 및 알람 권한 허용",
             "camera_permission": "카메라 권한 허용",
-            "provisioning_permission": "프로비저닝 권한 허용",
             "settings_permission": "설정 권한 허용",
             "invalid_token": "Home Assistant 토큰을 삭제했습니다. 구성을 지워주세요"
         },

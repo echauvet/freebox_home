@@ -9,7 +9,6 @@
             "unknown": "Neznana napaka: poskusite pozneje",
             "home_permission": "Dovolite dovoljenja za Dom in Alarm",
             "camera_permission": "Dovolite dovoljenja za Kamero",
-            "provisioning_permission": "Dovolite dovoljenja za Zagotavljanje",
             "settings_permission": "Dovolite dovoljenja za Nastavitve",
             "invalid_token": "Izbrisali ste žeton Home Assistant, počistite svojo konfiguracijo"
         },

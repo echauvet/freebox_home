@@ -9,7 +9,6 @@
             "unknown": "Unerwarteter Fehler",
             "home_permission": "Berechtigung für Heimautomation und Alarmsystem",
             "camera_permission": "Berechtigung für Kamerazugriff",
-            "provisioning_permission": "Berechtigung für Gerätebereitstellung",
             "settings_permission": "Berechtigung zum Ändern von Freebox-Einstellungen",
             "invalid_token": "Sie haben das Home Assistant-Token gelöscht, bitte löschen Sie Ihre Konfiguration"
         },

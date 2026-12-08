@@ -7,7 +7,6 @@ of Home Assistant imports so it can be unit tested.
 from __future__ import annotations
 
 import enum
-import socket
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -47,8 +46,10 @@ APP_DESC = {
     "app_id": "hass",
     "app_name": "Home Assistant",
     "app_version": "0.109",
-    "device_name": socket.gethostname(),
 }
+# Name shown for the application in Freebox OS (``device_name``); defaults to
+# the host name of the Home Assistant machine.
+CONF_REGISTRATION_NAME = "registration_name"
 API_VERSION = "v6"
 
 PLATFORMS = [
@@ -67,13 +68,12 @@ class FreeboxHomeCategory(enum.StrEnum):
     """Freebox Home node categories handled by the integration."""
 
     ALARM = "alarm"
+    BASIC_SHUTTER = "basic_shutter"
     CAMERA = "camera"
     DWS = "dws"
-    IOHOME = "iohome"
-    KFB = "kfb"
     OPENER = "opener"
     PIR = "pir"
-    RTS = "rts"
+    SHUTTER = "shutter"
 
 
 DEFAULT_DEVICE_NAME = "Unknown device"
@@ -82,47 +82,48 @@ DEFAULT_DEVICE_NAME = "Unknown device"
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
 
-# Router sensors. Here and below, unless stated otherwise, the description
-# *name* is part of the unique_id: never rename it.
+# Entity descriptions. Unique IDs are built from the *key*: never change a key.
+# Names come from ``translation_key`` (``entity`` in translations/*.json);
+# ``name=None`` gives the entity the name of its device.
+
+# Router sensors
 CONNECTION_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="rate_down",
-        name="Freebox download speed",
+        translation_key="rate_down",
         native_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
         icon="mdi:download-network",
     ),
     SensorEntityDescription(
         key="rate_up",
-        name="Freebox upload speed",
+        translation_key="rate_up",
         native_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
         icon="mdi:upload-network",
     ),
 )
-# Connection state, addresses and line bandwidth. Unlike the rate sensors
-# above, their unique_id is built from the *key*.
 CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="state",
-        name="Freebox connection state",
+        translation_key="connection_state",
         device_class=SensorDeviceClass.ENUM,
         options=list(CONNECTION_STATES),
         icon="mdi:wan",
     ),
     SensorEntityDescription(
         key="ipv4",
-        name="Freebox IPv4 address",
+        translation_key="ipv4",
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:ip-network",
     ),
     SensorEntityDescription(
         key="ipv6",
-        name="Freebox IPv6 address",
+        translation_key="ipv6",
         entity_category=EntityCategory.DIAGNOSTIC,
         icon="mdi:ip-network",
     ),
     SensorEntityDescription(
         key="bandwidth_down",
-        name="Freebox download bandwidth",
+        translation_key="bandwidth_down",
         device_class=SensorDeviceClass.DATA_RATE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.BITS_PER_SECOND,
@@ -132,7 +133,7 @@ CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDescription(
         key="bandwidth_up",
-        name="Freebox upload bandwidth",
+        translation_key="bandwidth_up",
         device_class=SensorDeviceClass.DATA_RATE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.BITS_PER_SECOND,
@@ -144,6 +145,7 @@ CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
 CONNECTION_SENSORS_KEYS: list[str] = [
     desc.key for desc in (*CONNECTION_SENSORS, *CONNECTION_INFO_SENSORS)
 ]
+# One per fan: key and name come from the fan reported by the box.
 FAN_SENSOR = SensorEntityDescription(
     key="fan",
     native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
@@ -154,24 +156,23 @@ FAN_SENSOR = SensorEntityDescription(
 CALL_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="missed",
-        name="Freebox missed calls",
+        translation_key="missed",
         icon="mdi:phone-missed",
     ),
 )
 DISK_PARTITION_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="partition_free_space",
-        name="Free space",
+        translation_key="partition_free_space",
         native_unit_of_measurement=PERCENTAGE,
         icon="mdi:harddisk",
     ),
 )
 
-# LAN switch ports and RAID arrays (unique_id built from the key). Traffic
-# needs one request per port: disabled by default.
+# LAN switch ports. Traffic needs one request per port: disabled by default.
 LAN_PORT_SPEED_SENSOR = SensorEntityDescription(
     key="speed",
-    name="speed",
+    translation_key="port_link_speed",
     device_class=SensorDeviceClass.DATA_RATE,
     native_unit_of_measurement=UnitOfDataRate.MEGABITS_PER_SECOND,
     entity_category=EntityCategory.DIAGNOSTIC,
@@ -179,7 +180,7 @@ LAN_PORT_SPEED_SENSOR = SensorEntityDescription(
 LAN_PORT_TRAFFIC_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="rx_bytes_rate",
-        name="received",
+        translation_key="port_rx_rate",
         device_class=SensorDeviceClass.DATA_RATE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
@@ -188,7 +189,7 @@ LAN_PORT_TRAFFIC_SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDescription(
         key="tx_bytes_rate",
-        name="sent",
+        translation_key="port_tx_rate",
         device_class=SensorDeviceClass.DATA_RATE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
@@ -198,13 +199,13 @@ LAN_PORT_TRAFFIC_SENSORS: tuple[SensorEntityDescription, ...] = (
 )
 LAN_PORT_LINK_SENSOR = BinarySensorEntityDescription(
     key="link",
-    name="link",
+    translation_key="port_link",
     device_class=BinarySensorDeviceClass.CONNECTIVITY,
     entity_category=EntityCategory.DIAGNOSTIC,
 )
 RAID_DEGRADED_SENSOR = BinarySensorEntityDescription(
     key="raid_degraded",
-    name="degraded",
+    translation_key="raid_degraded",
     device_class=BinarySensorDeviceClass.PROBLEM,
     entity_category=EntityCategory.DIAGNOSTIC,
 )
@@ -213,46 +214,46 @@ RAID_DEGRADED_SENSOR = BinarySensorEntityDescription(
 HOME_NODES_SENSORS: dict[str, SensorEntityDescription] = {
     "battery": SensorEntityDescription(
         key="battery",
-        name="Battery",
+        translation_key="battery",
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
     ),
-    "pushed": SensorEntityDescription(key="pushed", name="Last action"),
+    "pushed": SensorEntityDescription(key="pushed", translation_key="last_action"),
 }
 
-# Home node binary sensors (description name in the unique_id)
+# Home node binary sensors
 HOME_NODES_BINARY_SENSORS: dict[str, BinarySensorEntityDescription] = {
     "cover": BinarySensorEntityDescription(
         key="cover",
-        name="Cover",
+        translation_key="cover",
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=BinarySensorDeviceClass.OPENING,
     ),
     "opening": BinarySensorEntityDescription(
         key="opening",
-        name="Status",
+        name=None,
         device_class=BinarySensorDeviceClass.OPENING,
     ),
     "motion": BinarySensorEntityDescription(
         key="motion",
-        name="Motion",
+        name=None,
         device_class=BinarySensorDeviceClass.MOTION,
     ),
 }
 
-# Covers, keyed by node category (description name in the unique_id)
+# Covers, keyed by node category
 HOME_NODES_COVERS: dict[str, CoverEntityDescription] = {
     "shutter": CoverEntityDescription(
-        key="shutter", name="Shutter", device_class=CoverDeviceClass.SHUTTER
+        key="shutter", name=None, device_class=CoverDeviceClass.SHUTTER
     ),
     "opener": CoverEntityDescription(
-        key="opener", name="Opener", device_class=CoverDeviceClass.WINDOW
+        key="opener", name=None, device_class=CoverDeviceClass.WINDOW
     ),
     "basic_shutter": CoverEntityDescription(
         key="basic_shutter",
-        name="basic_shutter",
+        name=None,
         device_class=CoverDeviceClass.SHUTTER,
     ),
 }

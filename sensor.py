@@ -38,7 +38,6 @@ from .nodes import (
     as_text,
     find_endpoint,
     keyfob_last_action,
-    node_label,
     partition_free_percent,
     rate_to_kilobytes,
 )
@@ -60,13 +59,13 @@ async def async_setup_entry(
         FreeboxSensor(
             router,
             SensorEntityDescription(
-                key=sensor_name,
-                name=f"Freebox {sensor_name}",
+                key=sensor_id,
+                name=router.temperature_names.get(sensor_id, sensor_id),
                 native_unit_of_measurement=UnitOfTemperature.CELSIUS,
                 device_class=SensorDeviceClass.TEMPERATURE,
             ),
         )
-        for sensor_name in router.sensors_temperature
+        for sensor_id in router.sensors_temperature
     ]
     entities.extend(
         FreeboxSensor(router, description) for description in CONNECTION_SENSORS
@@ -117,10 +116,10 @@ class FreeboxSensor(FreeboxEntity, SensorEntity):
     def __init__(
         self, router: FreeboxRouter, description: SensorEntityDescription
     ) -> None:
-        """Initialise (unique id format kept from older versions)."""
+        """Initialise; the unique id is built from the key."""
         super().__init__(router)
         self.entity_description = description
-        self._attr_unique_id = f"{router.mac} {description.name} {router.mac}"
+        self._attr_unique_id = f"{router.mac} {description.key}"
 
     @property
     def native_value(self) -> Any:
@@ -136,13 +135,6 @@ class FreeboxSensor(FreeboxEntity, SensorEntity):
 
 class FreeboxConnectionSensor(FreeboxSensor):
     """Connection state, public addresses or line bandwidth."""
-
-    def __init__(
-        self, router: FreeboxRouter, description: SensorEntityDescription
-    ) -> None:
-        """Initialise (new sensors: unique id built from the key)."""
-        super().__init__(router, description)
-        self._attr_unique_id = f"{router.mac} {description.key}"
 
     @property
     def native_value(self) -> Any:
@@ -163,7 +155,7 @@ class FreeboxFanSensor(FreeboxEntity, SensorEntity):
         super().__init__(router)
         self._fan_id = fan_id
         self.entity_description = replace(
-            FAN_SENSOR, key=fan_id, name=f"Freebox {fan.get('name') or fan_id}"
+            FAN_SENSOR, key=fan_id, name=str(fan.get("name") or fan_id)
         )
         self._attr_unique_id = f"{router.mac} {fan_id}"
 
@@ -248,18 +240,18 @@ class FreeboxDiskSensor(FreeboxEntity, SensorEntity):
         partition: dict[str, Any],
         description: SensorEntityDescription,
     ) -> None:
-        """Initialise (unique id format kept from older versions)."""
+        """Initialise; named after the partition label."""
         super().__init__(router)
         self.entity_description = description
         self._disk_id = disk["id"]
         self._partition_id = partition["id"]
         self._disk = disk
         self._attr_unique_id = (
-            f"{router.mac} {description.name} {self._disk_id} {self._partition_id}"
+            f"{router.mac} {description.key} {self._disk_id} {self._partition_id}"
         )
-        self._attr_name = (
-            f"{partition.get('label', self._partition_id)} {description.name}"
-        )
+        self._attr_translation_placeholders = {
+            "partition": str(partition.get("label") or self._partition_id)
+        }
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -291,14 +283,13 @@ class FreeboxHomeNodeSensor(FreeboxHomeEntity, SensorEntity):
         endpoint: dict[str, Any],
         description: SensorEntityDescription,
     ) -> None:
-        """Initialise (unique id format kept from older versions)."""
+        """Initialise from the signal endpoint."""
         super().__init__(router, node)
         self.entity_description = description
         self._endpoint_id: int = endpoint["id"]
         self._attr_unique_id = (
-            f"{router.mac} {description.name} {self._node_id} {endpoint['id']}"
+            f"{router.mac} {description.key} {self._node_id} {endpoint['id']}"
         )
-        self._attr_name = f"{node_label(node)} {description.name}"
 
     @property
     def native_value(self) -> Any:

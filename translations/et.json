@@ -9,7 +9,6 @@
             "unknown": "Tundmatu viga",
             "home_permission": "Luba kodumajanduse ja häire jaoks",
             "camera_permission": "Luba kaamera jaoks",
-            "provisioning_permission": "Luba seadmete ettevalmistamise jaoks",
             "settings_permission": "Luba Freeboxi seadistuste muutmiseks",
             "invalid_token": "Kustutasite Home Assistanti märgi, puhastage oma konfiguratsiooni"
         },

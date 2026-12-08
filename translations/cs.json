@@ -9,7 +9,6 @@
             "unknown": "Neočekávaná chyba",
             "home_permission": "Oprávnění pro domácí automatizaci a systém alarmu",
             "camera_permission": "Oprávnění pro přístup ke kamerám",
-            "provisioning_permission": "Oprávnění pro zřizování zařízení",
             "settings_permission": "Oprávnění pro změnu nastavení Freebox",
             "invalid_token": "Smazali jste token Home Assistant, vymažte svou konfiguraci"
         },

@@ -80,12 +80,3 @@ def test_without_stop_when_stable_runs_full_duration():
 def test_target_never_reached_times_out():
     tracker = make(is_done=lambda: False)
     assert run(tracker, [(i,) for i in range(100)]) == (60, STOP_TIMEOUT)
-
-
-def test_changed_flag():
-    tracker = make()
-    assert not tracker.changed
-    tracker.update(1002, ("A",))
-    assert not tracker.changed
-    tracker.update(1004, ("B",))
-    assert tracker.changed

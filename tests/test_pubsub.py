@@ -73,16 +73,6 @@ def test_failing_listener_does_not_stop_others():
     assert entity.writes == 1
 
 
-def test_publish_everything():
-    bus = PubSub()
-    a, b = Entity(), Entity()
-    bus.subscribe("x", a.write)
-    bus.subscribe("y", b.write)
-    bus.subscribe("z", a.write)
-    bus.publish_everything()
-    assert (a.writes, b.writes) == (1, 1)
-
-
 def test_unknown_topic_is_a_no_op():
     PubSub().publish("nobody")
 

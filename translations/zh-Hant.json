@@ -9,7 +9,6 @@
             "unknown": "未預期錯誤",
             "home_permission": "允許家庭和警報權限",
             "camera_permission": "允許攝像頭權限",
-            "provisioning_permission": "允許配置權限",
             "settings_permission": "允許設定權限",
             "invalid_token": "您刪除了 Home Assistant 令牌，請清除您的配置"
         },

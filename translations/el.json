@@ -9,7 +9,6 @@
             "unknown": "Απρόσμενο σφάλμα",
             "home_permission": "Άδεια για οικιακή αυτοματοποίηση και σύστημα συναγερμού",
             "camera_permission": "Άδεια για πρόσβαση κάμερας",
-            "provisioning_permission": "Άδεια για παροχή συσκευών",
             "settings_permission": "Άδεια για τροποποίηση ρυθμίσεων Freebox",
             "invalid_token": "Διαγράψατε το διακριτικό Home Assistant, καθαρίστε τη διαμόρφωσή σας"
         },

@@ -9,7 +9,6 @@
             "unknown": "Kesalahan yang tidak diharapkan",
             "home_permission": "Izinkan rumah dan alarm",
             "camera_permission": "Izinkan kamera",
-            "provisioning_permission": "Izinkan provisioning",
             "settings_permission": "Izinkan pengaturan",
             "invalid_token": "Anda menghapus token Home Assistant, silakan hapus konfigurasi Anda"
         },

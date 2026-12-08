@@ -120,6 +120,11 @@ class TestMessages:
         assert event_node_id({"id": "12"}) is None
         assert event_node_id(None) is None
 
+    def test_event_node_id_of_an_endpoint_value(self):
+        # "id" is then the endpoint, not the node
+        assert event_node_id({"id": 4, "value": True}) is None
+        assert event_node_id({"node_id": 287, "id": 4, "value": True}) == 287
+
     def test_host_mac(self):
         assert host_mac({"l2ident": {"id": "aa:bb"}}) == "aa:bb"
         assert host_mac({"l2ident": {"id": ""}}) is None

@@ -9,7 +9,6 @@
             "unknown": "Váratlan hiba történt",
             "home_permission": "Otthon és riasztás engedélyezése",
             "camera_permission": "Kamera engedélyezése",
-            "provisioning_permission": "Eszköz kiépítésének engedélyezése",
             "settings_permission": "Beállítások módosításának engedélyezése",
             "invalid_token": "Törölte a Home Assistant tokent, törölje a konfigurációját"
         },

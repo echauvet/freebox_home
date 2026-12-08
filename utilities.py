@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import date
+import json
+import re
 from typing import Any
 
 
@@ -94,3 +96,34 @@ def lan_port_speed(port: dict[str, Any] | None) -> int | None:
         return int(port.get("speed"))
     except (TypeError, ValueError):
         return None
+
+
+# ---------------------------------------------------------------- API errors
+
+# freebox-api errors end with the JSON answer of the box:
+# "Request failed (APIResponse: {...})"
+_API_RESPONSE = re.compile(r"\(APIResponse: (\{.*\})\)$", re.DOTALL)
+
+# Login error codes meaning the application token itself is refused (revoked
+# in Freebox OS, box replaced or reset, or never validated): only a new
+# authorisation helps. Other codes (rate limit, internal error...) are
+# transient or unrelated to the token.
+TOKEN_ERROR_CODES = frozenset({"invalid_token", "pending_token"})
+
+
+def api_error_code(error: Exception) -> str | None:
+    """``error_code`` of the box answer embedded in a freebox-api error."""
+    match = _API_RESPONSE.search(str(error))
+    if match is None:
+        return None
+    try:
+        answer = json.loads(match.group(1))
+    except ValueError:
+        return None
+    code = answer.get("error_code") if isinstance(answer, dict) else None
+    return code if isinstance(code, str) else None
+
+
+def is_token_refused(error: Exception) -> bool:
+    """True when the box refuses the application token (see TOKEN_ERROR_CODES)."""
+    return api_error_code(error) in TOKEN_ERROR_CODES

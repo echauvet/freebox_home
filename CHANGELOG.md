@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.0.0] - 2026-12-08
 
 ### Added
+- Entity names follow Home Assistant conventions and are translated (English, French):
+  the device name, followed by the entity name when the entity is not the main feature of
+  its device ("Kitchen" for a shutter, "Freebox Server Download speed"). Names you set in
+  Home Assistant are kept.
+- Unique IDs are built from stable keys instead of English display names. Existing entries
+  are migrated once at startup: entity_ids, history and customisations are kept. Going
+  back to an older version afterwards would create duplicate entities.
+- The name Home Assistant gets in the Freebox OS application list can be chosen when
+  linking the box (default: the host name of the Home Assistant machine).
 - Router entities, as in the Home Assistant core integration: connection state, public
   IPv4 and IPv6 addresses, download and upload line bandwidth, fan speeds, a link sensor
   and a negotiated speed sensor per LAN port, per-port traffic (disabled by default: it
@@ -45,6 +54,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Authorisation polling no longer spins on an unexpected status.
 
 ### Fixed
+- Bridge mode: the `nodev` answer of the box was never recognised (freebox-api error
+  messages were not parsed), so a box in bridge mode could not be added and logged a
+  warning every 30 s.
+- A token revoked in Freebox OS was reused forever when adding the box again: it is now
+  dropped by the link step and when the integration is deleted. A corrupt token file is
+  handled like a missing one (reauthentication) instead of failing.
+- Only a refused application token asks for reauthentication; other login failures (rate
+  limit, internal error) are retried instead of stopping the integration and forcing a
+  new pairing.
+- Startup reads the system configuration once, validated: a box still booting is retried.
+- A pushed home event received while its node was being refreshed was lost; home polling
+  is only relaxed once sensor value changes are actually pushed.
+- Fast polling after a command starts from the state before the command, as intended (an
+  echoed target position no longer stops it after one poll).
+- Background refreshes and polling loops survive unexpected errors; unloading waits for
+  them before closing the session.
+- Disabling then re-enabling the scheduled reboot no longer reboots the same night.
+- `ssl=` instead of the `ssl_context=` argument deprecated by aiohttp.
 - Startup never asks the box for a new token silently (it blocked setup and showed a
   request nobody was waiting for); a token stays valid when only the HA host name changed.
 - A box unreachable at startup or at unload no longer leaves the entry in a failed state

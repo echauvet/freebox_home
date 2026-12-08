@@ -26,8 +26,9 @@ LAN_HOST_EVENTS: tuple[str, ...] = (
     "lan_host_l3addr_unreachable",
 )
 # Undocumented candidates, registered one at a time: the box may refuse them.
+HOME_VALUE_EVENT = "home_node_endpoint_value_changed"  # sensor triggers...
 HOME_EVENT_CANDIDATES: tuple[str, ...] = (
-    "home_node_endpoint_value_changed",
+    HOME_VALUE_EVENT,
     "home_node_status_changed",
     "home_alarm_state_changed",
 )
@@ -134,10 +135,15 @@ def classify_message(message: Any) -> str | None:
 
 
 def event_node_id(result: Any) -> int | None:
-    """Home node id carried by a home notification, if any."""
+    """Home node id carried by a home notification, if any.
+
+    ``id`` is only trusted when the payload is not an endpoint value (no
+    ``value``): there it would rather be the endpoint id.
+    """
     if not isinstance(result, Mapping):
         return None
-    for key in ("node_id", "id"):
+    keys = ("node_id",) if "value" in result else ("node_id", "id")
+    for key in keys:
         value = result.get(key)
         if isinstance(value, int) and not isinstance(value, bool):
             return value

@@ -6,8 +6,10 @@ written only when their own data changed, or when the box becomes reachable
 or unreachable. Interpreting the node data is left to :mod:`.nodes` (pure,
 unit tested): entities stay thin.
 
-Unique IDs are built by each platform exactly as in previous versions so that
-existing entities, their history and customisations are kept.
+Entities are named the Home Assistant way (``has_entity_name``): the device
+name, followed by the translated entity name when the entity is not the main
+feature of its device. Unique IDs are built from stable keys (see
+:mod:`.migration` for those of version 1 entries).
 """
 
 from __future__ import annotations
@@ -25,7 +27,13 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 
 from .const import DOMAIN
-from .nodes import endpoint_value, node_firmware, node_label, node_manufacturer_model
+from .nodes import (
+    endpoint_value,
+    node_firmware,
+    node_label,
+    node_manufacturer_model,
+    node_signature,
+)
 from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, node_topic
 from .router import FREEBOX_ERRORS, FreeboxRouter
 from .utilities import lan_port_name
@@ -37,6 +45,7 @@ class FreeboxEntity(Entity):
     """Entity attached to the router device."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     # Topics this entity reads, besides availability (set by subclasses)
     _topics: tuple[str, ...] = ()
 
@@ -76,9 +85,9 @@ class FreeboxLanPortEntity(FreeboxEntity):
         self.entity_description = description
         self._port_id = port_id
         self._attr_unique_id = f"{router.mac} lan_port {port_id} {description.key}"
-        self._attr_name = (
-            f"{lan_port_name(router.lan_ports[port_id])} {description.name}"
-        )
+        self._attr_translation_placeholders = {
+            "port": lan_port_name(router.lan_ports[port_id])
+        }
 
     @property
     def port(self) -> dict[str, Any] | None:
@@ -168,7 +177,10 @@ class FreeboxHomeEntity(FreeboxEntity):
                 lacks permission, or the box does not answer.
         """
         if endpoint_id is None:
-            raise HomeAssistantError(f"{self.name}: this command is not supported")
+            raise HomeAssistantError(f"{self.entity_id}: this command is not supported")
+        # The fast refresh compares with the state *before* the command: the
+        # box may report the requested value right away.
+        before = node_signature(self.node)
         try:
             await self._router.async_set_endpoint(self._node_id, endpoint_id, value)
         except InsufficientPermissionsError as err:
@@ -182,7 +194,9 @@ class FreeboxHomeEntity(FreeboxEntity):
         await self._router.async_refresh_node(self._node_id)
         # Always follow the device: what the box reports right after a
         # command may be the requested value, not the real one.
-        self._router.start_fast_refresh(self._node_id, stop_when_stable, is_done)
+        self._router.start_fast_refresh(
+            self._node_id, stop_when_stable, is_done, initial_signature=before
+        )
 
     async def async_will_remove_from_hass(self) -> None:
         """Stop the fast refresh of this node."""

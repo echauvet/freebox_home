@@ -21,7 +21,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import FreeboxHomeCategory
 from .entity import FreeboxHomeEntity
-from .nodes import node_label
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,7 +53,7 @@ class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
         Camera.__init__(self)
         FreeboxHomeEntity.__init__(self, router, node)
         self._attr_unique_id = f"{router.mac} camera {self._node_id}"
-        self._attr_name = node_label(node)
+        self._attr_name = None  # the camera is its device
         self._last_image: bytes | None = None
 
     def _credentials(self) -> tuple[str, str, str]:

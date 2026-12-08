@@ -123,6 +123,7 @@ cd tests && python -m pytest
 | `fast_refresh.py` | Stop rule of the fast polling after a command | no |
 | `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
 | `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
+| `migration.py` | Rewrite of version 1 unique IDs to stable keys | no |
 | `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
 | `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
 | `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
@@ -131,7 +132,10 @@ cd tests && python -m pytest
 
 Rule: put any logic that reads Freebox data in a pure module and test it;
 platforms should only map its result to Home Assistant properties.
-Unique IDs must never change (existing entities and history depend on them).
+Unique IDs are built from description keys: never change a key (existing
+entities and history depend on it); a change needs a migration (see
+`migration.py`). Entity names come from `translation_key` in
+`translations/*.json` (keep `strings.json` in sync with `en.json`).
 
 ## 🧪 Testing
 

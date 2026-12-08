@@ -1,7 +1,6 @@
 """Tests for the pure validation helpers (run: python -m pytest tests/)."""
 
 from freebox_home.validation import (
-    get_validation_bounds,
     validate_host,
     validate_port,
     validate_reboot_interval,
@@ -244,45 +243,6 @@ class TestValidateHost:
         long_host = "a" * 256
         with pytest.raises(ValueError):
             validate_host(long_host)
-
-
-class TestGetValidationBounds:
-    """Test suite for get_validation_bounds function."""
-
-    def test_bounds_structure(self):
-        """Test that bounds dict has correct structure."""
-        bounds = get_validation_bounds()
-        assert isinstance(bounds, dict)
-        assert len(bounds) > 0
-
-    def test_bounds_keys(self):
-        """Test that all expected keys are present."""
-        bounds = get_validation_bounds()
-        expected_keys = [
-            "port",
-            "reboot_interval_days",
-            "reboot_time",
-            "temp_refresh_interval",
-            "temp_refresh_duration",
-        ]
-        for key in expected_keys:
-            assert key in bounds
-
-    def test_bounds_port_values(self):
-        """Test port bounds values."""
-        bounds = get_validation_bounds()
-        port_bounds = bounds["port"]
-        assert port_bounds["min"] == 1
-        assert port_bounds["max"] == 65535
-        assert port_bounds["unit"] == "port number"
-
-    def test_bounds_reboot_interval_values(self):
-        """Test reboot interval bounds values."""
-        bounds = get_validation_bounds()
-        reboot_bounds = bounds["reboot_interval_days"]
-        assert reboot_bounds["min"] == 0
-        assert reboot_bounds["max"] == 30
-        assert reboot_bounds["unit"] == "days"
 
 
 class TestEdgeCases:

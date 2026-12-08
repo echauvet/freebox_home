@@ -9,7 +9,6 @@
             "unknown": "Onerwaarte Feeler",
             "home_permission": "Haiser- a Beléierungsrechter erlaaben",
             "camera_permission": "Kamera-Rechter erlaaben",
-            "provisioning_permission": "Provisioning-Rechter erlaaben",
             "settings_permission": "Astellungen-Rechter erlaaben",
             "invalid_token": "Dir hutt de Home Assistant Token geläscht, léischt Är Konfiguratioun"
         },

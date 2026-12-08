@@ -19,7 +19,6 @@
         "error": {
             "home_permission": "Povoľte oprávnenia pre domácnosť a alarm",
             "camera_permission": "Povoľte oprávnenia pre kameru",
-            "provisioning_permission": "Povoľte oprávnenia pre zřizování",
             "settings_permission": "Povoľte oprávnenia pre nastavenia",
             "register_failed": "Registrácia zlyhala, skúste znova",
             "invalid_token": "Vymazali ste token Home Assistant, vyčistite svoju konfiguráciu"

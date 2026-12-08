@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import FreeboxHomeCategory
 from .entity import FreeboxHomeEntity
-from .nodes import alarm_state as freebox_alarm_state, find_endpoint_id, node_label
+from .nodes import alarm_state as freebox_alarm_state, find_endpoint_id
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 
@@ -51,7 +51,7 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
         """Resolve the command endpoints of the alarm node."""
         super().__init__(router, node)
         self._attr_unique_id = f"{router.mac}-node_{self._node_id}"
-        self._attr_name = node_label(node)
+        self._attr_name = None  # the alarm is its device
 
         endpoints = (node.get("type") or {}).get("endpoints")
         self._command_trigger = find_endpoint_id(endpoints, "slot", "trigger")

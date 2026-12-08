@@ -9,7 +9,6 @@
             "unknown": "Error inesperado",
             "home_permission": "Permitir permiso para Inicio y Alarma",
             "camera_permission": "Permitir permiso para Cámara",
-            "provisioning_permission": "Permitir permiso para Provisión",
             "settings_permission": "Permitir permiso para Configuración",
             "invalid_token": "Eliminó el token de Home Assistant, borre su configuración"
         },

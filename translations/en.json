@@ -12,7 +12,6 @@
             "unknown": "Unexpected error",
             "home_permission": "Allow permission for Home and Alarm",
             "camera_permission": "Allow permission for Camera",
-            "provisioning_permission": "Allow permission for Provisioning",
             "settings_permission": "Allow permission for Settings",
             "invalid_token": "The Freebox refused the application descriptor. Check the logs.",
             "invalid_host": "Invalid host name or IP address"
@@ -20,7 +19,13 @@
         "step": {
             "link": {
                 "description": "Click \"Submit\", then touch the right arrow on the router to register Freebox with Home Assistant.",
-                "title": "Link Freebox router"
+                "title": "Link Freebox router",
+                "data": {
+                    "registration_name": "Name in Freebox OS"
+                },
+                "data_description": {
+                    "registration_name": "Name of Home Assistant in the Freebox OS application list."
+                }
             },
             "user": {
                 "data": {
@@ -62,6 +67,82 @@
         },
         "error": {
             "invalid_time": "Invalid time, use HH:MM (24h)"
+        }
+    },
+    "entity": {
+        "sensor": {
+            "rate_down": {
+                "name": "Download speed"
+            },
+            "rate_up": {
+                "name": "Upload speed"
+            },
+            "connection_state": {
+                "name": "Connection state",
+                "state": {
+                    "going_up": "Going up",
+                    "up": "Up",
+                    "going_down": "Going down",
+                    "down": "Down"
+                }
+            },
+            "ipv4": {
+                "name": "IPv4 address"
+            },
+            "ipv6": {
+                "name": "IPv6 address"
+            },
+            "bandwidth_down": {
+                "name": "Download bandwidth"
+            },
+            "bandwidth_up": {
+                "name": "Upload bandwidth"
+            },
+            "missed": {
+                "name": "Missed calls"
+            },
+            "partition_free_space": {
+                "name": "{partition} free space"
+            },
+            "port_link_speed": {
+                "name": "{port} speed"
+            },
+            "port_rx_rate": {
+                "name": "{port} received"
+            },
+            "port_tx_rate": {
+                "name": "{port} sent"
+            },
+            "battery": {
+                "name": "Battery"
+            },
+            "last_action": {
+                "name": "Last action"
+            }
+        },
+        "binary_sensor": {
+            "cover": {
+                "name": "Tamper"
+            },
+            "port_link": {
+                "name": "{port} link"
+            },
+            "raid_degraded": {
+                "name": "RAID {name} degraded"
+            }
+        },
+        "button": {
+            "reboot": {
+                "name": "Reboot"
+            },
+            "mark_calls_as_read": {
+                "name": "Mark calls as read"
+            }
+        },
+        "switch": {
+            "wifi": {
+                "name": "Wi-Fi"
+            }
         }
     }
 }

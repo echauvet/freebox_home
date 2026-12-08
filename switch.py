@@ -12,8 +12,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import FreeboxHomeCategory
 from .entity import FreeboxEntity, FreeboxHomeEntity
-from .nodes import binary_state, find_endpoint_id, node_label
+from .nodes import binary_state, find_endpoint_id
 from .pubsub import TOPIC_WIFI
 from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 
@@ -34,7 +35,7 @@ async def async_setup_entry(
     entities.extend(
         FreeboxHomeNodeSwitch(router, node, endpoint)
         for node in router.home_nodes.values()
-        if node.get("category") != "shutter"
+        if node.get("category") != FreeboxHomeCategory.SHUTTER
         for endpoint in node.get("show_endpoints") or []
         if endpoint.get("ep_type") == "slot" and endpoint.get("value_type") == "bool"
     )
@@ -47,7 +48,7 @@ class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
     def __init__(
         self, router: FreeboxRouter, node: dict[str, Any], endpoint: dict[str, Any]
     ) -> None:
-        """Initialise from the slot endpoint (unique id format kept from older versions)."""
+        """Initialise from the slot endpoint, named after it."""
         super().__init__(router, node)
         name = endpoint["name"]
         self._set_endpoint_id: int = endpoint["id"]
@@ -55,7 +56,7 @@ class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
             node.get("show_endpoints"), "signal", name
         )
         self._attr_unique_id = f"{router.mac} {name} {self._node_id} {endpoint['id']}"
-        self._attr_name = f"{node_label(node)} {name}"
+        self._attr_name = name
 
     @property
     def is_on(self) -> bool | None:
@@ -79,12 +80,12 @@ class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
     """
 
     _topics = (TOPIC_WIFI,)
+    _attr_translation_key = "wifi"
 
     def __init__(self, router: FreeboxRouter) -> None:
-        """Initialise (unique id format kept from older versions)."""
+        """Initialise the switch."""
         super().__init__(router)
-        self._attr_name = "Freebox WiFi"
-        self._attr_unique_id = f"{router.mac} Freebox WiFi"
+        self._attr_unique_id = f"{router.mac} wifi"
 
     @property
     def is_on(self) -> bool | None:

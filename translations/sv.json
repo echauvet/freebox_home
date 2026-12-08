@@ -9,7 +9,6 @@
             "unknown": "Okänt fel: försök igen senare",
             "home_permission": "Tillåt behörigheter för Hem och Larm",
             "camera_permission": "Tillåt behörigheter för Kamera",
-            "provisioning_permission": "Tillåt behörigheter för Etablering",
             "settings_permission": "Tillåt behörigheter för Inställningar",
             "invalid_token": "Du tog bort Home Assistant-tokenet, rensa din konfiguration"
         },

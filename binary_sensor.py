@@ -21,7 +21,7 @@ from .const import (
     FreeboxHomeCategory,
 )
 from .entity import FreeboxEntity, FreeboxHomeEntity, FreeboxLanPortEntity
-from .nodes import binary_state, node_label
+from .nodes import binary_state
 from .pubsub import TOPIC_STORAGE
 from .router import FreeboxConfigEntry, FreeboxRouter
 
@@ -76,16 +76,15 @@ class FreeboxHomeNodeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
         endpoint: dict[str, Any],
         description: BinarySensorEntityDescription,
     ) -> None:
-        """Initialise (unique id format kept from older versions)."""
+        """Initialise from the signal endpoint."""
         super().__init__(router, node)
         self.entity_description = description
         self._endpoint_id: int = endpoint["id"]
         # The 'trigger' signal is True at rest and False on detection.
         self._inverted = endpoint.get("name") == "trigger"
         self._attr_unique_id = (
-            f"{router.mac} {description.name} {self._node_id} {endpoint['id']}"
+            f"{router.mac} {description.key} {self._node_id} {endpoint['id']}"
         )
-        self._attr_name = f"{node_label(node)} {description.name}"
 
     @property
     def is_on(self) -> bool | None:
@@ -114,7 +113,9 @@ class FreeboxRaidDegradedSensor(FreeboxEntity, BinarySensorEntity):
         super().__init__(router)
         self._raid_id = raid["id"]
         self._attr_unique_id = f"{router.mac} raid_degraded {self._raid_id}"
-        self._attr_name = f"RAID {raid.get('name') or self._raid_id} degraded"
+        self._attr_translation_placeholders = {
+            "name": str(raid.get("name") or self._raid_id)
+        }
 
     @property
     def is_on(self) -> bool | None:

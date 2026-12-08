@@ -23,14 +23,13 @@ from homeassistant.components.cover import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import HOME_NODES_COVERS
+from .const import HOME_NODES_COVERS, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity
 from .nodes import (
     binary_state,
     find_endpoint_id,
     freebox_to_ha_position,
     ha_to_freebox_position,
-    node_label,
     position_reached,
 )
 from .router import FreeboxConfigEntry, FreeboxRouter
@@ -46,11 +45,11 @@ async def async_setup_entry(
     entities: list[CoverEntity] = []
     for node in router.home_nodes.values():
         category = node.get("category")
-        if category in ("shutter", "opener"):
+        if category in (FreeboxHomeCategory.SHUTTER, FreeboxHomeCategory.OPENER):
             entities.append(
                 FreeboxHomeNodeCover(router, node, HOME_NODES_COVERS[category])
             )
-        elif category == "basic_shutter":
+        elif category == FreeboxHomeCategory.BASIC_SHUTTER:
             entities.append(
                 FreeboxHomeNodeBasicCover(router, node, HOME_NODES_COVERS[category])
             )
@@ -66,11 +65,10 @@ class FreeboxCoverBase(FreeboxHomeEntity, CoverEntity):
         node: dict[str, Any],
         description: CoverEntityDescription,
     ) -> None:
-        """Set description, name and unique id (format kept from older versions)."""
+        """Set the description and the unique id; named after the node."""
         super().__init__(router, node)
         self.entity_description = description
-        self._attr_unique_id = f"{router.mac} {description.name} {self._node_id}"
-        self._attr_name = f"{node_label(node)} {description.name}"
+        self._attr_unique_id = f"{router.mac} {description.key} {self._node_id}"
         self._endpoints = node.get("show_endpoints")
 
 

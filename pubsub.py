@@ -86,10 +86,6 @@ class PubSub:
                 except Exception:
                     _LOGGER.exception("Error in listener of %s", topic)
 
-    def publish_everything(self) -> None:
-        """Notify every listener once (e.g. after the box came back)."""
-        self.publish_all(list(self._listeners))
-
     def topics(self) -> list[str]:
         """Topics that currently have listeners (diagnostics)."""
         return sorted(self._listeners)

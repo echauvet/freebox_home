@@ -26,17 +26,17 @@ class FreeboxButtonEntityDescription(ButtonEntityDescription):
     async_press: Callable[[FreeboxRouter], Awaitable]
 
 
-# The description *name* is part of the unique_id: never rename it.
+# The description *key* is part of the unique_id: never change it.
 BUTTON_DESCRIPTIONS: tuple[FreeboxButtonEntityDescription, ...] = (
     FreeboxButtonEntityDescription(
         key="reboot",
-        name="Reboot Freebox",
+        translation_key="reboot",
         device_class=ButtonDeviceClass.RESTART,
         async_press=lambda router: router.reboot(),
     ),
     FreeboxButtonEntityDescription(
         key="mark_calls_as_read",
-        name="Freebox mark calls as read",
+        translation_key="mark_calls_as_read",
         icon="mdi:phone-check",
         entity_category=EntityCategory.DIAGNOSTIC,
         async_press=lambda router: router.async_mark_calls_as_read(),
@@ -67,7 +67,7 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
         """Initialise the button."""
         super().__init__(router)
         self.entity_description = description
-        self._attr_unique_id = f"{router.mac} {description.name}"
+        self._attr_unique_id = f"{router.mac} {description.key}"
 
     async def async_press(self) -> None:
         """Run the action.
@@ -78,6 +78,4 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
         try:
             await self.entity_description.async_press(self._router)
         except FREEBOX_ERRORS as err:
-            raise HomeAssistantError(
-                f"{self.entity_description.name} failed: {err}"
-            ) from err
+            raise HomeAssistantError(f"{self.name} failed: {err}") from err

@@ -9,7 +9,6 @@
             "unknown": "Nieoczekiwany błąd",
             "home_permission": "Zezwól na uprawnieniaHome i Alarm",
             "camera_permission": "Zezwól na uprawnienia do Kamery",
-            "provisioning_permission": "Zezwól na uprawnienia do Provisioning",
             "settings_permission": "Zezwól na uprawnienia do Ustawień",
             "invalid_token": "Usunąłeś token Home Assistant, proszę wyczyść konfigurację"
         },

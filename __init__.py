@@ -15,16 +15,17 @@ import voluptuous as vol
 
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import Event, HomeAssistant, ServiceCall
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, PLATFORMS, SERVICE_REBOOT
-from .open_helper import async_open_freebox
+from .const import CONF_REGISTRATION_NAME, DOMAIN, PLATFORMS, SERVICE_REBOOT
+from .migration import new_unique_id
+from .open_helper import AppTokenMissing, async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
     FreeboxAuthFailed,
@@ -32,10 +33,12 @@ from .router import (
     FreeboxRouter,
     FreeboxUnreachable,
     async_close_api,
+    async_get_system_config,
+    async_remove_token,
     async_secure_token,
     get_api,
 )
-from .utilities import is_reboot_due
+from .utilities import is_reboot_due, is_token_refused
 from .validation import FreeboxOptions, sanitize_options, validate_port
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +57,8 @@ CONFIG_SCHEMA = vol.Schema(
 )
 
 REBOOT_STORE_VERSION = 1
+# Entries below this minor version still have the unique IDs of version 1
+STABLE_UNIQUE_IDS_MINOR_VERSION = 2
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -86,19 +91,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     port = entry.data[CONF_PORT]
     options = sanitize_options(entry.options)
 
-    api = await get_api(hass, host)
+    api = await get_api(hass, host, entry.data.get(CONF_REGISTRATION_NAME))
     try:
         # Never ask for a new token here: it would show a request on the box
         # front panel nobody is waiting for. Reauthentication does it.
         await async_open_freebox(hass, api, host, port, request_token=False)
         await async_secure_token(hass, api)
-        freebox_config = await api.system.get_config()
+        freebox_config = await async_get_system_config(api)
         router = FreeboxRouter(hass, entry, api, freebox_config, options)
-        await router.async_setup()
+        await router.async_setup(freebox_config)
     except BaseException as err:
         # Never leak the HTTP session, whatever happened
         await async_close_api(api)
-        if isinstance(err, (AuthorizationError, FreeboxAuthFailed)):
+        # Only a missing or refused token needs the user: a login refused
+        # for another reason (rate limit...) is retried.
+        if isinstance(err, (AppTokenMissing, FreeboxAuthFailed)) or (
+            isinstance(err, AuthorizationError) and is_token_refused(err)
+        ):
             raise ConfigEntryAuthFailed(
                 f"Freebox at {host} refused the application: {err}"
             ) from err
@@ -113,6 +122,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     )
     entry.runtime_data = router
     router.async_register_device()
+    if entry.minor_version < STABLE_UNIQUE_IDS_MINOR_VERSION:
+        _async_migrate_unique_ids(hass, entry, router)
 
     await _async_setup_scheduled_reboot(hass, entry, router, options)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -129,6 +140,40 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     return True
 
 
+@callback
+def _async_migrate_unique_ids(
+    hass: HomeAssistant, entry: FreeboxConfigEntry, router: FreeboxRouter
+) -> None:
+    """Rewrite the unique IDs of version 1 to stable keys (see :mod:`.migration`).
+
+    Runs once, before the platforms create their entities: the registry
+    keeps each entity_id, its history and customisations. It needs the
+    temperature sensors reported by the box, hence here rather than in
+    ``async_migrate_entry``.
+    """
+    registry = er.async_get(hass)
+    temperature_ids = {
+        name: sensor_id for sensor_id, name in router.temperature_names.items()
+    }
+    migrated = 0
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        new_id = new_unique_id(
+            entity.domain, entity.unique_id, router.mac, temperature_ids
+        )
+        if new_id is None:
+            continue
+        try:
+            registry.async_update_entity(entity.entity_id, new_unique_id=new_id)
+        except ValueError as err:  # an entity already has the new unique id
+            _LOGGER.warning("Could not migrate %s: %s", entity.entity_id, err)
+            continue
+        migrated += 1
+    _LOGGER.info("Migrated the unique IDs of %d entities to stable keys", migrated)
+    hass.config_entries.async_update_entry(
+        entry, minor_version=STABLE_UNIQUE_IDS_MINOR_VERSION
+    )
+
+
 async def _async_setup_scheduled_reboot(
     hass: HomeAssistant,
     entry: FreeboxConfigEntry,
@@ -141,12 +186,15 @@ async def _async_setup_scheduled_reboot(
     neither postpones nor skips a reboot. When the schedule is first enabled,
     today becomes day 0 and the first reboot happens N days later.
     """
-    if options.reboot_interval_days <= 0:
-        return
-
     store: Store[dict[str, str]] = Store(
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     )
+    if options.reboot_interval_days <= 0:
+        # Forget the last reboot: enabling the schedule again starts at day 0
+        # instead of rebooting the same night.
+        await store.async_remove()
+        return
+
     stored = await store.async_load() or {}
     try:
         last_reboot: date | None = date.fromisoformat(stored["last_reboot"])
@@ -206,7 +254,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> None:
-    """Forget the reboot schedule of a deleted entry."""
+    """Forget the reboot schedule and the application token of a deleted entry.
+
+    Without the token, adding the box again shows a new request on its front
+    panel instead of reusing a token that may have been revoked.
+    """
     await Store(
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     ).async_remove()
+    await async_remove_token(hass, entry.data[CONF_HOST])

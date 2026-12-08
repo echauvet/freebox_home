@@ -176,10 +176,15 @@ async def async_open_freebox(
 
     ssl_ctx = await hass.async_add_executor_job(_build_ssl_context)
     file_data: tuple[str | None, int | None, dict[str, Any] | None]
-    file_data = await hass.async_add_executor_job(
-        api._readfile_app_token,  # noqa: SLF001
-        api.token_file,
-    )
+    try:
+        file_data = await hass.async_add_executor_job(
+            api._readfile_app_token,  # noqa: SLF001
+            api.token_file,
+        )
+    except (OSError, ValueError, KeyError) as err:
+        # Truncated or corrupt file: handled like a missing token
+        _LOGGER.warning("Unreadable application token file (%s): ignored", err)
+        file_data = (None, None, None)
     app_token, _track_id, file_app_desc = file_data
     token_usable = (
         app_token is not None
@@ -189,7 +194,7 @@ async def async_open_freebox(
         raise AppTokenMissing(f"No valid application token for {host}")
 
     session = ClientSession(
-        connector=TCPConnector(ssl_context=ssl_ctx, enable_cleanup_closed=True)
+        connector=TCPConnector(ssl=ssl_ctx, enable_cleanup_closed=True)
     )
     api._session = session  # noqa: SLF001 - read by Freepybox.close()
     base_url = api._get_base_url(host, port, api.api_version)  # noqa: SLF001

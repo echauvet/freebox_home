@@ -29,6 +29,10 @@ Ultra) and once the **home** permission is granted to the application. A home
 device renamed in the Freebox app is renamed in Home Assistant too, unless you
 named it yourself in Home Assistant.
 
+Entities are named after their device, followed by the entity name when they
+are not its main feature: a shutter is simply "Kitchen", the download rate is
+"Freebox Server Download speed". Names are translated in English and French.
+
 The traffic sensors of the LAN ports are disabled by default: each one costs
 a request per port, made only while it is enabled.
 
@@ -87,8 +91,9 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
    on the local network, or the remote access domain and HTTPS port shown in
    Freebox OS (for instance `xxxxxxxx.fbxos.fr` and a port such as `44392` on a
    Freebox Ultra).
-3. Click **Submit**, then accept the request on the Freebox front panel (or in
-   the Freebox Connect app).
+3. Choose the name Home Assistant will have in Freebox OS (default: the host
+   name of the Home Assistant machine), click **Submit**, then accept the
+   request on the Freebox front panel (or in the Freebox Connect app).
 4. In Freebox OS, **Settings → Access management → Applications**, grant
    Home Assistant the permissions it needs:
    - *Home automation and alarm* (home), *Cameras* (camera) for Freebox Home;

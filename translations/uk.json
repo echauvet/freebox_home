@@ -9,7 +9,6 @@
             "unknown": "Неочікувана помилка",
             "home_permission": "Дозволити дозвіл для Дома та Тривоги",
             "camera_permission": "Дозволити дозвіл для Камери",
-            "provisioning_permission": "Дозволити дозвіл для Залучення",
             "settings_permission": "Дозволити дозвіл для Параметрів",
             "invalid_token": "Ви видалили токен Home Assistant, будь ласка, очистіть свою конфігурацію"
         },

@@ -9,7 +9,6 @@
             "unknown": "Error inesperat",
             "home_permission": "Permís per a domòtica i sistema d'alarma",
             "camera_permission": "Permís per a accés a càmeres",
-            "provisioning_permission": "Permís per a aprovisionament de dispositius",
             "settings_permission": "Permís per a modificar configuració de Freebox",
             "invalid_token": "Heu suprimit el testimoni de Home Assistant, netegeu la vostra configuració"
         },

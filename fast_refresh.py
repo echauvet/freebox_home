@@ -50,11 +50,6 @@ class FastRefreshTracker:
         """Time after which polling stops in any case."""
         return self.started + self.duration
 
-    @property
-    def changed(self) -> bool:
-        """True once the node has changed at least once."""
-        return self._last_change is not None
-
     def update(self, now: float, signature: tuple) -> str | None:
         """Record a poll; return the stop reason, or None to keep polling."""
         unchanged = signature == self._last_signature

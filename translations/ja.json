@@ -9,7 +9,6 @@
             "unknown": "予期しないエラー",
             "home_permission": "ホームとアラーム権限を許可",
             "camera_permission": "カメラ権限を許可",
-            "provisioning_permission": "プロビジョニング権限を許可",
             "settings_permission": "設定権限を許可",
             "invalid_token": "Home Assistant トークンを削除しました。構成をクリアしてください"
         },

@@ -9,7 +9,6 @@
         "error": {
             "home_permission": "Accordez la permission « Gestion de l'alarme et de la maison »",
             "camera_permission": "Accordez la permission « Caméras »",
-            "provisioning_permission": "Accordez la permission « Provisionnement »",
             "settings_permission": "Accordez la permission « Modification des réglages »",
             "cannot_connect": "Echec de connexion",
             "invalid_token": "La Freebox a refusé la description de l'application. Consultez les journaux.",
@@ -20,7 +19,13 @@
         "step": {
             "link": {
                 "description": "Cliquez sur \"Soumettre\", puis touchez la flèche droite du routeur pour enregistrer Freebox auprès de Home Assistant.",
-                "title": "Lier le routeur Freebox"
+                "title": "Lier le routeur Freebox",
+                "data": {
+                    "registration_name": "Nom dans Freebox OS"
+                },
+                "data_description": {
+                    "registration_name": "Nom de Home Assistant dans la liste des applications de Freebox OS."
+                }
             },
             "user": {
                 "data": {
@@ -63,6 +68,82 @@
         },
         "error": {
             "invalid_time": "Heure invalide, utilisez HH:MM (24h)"
+        }
+    },
+    "entity": {
+        "sensor": {
+            "rate_down": {
+                "name": "Débit descendant"
+            },
+            "rate_up": {
+                "name": "Débit montant"
+            },
+            "connection_state": {
+                "name": "État de la connexion",
+                "state": {
+                    "going_up": "Connexion en cours",
+                    "up": "Connectée",
+                    "going_down": "Déconnexion en cours",
+                    "down": "Déconnectée"
+                }
+            },
+            "ipv4": {
+                "name": "Adresse IPv4"
+            },
+            "ipv6": {
+                "name": "Adresse IPv6"
+            },
+            "bandwidth_down": {
+                "name": "Bande passante descendante"
+            },
+            "bandwidth_up": {
+                "name": "Bande passante montante"
+            },
+            "missed": {
+                "name": "Appels manqués"
+            },
+            "partition_free_space": {
+                "name": "Espace libre {partition}"
+            },
+            "port_link_speed": {
+                "name": "Vitesse {port}"
+            },
+            "port_rx_rate": {
+                "name": "Reçu {port}"
+            },
+            "port_tx_rate": {
+                "name": "Envoyé {port}"
+            },
+            "battery": {
+                "name": "Batterie"
+            },
+            "last_action": {
+                "name": "Dernière action"
+            }
+        },
+        "binary_sensor": {
+            "cover": {
+                "name": "Autoprotection"
+            },
+            "port_link": {
+                "name": "Lien {port}"
+            },
+            "raid_degraded": {
+                "name": "RAID {name} dégradé"
+            }
+        },
+        "button": {
+            "reboot": {
+                "name": "Redémarrer"
+            },
+            "mark_calls_as_read": {
+                "name": "Marquer les appels comme lus"
+            }
+        },
+        "switch": {
+            "wifi": {
+                "name": "Wi-Fi"
+            }
         }
     }
 }

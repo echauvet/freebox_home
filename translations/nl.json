@@ -9,7 +9,6 @@
             "unknown": "Onverwachte fout",
             "home_permission": "Toestemming geven voor Home en Alarm",
             "camera_permission": "Toestemming geven voor Camera",
-            "provisioning_permission": "Toestemming geven voor Provisioning",
             "settings_permission": "Toestemming geven voor Instellingen",
             "invalid_token": "U hebt het Home Assistant-token verwijderd, wis alstublieft uw configuratie"
         },

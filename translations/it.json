@@ -9,7 +9,6 @@
             "unknown": "Errore imprevisto",
             "home_permission": "Consenti autorizzazione per Casa e Allarme",
             "camera_permission": "Consenti autorizzazione per Fotocamera",
-            "provisioning_permission": "Consenti autorizzazione per Provisioning",
             "settings_permission": "Consenti autorizzazione per Impostazioni",
             "invalid_token": "Hai eliminato il token di Home Assistant, per favore cancella la tua configurazione"
         },

@@ -8,7 +8,6 @@
             "unknown": "שגיאה בלתי צפויה",
             "home_permission": "התר הרשאה לבית וזנב",
             "camera_permission": "התר הרשאה למצלמה",
-            "provisioning_permission": "התר הרשאה להספקת התקן",
             "settings_permission": "התר הרשאה להגדרות",
             "register_failed": "ההרשמה נכשלה, אנא נסה שוב",
             "invalid_token": "מחקת את האסימון של Home Assistant, אנא מחק את התצורה שלך"

@@ -9,7 +9,6 @@
             "unknown": "Uventet feil",
             "home_permission": "Tillat tillatelse for Hjem og Alarm",
             "camera_permission": "Tillat tillatelse for Kamera",
-            "provisioning_permission": "Tillat tillatelse for Provisioning",
             "settings_permission": "Tillat tillatelse for Innstillinger",
             "invalid_token": "Du slettet Home Assistant-tokenet, vennligst fjern konfigurasjonen din"
         },
