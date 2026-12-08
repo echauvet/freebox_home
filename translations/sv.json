@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Uppdateringsintervall (sekunder)",
                     "reboot_interval_days": "Omstart varje (dag)",
                     "reboot_time": "Schemalagd omstartstid (HH:MM)",
                     "temp_refresh_interval": "Snabb polling-intervall (sekunder)",
                     "temp_refresh_duration": "Snabb polling-varaktighet (sekunder)"
                 },
                 "data_description": {
-                    "scan_interval": "Hur ofta Freebox avsöks för uppdateringar (10-300 sekunder)",
                     "reboot_interval_days": "Hur många dagar mellan omstarter (0-30, 0 inaktiverar)",
                     "reboot_time": "Lokal tid för omstart (24h HH:MM)",
                     "temp_refresh_interval": "Polling-frekvens efter kommandon som förändring av rullgardinsposition (1-5 sekunder, standard 2)",

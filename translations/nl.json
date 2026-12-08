@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Updateinterval (seconden)",
                     "reboot_interval_days": "Opnieuw opstarten elke (dag)",
                     "reboot_time": "Geplande herstarttijd (HH:MM)",
                     "temp_refresh_interval": "Snelle polling interval (seconden)",
                     "temp_refresh_duration": "Snelle polling duur (seconden)"
                 },
                 "data_description": {
-                    "scan_interval": "Hoe vaak Freebox wordt gepolled voor updates (10-300 seconden)",
                     "reboot_interval_days": "Hoeveel dagen tussen herstarts (0-30, 0 uitschakelen)",
                     "reboot_time": "Lokale tijd voor herstart (24h HH:MM)",
                     "temp_refresh_interval": "Polling frequentie na commando's zoals positiewijzigingen van luiken (1-5 seconden, standaard 2)",

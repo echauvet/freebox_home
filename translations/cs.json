@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interval aktualizace (sekund)",
                     "reboot_interval_days": "Restartovat každých (dní)",
                     "reboot_time": "Naplánovaný čas restartování (HH:MM)",
                     "temp_refresh_interval": "Interval rychlého skenování (sekundy)",
                     "temp_refresh_duration": "Doba trvání rychlého skenování (sekundy)"
                 },
                 "data_description": {
-                    "scan_interval": "Frekvence aktualizace dat Freebox (10-300 sekund)",
                     "reboot_interval_days": "Počet dní mezi restarty (0-30, 0 zakáže)",
                     "reboot_time": "Místní čas restartování (24h HH:MM)",
                     "temp_refresh_interval": "Frekvence skenování po příkazech, jako jsou změny polohy zásuvek (1-5 sekund, výchozí 2)",

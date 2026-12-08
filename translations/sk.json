@@ -29,14 +29,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interval aktualizácie (sekundy)",
                     "reboot_interval_days": "Reštart každých (dni)",
                     "reboot_time": "Naplánovaný čas reštartu (HH:MM)",
                     "temp_refresh_interval": "Interval rýchleho sondovania (sekundy)",
                     "temp_refresh_duration": "Trvanie rýchleho sondovania (sekundy)"
                 },
                 "data_description": {
-                    "scan_interval": "Ako často sondovať Freebox na aktualizácie (10-300 sekúnd)",
                     "reboot_interval_days": "Koľko dní medzi reštartmi (0-30, 0 zakáže)",
                     "reboot_time": "Miestny čas reštartu (24h HH:MM)",
                     "temp_refresh_interval": "Frekvencia sondovania po príkazoch, ako sú zmeny polohy žalúzií (1-5 sekúnd, predvolene 2)",

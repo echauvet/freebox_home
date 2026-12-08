@@ -16,7 +16,7 @@ There are many ways to contribute:
 
 1. **Check existing issues** - Someone might already be working on it
 2. **Discuss major changes** - Open an issue first for significant modifications
-3. **Follow code standards** - PEP 8 for style, PEP 257 for docstrings
+3. **Follow code standards** - `ruff check` and `ruff format` must pass
 4. **Test your changes** - Ensure everything works as expected
 
 ## 🐛 Reporting Bugs
@@ -58,9 +58,8 @@ cd freebox_home
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install development dependencies
-pip install -e ".[dev]"
-pip install homeassistant pytest pytest-asyncio black flake8 mypy
+# Install development tools (Home Assistant itself is not needed)
+pip install pytest ruff
 ```
 
 ### 3. Create a Branch
@@ -77,10 +76,10 @@ git checkout -b fix/bug-description
 
 ### Python Style Guide
 
-- **PEP 8**: Follow Python style guide
-- **PEP 257**: Use proper docstrings
-- **Type hints**: Use where applicable
-- **Line length**: Maximum 88 characters (Black formatter)
+- **Ruff**: the rules of Home Assistant core (`ruff.toml`), formatted with `ruff format`
+- **Docstrings**: every module, class and public function (Google style, below)
+- **Type hints**: on every function signature
+- **Comments**: say *why*, not *what*; no commented-out code
 
 ### Docstring Format
 
@@ -107,30 +106,44 @@ def example_function(param1: str, param2: int) -> bool:
 ### Code Quality Checks
 
 ```bash
-# Format code with Black
-black .
+# Lint and format with the Ruff rules of Home Assistant core (ruff.toml)
+ruff check .
+ruff format .
 
-# Check style with flake8
-flake8 . --max-line-length=88
-
-# Type check with mypy (optional)
-mypy . --ignore-missing-imports
-
-# Run tests
-python test_changes.py
-pytest  # If pytest is installed
+# Run unit tests (no Home Assistant needed)
+cd tests && python -m pytest
 ```
+
+## 🏗️ Architecture
+
+| Module | Role | Needs HA |
+|---|---|---|
+| `validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
+| `nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
+| `fast_refresh.py` | Stop rule of the fast polling after a command | no |
+| `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
+| `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
+| `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
+| `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
+| `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
+| `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
+| `diagnostics.py` | Redacted raw data for debugging | yes |
+
+Rule: put any logic that reads Freebox data in a pure module and test it;
+platforms should only map its result to Home Assistant properties.
+Unique IDs must never change (existing entities and history depend on them).
 
 ## 🧪 Testing
 
 ### Run Existing Tests
 
 ```bash
-# Syntax validation
-python test_changes.py
+# Unit tests of the pure modules (no Home Assistant needed)
+cd tests && python -m pytest
 
-# Unit tests (if available)
-pytest tests/
+# Check that every imported Home Assistant / freebox-api name exists
+# (run from the repository root)
+python3 tests/check_imports.py 2026.12.1 /path/to/unpacked/freebox_api_wheel
 
 # Test in Home Assistant
 # Copy integration to config/custom_components/freebox_home
@@ -192,7 +205,7 @@ git commit -m "Update French translations"
 
 Before submitting, ensure:
 
-- [ ] Code follows PEP 8 and PEP 257
+- [ ] `ruff check .` and `ruff format --check .` pass
 - [ ] All tests pass
 - [ ] New features have tests
 - [ ] Documentation updated (README, docstrings)

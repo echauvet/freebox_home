@@ -5,6 +5,91 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-08
+
+### Added
+- Freebox Ultra support: commercial model names (Ultra, Delta, Pop, Revolution) in the
+  device registry; boxes without home automation are no longer polled for it.
+- Reauthentication: when the box refuses the application token (revoked, or box
+  replaced), Home Assistant asks to accept a new request on the front panel instead of
+  failing. No more manual deletion of `.storage/freebox_home`.
+- WebSocket events (`/api/vX/ws/event`): LAN host presence is pushed by the box in real
+  time. Undocumented home automation events are probed at connection; home polling is
+  relaxed only once the box has actually pushed one. Automatic reconnection with backoff.
+- Per-group polling replaces the global poll: alarm sensors every 5 s (60 s without alarm
+  devices), LAN hosts 30 s (10 min when pushed), temperatures and rates 60 s, calls and
+  Wi-Fi 5 min, disks 30 min. Requests are serialised so the box never gets a burst, and
+  home entities are only updated when a node changed.
+- Reactive entities: each entity subscribes to its own data (one home node, one LAN host,
+  router sensors, calls, Wi-Fi, disks) and writes its state only when that data changed
+  or when the box becomes reachable/unreachable. `DataUpdateCoordinator` removed.
+- Commands, reboot and Wi-Fi changes go through the same request lock as polling.
+- Diagnostics (integration and device pages): raw Freebox data with credentials,
+  addresses and the alarm code redacted, to debug devices without guessing.
+- Debug log of every fast-refresh poll (`custom_components.freebox_home: debug`).
+
+### Security
+- Scheduled reboot is now **disabled by default** (it was silently enabled every 7 days).
+  Entries whose options were saved with the old default keep their value: check the options.
+- Application token file and folder restricted to the owner (0600/0700).
+- Optional alarm code (options): required to arm and disarm when set.
+- Options are validated in the form and re-validated at startup (a 0 s fast polling
+  interval used to flood the Freebox API).
+- Authorisation polling no longer spins on an unexpected status.
+
+### Fixed
+- Startup never asks the box for a new token silently (it blocked setup and showed a
+  request nobody was waiting for); a token stays valid when only the HA host name changed.
+- A box unreachable at startup or at unload no longer leaves the entry in a failed state
+  or leaks the HTTP session (the logout sent on close is bounded and optional).
+- Config flow: connection and authorisation failures were reported as "unknown error".
+- Presence: a host losing one address (e.g. an IPv6 privacy address) is no longer marked
+  away; a pushed event is not overwritten by an older hosts list; presence and alarm are
+  resynchronised after a WebSocket drop.
+- A failing polling group logs one traceback, not one every 5 seconds.
+- Keyfob "last action" changes were not always detected.
+- Camera entity crashed when the box returned no credentials.
+- CI: the workflows ran on a non-existent branch and called a deleted script; the release
+  workflow could not extract its notes.
+- Deprecations reported by Home Assistant 2026.12: devices now link to the router with
+  `via_device_id` (the router device is registered at setup), and device trackers provide
+  their device info (MAC connection) explicitly.
+- Router uptime attribute no longer changes at every poll (rounded to the minute).
+- Scheduled reboot ran at the configured time in UTC instead of local time, one day late,
+  and never if Home Assistant restarted more often than the interval.
+- Alarm entities kept their update subscription after unload/reload.
+- Alarm TRIGGER feature advertised even without a trigger endpoint.
+- HTTP session leaked when setup failed after connecting.
+- Deprecated `reboot` service only targeted the last configured box and disappeared when
+  any entry was unloaded.
+- Crashes on missing data: connection rates, unknown keyfob buttons, nodes or disks that
+  disappear, nodes without endpoints.
+- Device presence delayed by up to 2.5 min by a 120 s cache; home nodes fetched twice per poll.
+- `async_block_till_done()` removed from the config flow.
+
+### Changed
+- The "Update interval" option is removed (stored values are ignored): each data group
+  has its own rate.
+- Code linted and formatted with the Ruff rules of Home Assistant core (`ruff.toml`, CI).
+- README rewritten for 2.0.0.
+- Entities become unavailable when the box is unreachable (detected by the system poll)
+  or when a home node disappears.
+- One fast-refresh mechanism (per home node, no overlapping requests) replaces three.
+  Position covers are followed until they reach their target; the 20 s "no change"
+  stop only counts after a first change, so slow io-homecontrol motors that report
+  their position late are followed to the end of their travel.
+- Commands failing (permission, network) now raise an error in the UI instead of a log line.
+- Camera no longer depends on the internals of the `generic` integration.
+- Unique IDs unchanged: existing entities and their history are kept.
+- Docstrings and comments rewritten; tests moved to `tests/` and fixed.
+- Node data interpretation (`nodes.py`) and the fast-refresh stop rule
+  (`fast_refresh.py`) moved to pure modules covered by unit tests; entities only
+  adapt them to Home Assistant. `tests/check_imports.py` checks every imported
+  Home Assistant / freebox-api name against their sources.
+- Minimum Home Assistant version: 2026.8 (`DeviceInfo.via_device_id`).
+- `freebox-api` updated from 1.2.2 to 1.3.1 (same version as the core Freebox integration,
+  avoiding conflicting pins when both are installed).
+
 ## [1.4.0] - 2026-01-22
 
 ### Added

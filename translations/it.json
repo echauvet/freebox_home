@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Intervallo di aggiornamento (secondi)",
                     "reboot_interval_days": "Riavvio ogni (giorni)",
                     "reboot_time": "Ora di riavvio programmato (HH:MM)",
                     "temp_refresh_interval": "Intervallo di polling rapido (secondi)",
                     "temp_refresh_duration": "Durata del polling rapido (secondi)"
                 },
                 "data_description": {
-                    "scan_interval": "Con quale frequenza eseguire il polling di Freebox per gli aggiornamenti (10-300 secondi)",
                     "reboot_interval_days": "Quanti giorni tra i riavvii (0-30, 0 disabilita)",
                     "reboot_time": "Ora locale per eseguire il riavvio (24h HH:MM)",
                     "temp_refresh_interval": "Frequenza di polling dopo comandi come cambiamenti di posizione della persiana (1-5 secondi, predefinito 2)",

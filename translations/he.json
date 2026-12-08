@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "מרווח עדכון (שניות)",
                     "reboot_interval_days": "הפעל מחדש כל (ימים)",
                     "reboot_time": "זמן הפעלה מחדש מתוכנן (HH:MM)",
                     "temp_refresh_interval": "מרווח סקירה מהיר (שניות)",
                     "temp_refresh_duration": "משך סקירה מהיר (שניות)"
                 },
                 "data_description": {
-                    "scan_interval": "כמה פעמים לסקור את Freebox לעדכונים (10-300 שניות)",
                     "reboot_interval_days": "כמה ימים בין הפעלות מחדש (0-30, 0 משבית)",
                     "reboot_time": "זמן מקומי לביצוע הפעלה מחדש (24h HH:MM)",
                     "temp_refresh_interval": "תדירות סקירה לאחר פקודות כמו שינויים במצב הסגירים (1-5 שניות, ברירת מחדל 2)",

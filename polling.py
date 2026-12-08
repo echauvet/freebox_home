@@ -1,0 +1,154 @@
+"""Refresh policy: what is pushed by the box, what is polled, and how often.
+
+Pure logic (no Home Assistant, no network), unit tested in ``tests/``.
+
+The Freebox pushes a few events over its WebSocket (``/api/vX/ws/event``):
+LAN hosts becoming reachable or unreachable are documented. Home automation
+events are not documented: the integration offers a few candidate names and
+only relaxes home polling once the box has actually pushed one.
+
+Everything else is polled by data group, each at the rate its data changes,
+so the box only answers the requests that are useful.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+# ------------------------------------------------------------ push (events)
+
+# Documented events: LAN host presence.
+LAN_HOST_EVENTS: tuple[str, ...] = (
+    "lan_host_l3addr_reachable",
+    "lan_host_l3addr_unreachable",
+)
+# Undocumented candidates, registered one at a time: the box may refuse them.
+HOME_EVENT_CANDIDATES: tuple[str, ...] = (
+    "home_node_endpoint_value_changed",
+    "home_node_status_changed",
+    "home_alarm_state_changed",
+)
+
+# ------------------------------------------------------- polling intervals (s)
+
+# Home nodes: one request for the whole list (plus the alarm detail).
+HOME_INTERVAL_ALARM = 5  # alarm sensors present: short events (motion, door)
+HOME_INTERVAL_IDLE = 60  # only shutters and the like
+HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
+# LAN hosts
+HOSTS_INTERVAL = 30
+HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
+# Router
+SYSTEM_INTERVAL = 60  # temperatures, connection rates, reachability of the box
+CALLS_INTERVAL = 300
+WIFI_INTERVAL = 300
+STORAGE_INTERVAL = 1800
+
+# Node categories whose events must be seen quickly
+ALARM_CATEGORIES = frozenset({"alarm", "pir", "dws", "kfb"})
+
+# WebSocket reconnection delays (s)
+RECONNECT_INITIAL = 5
+RECONNECT_MAX = 300
+
+
+def home_interval(categories: Iterable[Any], home_pushed: bool) -> int:
+    """Polling interval of the home nodes list."""
+    if home_pushed:
+        return HOME_INTERVAL_PUSHED
+    if any(category in ALARM_CATEGORIES for category in categories):
+        return HOME_INTERVAL_ALARM
+    return HOME_INTERVAL_IDLE
+
+
+def hosts_interval(lan_pushed: bool) -> int:
+    """Polling interval of the LAN hosts list."""
+    return HOSTS_INTERVAL_PUSHED if lan_pushed else HOSTS_INTERVAL
+
+
+@dataclass
+class Backoff:
+    """Exponential reconnection delay: initial, x2 at each failure, capped."""
+
+    initial: float = RECONNECT_INITIAL
+    maximum: float = RECONNECT_MAX
+    _next: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Start at the initial delay."""
+        self._next = self.initial
+
+    def next(self) -> float:
+        """Delay before the next attempt."""
+        delay = self._next
+        self._next = min(self.maximum, self._next * 2)
+        return delay
+
+    def reset(self) -> None:
+        """Back to the initial delay (after a successful connection)."""
+        self._next = self.initial
+
+
+def ws_event_url(base_url: str) -> str:
+    """WebSocket event URL from the HTTP API base URL (``https://h:p/api/v6/``)."""
+    url = urljoin(base_url if base_url.endswith("/") else base_url + "/", "ws/event")
+    parts = urlsplit(url)
+    scheme = {"https": "wss", "http": "ws"}.get(parts.scheme, parts.scheme)
+    return urlunsplit(parts._replace(scheme=scheme))
+
+
+# ------------------------------------------------------ WebSocket messages
+
+MSG_REGISTER = "register"
+MSG_LAN_HOST = "lan_host"
+MSG_HOME = "home"
+MSG_OTHER = "other"
+
+
+def classify_message(message: Any) -> str | None:
+    """Kind of a WebSocket message, None when it is not usable.
+
+    * ``register``: answer to a registration;
+    * ``lan_host``: a LAN host notification;
+    * ``home``: a home automation notification;
+    * ``other``: any other notification.
+    """
+    if not isinstance(message, Mapping):
+        return None
+    action = message.get("action")
+    if action == "register":
+        return MSG_REGISTER
+    if action != "notification":
+        return None
+    source = str(message.get("source") or "")
+    event = str(message.get("event") or "")
+    if source == "lan_host" or event.startswith("lan_host"):
+        return MSG_LAN_HOST
+    if source.startswith("home") or event.startswith("home"):
+        return MSG_HOME
+    return MSG_OTHER
+
+
+def event_node_id(result: Any) -> int | None:
+    """Home node id carried by a home notification, if any."""
+    if not isinstance(result, Mapping):
+        return None
+    for key in ("node_id", "id"):
+        value = result.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def host_mac(host: Any) -> str | None:
+    """MAC address of a LAN host object."""
+    if not isinstance(host, Mapping):
+        return None
+    l2ident = host.get("l2ident")
+    if not isinstance(l2ident, Mapping):
+        return None
+    mac = l2ident.get("id")
+    return mac if isinstance(mac, str) and mac else None

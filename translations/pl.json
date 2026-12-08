@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interwał aktualizacji (sekundy)",
                     "reboot_interval_days": "Restart co (dni)",
                     "reboot_time": "Zaplanowany czas restartu (HH:MM)",
                     "temp_refresh_interval": "Interwał szybkiego sondowania (sekundy)",
                     "temp_refresh_duration": "Czas trwania szybkiego sondowania (sekundy)"
                 },
                 "data_description": {
-                    "scan_interval": "Jak często sondować Freebox pod kątem aktualizacji (10-300 sekund)",
                     "reboot_interval_days": "Ile dni między restartami (0-30, 0 wyłącza)",
                     "reboot_time": "Czas lokalny do restartu (24h HH:MM)",
                     "temp_refresh_interval": "Częstotliwość sondowania po poleceniach, takich jak zmiany położenia żaluzji (1-5 sekund, domyślnie 2)",

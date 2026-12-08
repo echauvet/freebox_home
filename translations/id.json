@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interval pembaruan (detik)",
                     "reboot_interval_days": "Mulai ulang setiap (hari)",
                     "reboot_time": "Waktu mulai ulang terjadwal (HH:MM)",
                     "temp_refresh_interval": "Interval polling cepat (detik)",
                     "temp_refresh_duration": "Durasi polling cepat (detik)"
                 },
                 "data_description": {
-                    "scan_interval": "Seberapa sering menanyakan Freebox untuk pembaruan (10-300 detik)",
                     "reboot_interval_days": "Berapa hari di antara mulai ulang (0-30, 0 menonaktifkan)",
                     "reboot_time": "Waktu lokal untuk melakukan mulai ulang (24h HH:MM)",
                     "temp_refresh_interval": "Frekuensi polling setelah perintah seperti perubahan posisi penutup (1-5 detik, default 2)",

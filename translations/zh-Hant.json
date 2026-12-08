@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "更新間隔（秒）",
                     "reboot_interval_days": "每隔（天）重啟",
                     "reboot_time": "計劃重啟時間 (HH:MM)",
                     "temp_refresh_interval": "快速輪詢間隔（秒）",
                     "temp_refresh_duration": "快速輪詢持續時間（秒）"
                 },
                 "data_description": {
-                    "scan_interval": "輪詢 Freebox 更新的頻率（10-300 秒）",
                     "reboot_interval_days": "重啟之間的天數（0-30，0 禁用）",
                     "reboot_time": "執行重啟的本地時間（24h HH:MM）",
                     "temp_refresh_interval": "命令後的輪詢頻率，如窗簾位置變化（1-5秒，預設2）",

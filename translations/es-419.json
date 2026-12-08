@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Intervalo de actualización (segundos)",
                     "reboot_interval_days": "Reiniciar cada (días)",
                     "reboot_time": "Hora de reinicio programada (HH:MM)",
                     "temp_refresh_interval": "Intervalo de sondeo rápido (segundos)",
                     "temp_refresh_duration": "Duración del sondeo rápido (segundos)"
                 },
                 "data_description": {
-                    "scan_interval": "Con qué frecuencia sondear el Freebox para actualizaciones (10-300 segundos)",
                     "reboot_interval_days": "Cuántos días entre reinicios (0-30, 0 desactiva)",
                     "reboot_time": "Hora local para realizar el reinicio (24h HH:MM)",
                     "temp_refresh_interval": "Frecuencia de sondeo después de comandos como cambios de posición de persianas (1-5 segundos, predeterminado 2)",

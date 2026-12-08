@@ -1,376 +1,279 @@
-""""""
+"""Config and options flows for the Freebox Home integration."""
+
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
-import re
 from typing import Any
 
-import voluptuous as vol
+import aiohttp
+from freebox_api import Freepybox
 from freebox_api.exceptions import (
     AuthorizationError,
     HttpRequestError,
     InvalidTokenError,
 )
+import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, OptionsFlow
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import (
-    CONF_SCAN_INTERVAL,
-    DEFAULT_SCAN_INTERVAL,
-    CONF_REBOOT_INTERVAL_DAYS,
-    DEFAULT_REBOOT_INTERVAL_DAYS,
-    CONF_REBOOT_TIME,
-    CONF_TEMP_REFRESH_INTERVAL,
-    DEFAULT_TEMP_REFRESH_INTERVAL,
-    CONF_TEMP_REFRESH_DURATION,
-    DEFAULT_TEMP_REFRESH_DURATION,
-    DOMAIN,
-    FreeboxHomeCategory,
-)
+from .const import DOMAIN, FreeboxHomeCategory
 from .open_helper import async_open_freebox
-from .router import get_api, get_hosts_list_if_supported
+from .router import (
+    async_close_api,
+    async_remove_token,
+    async_secure_token,
+    get_api,
+    get_hosts_list_if_supported,
+)
 from .validation import (
-    validate_scan_interval,
-    validate_reboot_interval,
+    CONF_ALARM_CODE,
+    CONF_REBOOT_INTERVAL_DAYS,
+    CONF_REBOOT_TIME,
+    CONF_TEMP_REFRESH_DURATION,
+    CONF_TEMP_REFRESH_INTERVAL,
+    DEFAULT_PORT,
+    PORT_RANGE,
+    REBOOT_INTERVAL_RANGE,
+    TEMP_REFRESH_DURATION_RANGE,
+    TEMP_REFRESH_INTERVAL_RANGE,
+    sanitize_options,
+    validate_host,
     validate_reboot_time,
-    validate_temp_refresh_interval,
-    validate_temp_refresh_duration,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
-    """ Handle the configuration flow for the Freebox integration.
+def _int_in(bounds: tuple[int, int]) -> vol.All:
+    return vol.All(vol.Coerce(int), vol.Range(min=bounds[0], max=bounds[1]))
 
-    Manages user-initiated setup, authentication, permission checks, and
-    Zeroconf discovery for Freebox routers.
-    """
+
+class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
+    """Set up a Freebox: host/port, then authorisation on the box, then permissions."""
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        """Initialise the flow."""
+        self._host: str = ""
+        self._port: int = DEFAULT_PORT
+
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
-        """ Get the options flow for this handler.
-        Args:
-            config_entry: The config entry to configure options for
-        Returns:
-            FreeboxOptionsFlowHandler instance
-        """
-        return FreeboxOptionsFlowHandler(config_entry)
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the options flow."""
+        return FreeboxOptionsFlowHandler()
 
-    def __init__(self) -> None:
-        """ Initialize Freebox config flow.
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for host and port."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._host = validate_host(user_input[CONF_HOST])
+            except ValueError:
+                errors[CONF_HOST] = "invalid_host"
+            else:
+                self._port = int(user_input[CONF_PORT])
+                await self.async_set_unique_id(self._host)
+                self._abort_if_unique_id_configured()
+                return await self.async_step_link()
 
-        Sets up the initial state with host and port as None.
-        Returns:
-            None
-        """
-        self._host: str | None = None
-        self._port: int | None = None
-
-    def _show_setup_form(
-        self,
-        user_input: dict[str, Any] | None = None,
-        errors: dict[str, str] | None = None,
-    ) -> FlowResult:
-        """ Show the setup form to the user with input validation.
-        Args:
-            user_input: Optional dictionary containing provisional host and port
-        Args:
-            errors: Optional dictionary containing validation errors to display
-        Returns:
-            ConfigFlowResult rendering the setup form with validators
-        """
-
-        if user_input is None:
-            user_input = {}
-
+        user_input = user_input or {}
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
+                    vol.Required(CONF_HOST, default=user_input.get(CONF_HOST, "")): str,
                     vol.Required(
-                        CONF_HOST, default=user_input.get(CONF_HOST, "")
-                    ): str,
-                    vol.Required(
-                        CONF_PORT, default=user_input.get(CONF_PORT, 443)
-                    ): vol.Coerce(int),
+                        CONF_PORT, default=user_input.get(CONF_PORT, DEFAULT_PORT)
+                    ): _int_in(PORT_RANGE),
                 }
             ),
-            errors=errors or {},
-            description_placeholders={
-                "port_hint": "Default: 443"
-            }
+            errors=errors,
         )
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """ Handle a flow initiated by the user.
+    async def _async_connect(self) -> Freepybox:
+        """Open an authorised API session (asking the box for a token if needed).
 
-        Validates host/port input, ensures the router is not already configured,
-        and transitions to the link step to request device authorization.
-        Args:
-            user_input: Optional dictionary containing CONF_HOST and CONF_PORT
-        Returns:
-            ConfigFlowResult containing either a form or next step transition
+        The caller must close it with :func:`~.router.async_close_api`.
         """
-        errors: dict[str, str] = {}
+        fbx = await get_api(self.hass, self._host)
+        try:
+            await async_open_freebox(self.hass, fbx, self._host, self._port)
+            await async_secure_token(self.hass, fbx)
+        except BaseException:
+            await async_close_api(fbx)
+            raise
+        return fbx
 
-        if user_input is None:
-            return self._show_setup_form(user_input, errors)
-
-        self._host = user_input[CONF_HOST]
-        self._port = user_input[CONF_PORT]
-
-        # Check if already configured
-        await self.async_set_unique_id(self._host)
-        self._abort_if_unique_id_configured()
-
-        return await self.async_step_link()
+    @staticmethod
+    def _error_key(err: Exception) -> str:
+        if isinstance(err, InvalidTokenError):
+            return "invalid_token"
+        if isinstance(err, AuthorizationError):
+            return "register_failed"
+        if isinstance(err, (HttpRequestError, aiohttp.ClientError, TimeoutError)):
+            return "cannot_connect"
+        return "unknown"
 
     async def async_step_link(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """ Attempt to link with the Freebox router.
-
-        Requests the user to press the router button, establishes a connection,
-        performs authentication, and validates basic permissions before proceeding.
-        Args:
-            user_input: Optional dictionary, triggers linking attempt when provided
-        Returns:
-            ConfigFlowResult showing link form, error form, or proceeding to next step
-        """
+        """Request an application token: the user must accept it on the box."""
         if user_input is None:
             return self.async_show_form(step_id="link")
 
-        errors: dict[str, str] = {}
-
-        fbx = None
         try:
-            # Get our handle to deal
-            fbx = await get_api(self.hass, self._host)
-            _LOGGER.info("Attempting to connect to Freebox at %s:%d", self._host, self._port)
-
-            # Open connection and check authentication
-            await async_open_freebox(self.hass, fbx, self._host, self._port)
-
-            # Check permissions
-            freebox_config = await fbx.system.get_config()
-            await get_hosts_list_if_supported(fbx)
-            await self.hass.async_block_till_done()
-
-            if freebox_config["model_info"]["has_home_automation"] is True:
-                return await self.async_step_permissions()
-
-            return self.async_create_entry(
-                title=self._host,
-                data={CONF_HOST: self._host, CONF_PORT: self._port},
+            fbx = await self._async_connect()
+            try:
+                freebox_config = await fbx.system.get_config()
+                await get_hosts_list_if_supported(fbx)
+            finally:
+                await async_close_api(fbx)
+        except Exception as err:  # noqa: BLE001 - mapped to a form error
+            self._log_error("link", err)
+            return self.async_show_form(
+                step_id="link", errors={"base": self._error_key(err)}
             )
-        except InvalidTokenError as error:
-            _LOGGER.error("Invalid token for Freebox at %s: %s", self._host, error)
-            errors["base"] = "invalid_token"
 
-        except AuthorizationError as error:
-            _LOGGER.error("Authorization failed for Freebox at %s: %s", self._host, error)
-            errors["base"] = "register_failed"
+        if (freebox_config.get("model_info") or {}).get("has_home_automation"):
+            return await self.async_step_permissions()
+        return self._create_entry()
 
-        except HttpRequestError as error:
-            _LOGGER.error("Connection error to Freebox at %s: %s", self._host, error)
-            errors["base"] = "cannot_connect"
-
-        except Exception as err:  # pylint: disable=broad-except
-            _LOGGER.exception(
-                "Unexpected error connecting to Freebox at %s: %s", self._host, err
-            )
-            errors["base"] = "unknown"
-
-        finally:
-            if fbx is not None:
-                await fbx.close()
-
-        return self.async_show_form(step_id="link", errors=errors)
+    def _log_error(self, step: str, err: Exception) -> None:
+        if self._error_key(err) == "unknown":
+            _LOGGER.exception("Unexpected error during '%s' with %s", step, self._host)
+        else:
+            _LOGGER.error("Freebox %s, step '%s': %s", self._host, step, err)
 
     async def async_step_permissions(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """ Attempt to get Home permissions with the Freebox router.
-
-        Verifies integration permissions for home automation features including
-        home, camera, and settings access before finalizing configuration.
-        Args:
-            user_input: Optional dictionary, triggers permission check when provided
-        Returns:
-            ConfigFlowResult showing permission form with errors or creating entry
-        """
-        errors: dict[str, str] = {}
-
-        fbx = None
+    ) -> ConfigFlowResult:
+        """Check that home, camera and settings permissions were granted in Freebox OS."""
         try:
-            # Get our handle to deal
-            fbx = await get_api(self.hass, self._host)
-            _LOGGER.info("Checking permissions for Freebox at %s:%d", self._host, self._port)
-
-            # Open connection and check authentication
-            await async_open_freebox(self.hass, fbx, self._host, self._port)
-
-            # Check permissions
-            freebox_permissions = await fbx.get_permissions()
-            if freebox_permissions["home"] is False:
-                _LOGGER.warning("Freebox at %s: home permission not granted", self._host)
-                errors["base"] = "home_permission"
-                return self.async_show_form(step_id="permissions", errors=errors)
-
-            if freebox_permissions[FreeboxHomeCategory.CAMERA.value] is False:
-                _LOGGER.warning("Freebox at %s: camera permission not granted", self._host)
-                errors["base"] = "camera_permission"
-                return self.async_show_form(step_id="permissions", errors=errors)
-
-            if freebox_permissions["settings"] is False:
-                _LOGGER.warning("Freebox at %s: settings permission not granted", self._host)
-                errors["base"] = "settings_permission"
-                return self.async_show_form(step_id="permissions", errors=errors)
-
-            _LOGGER.info("All required permissions granted for Freebox at %s", self._host)
-            return self.async_create_entry(
-                title=self._host,
-                data={CONF_HOST: self._host, CONF_PORT: self._port},
+            fbx = await self._async_connect()
+            try:
+                permissions = await fbx.get_permissions() or {}
+            finally:
+                await async_close_api(fbx)
+        except Exception as err:  # noqa: BLE001 - mapped to a form error
+            self._log_error("permissions", err)
+            return self.async_show_form(
+                step_id="permissions", errors={"base": self._error_key(err)}
             )
-        except InvalidTokenError as error:
-            _LOGGER.error("Invalid token for Freebox at %s: %s", self._host, error)
-            errors["base"] = "invalid_token"
 
-        except AuthorizationError as error:
-            _LOGGER.error("Authorization failed for Freebox at %s: %s", self._host, error)
-            errors["base"] = "register_failed"
+        for permission, error in (
+            ("home", "home_permission"),
+            (FreeboxHomeCategory.CAMERA.value, "camera_permission"),
+            ("settings", "settings_permission"),
+        ):
+            if not permissions.get(permission):
+                _LOGGER.warning(
+                    "Freebox %s: '%s' permission not granted", self._host, permission
+                )
+                return self.async_show_form(
+                    step_id="permissions", errors={"base": error}
+                )
+        return self._create_entry()
 
-        except HttpRequestError as error:
-            _LOGGER.error("Connection error to Freebox at %s: %s", self._host, error)
-            errors["base"] = "cannot_connect"
+    def _create_entry(self) -> ConfigFlowResult:
+        return self.async_create_entry(
+            title=self._host, data={CONF_HOST: self._host, CONF_PORT: self._port}
+        )
 
-        except Exception as err:  # pylint: disable=broad-except
-            _LOGGER.exception(
-                "Unexpected error checking permissions for Freebox at %s: %s", self._host, err
-            )
-            errors["base"] = "unknown"
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """The box refused the application token (or it is missing)."""
+        self._host = entry_data[CONF_HOST]
+        self._port = entry_data[CONF_PORT]
+        return await self.async_step_reauth_confirm()
 
-        finally:
-            if fbx is not None:
-                await fbx.close()
-
-        return self.async_show_form(step_id="permissions", errors=errors)
-
-    async def async_step_import(
+    async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """ Import a config entry.
+    ) -> ConfigFlowResult:
+        """Request a new application token: the user accepts it on the box."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                # The old token is refused: drop it so that a new one is requested.
+                await async_remove_token(self.hass, self._host)
+                await async_close_api(await self._async_connect())
+            except Exception as err:  # noqa: BLE001 - mapped to a form error
+                self._log_error("reauth", err)
+                errors["base"] = self._error_key(err)
+            else:
+                return self.async_update_reload_and_abort(self._get_reauth_entry())
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            description_placeholders={"host": self._host},
+            errors=errors,
+        )
 
-        Allows importing configuration from YAML or other sources by
-        delegating to the user step.
-        Args:
-            user_input: Optional dictionary containing configuration to import
-        Returns:
-            ConfigFlowResult produced by the user step
-        """
-        return await self.async_step_user(user_input)
+    async def async_step_import(self, import_data: dict[str, Any]) -> ConfigFlowResult:
+        """Import a legacy YAML entry."""
+        return await self.async_step_user(import_data)
 
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
-    ) -> FlowResult:
-        """ Initialize flow from Zeroconf discovery.
-
-        Handles automatic discovery of Freebox routers on the network via
-        Zeroconf/mDNS and extracts connection information to start the
-        configuration flow.
-        Args:
-            discovery_info: ZeroconfServiceInfo containing discovered device information
-        Returns:
-            ConfigFlowResult from the user step with auto-filled host and port
-        """
-        zeroconf_properties = discovery_info.properties
-        host = zeroconf_properties["api_domain"]
-        port = zeroconf_properties["https_port"]
+    ) -> ConfigFlowResult:
+        """Start from a box discovered on the network (``_fbx-api._tcp``)."""
+        properties = discovery_info.properties
+        host = properties.get("api_domain")
+        port = properties.get("https_port")
+        if not host or not port:
+            return self.async_abort(reason="not_supported")
         return await self.async_step_user({CONF_HOST: host, CONF_PORT: port})
 
 
 class FreeboxOptionsFlowHandler(OptionsFlow):
-        """ Handle options flow for Freebox integration.
-    
-        Allows users to configure integration parameters such as scan interval
-        after initial setup.
-        """
+    """Polling, scheduled reboot and alarm code options."""
 
-        def __init__(self, config_entry):
-            """ Initialize the options flow handler.
-        Args:
-            config_entry: The config entry being configured
-        Returns:
-            None
-            """
-            self._config_entry = config_entry
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and validate the options form."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                user_input[CONF_REBOOT_TIME] = validate_reboot_time(
+                    user_input.get(CONF_REBOOT_TIME, "")
+                )
+            except ValueError:
+                errors[CONF_REBOOT_TIME] = "invalid_time"
+            else:
+                code = str(user_input.get(CONF_ALARM_CODE) or "").strip()
+                user_input[CONF_ALARM_CODE] = code
+                return self.async_create_entry(data=user_input)
 
-        async def async_step_init(self, user_input=None):
-            """ Manage the options for the Freebox integration.
-        Args:
-            user_input: Optional dictionary containing user configuration
-        Returns:
-            ConfigFlowResult showing form or creating entry with updated options
-            """
-            if user_input is not None:
-                # Ensure all required options have values, use defaults if missing
-                options_data = {
-                    CONF_SCAN_INTERVAL: user_input.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                    CONF_REBOOT_INTERVAL_DAYS: user_input.get(CONF_REBOOT_INTERVAL_DAYS, DEFAULT_REBOOT_INTERVAL_DAYS),
-                    CONF_REBOOT_TIME: user_input.get(CONF_REBOOT_TIME, "03:00"),
-                    CONF_TEMP_REFRESH_INTERVAL: user_input.get(CONF_TEMP_REFRESH_INTERVAL, DEFAULT_TEMP_REFRESH_INTERVAL),
-                    CONF_TEMP_REFRESH_DURATION: user_input.get(CONF_TEMP_REFRESH_DURATION, DEFAULT_TEMP_REFRESH_DURATION),
-                }
-                return self.async_create_entry(title="", data=options_data)
-
-            return self.async_show_form(
-                step_id="init",
-                data_schema=vol.Schema(
-                    {
-                        vol.Optional(
-                            CONF_SCAN_INTERVAL,
-                            default=self._config_entry.options.get(
-                                CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                            ),
-                        ): vol.Coerce(int),
-
-                        vol.Optional(
-                            CONF_REBOOT_INTERVAL_DAYS,
-                            default=self._config_entry.options.get(
-                                CONF_REBOOT_INTERVAL_DAYS, DEFAULT_REBOOT_INTERVAL_DAYS
-                            ),
-                        ): vol.Coerce(int),
-                        
-                        vol.Optional(
-                            CONF_REBOOT_TIME,
-                            default=self._config_entry.options.get(
-                                CONF_REBOOT_TIME, "03:00"
-                            ),
-                        ): str,
-                        
-                        vol.Optional(
-                            CONF_TEMP_REFRESH_INTERVAL,
-                            default=self._config_entry.options.get(
-                                CONF_TEMP_REFRESH_INTERVAL, DEFAULT_TEMP_REFRESH_INTERVAL
-                            ),
-                        ): vol.Coerce(int),
-                        
-                        vol.Optional(
-                            CONF_TEMP_REFRESH_DURATION,
-                            default=self._config_entry.options.get(
-                                CONF_TEMP_REFRESH_DURATION, DEFAULT_TEMP_REFRESH_DURATION
-                            ),
-                        ): vol.Coerce(int),
-                    }
-                ),
-            )
+        current = sanitize_options(self.config_entry.options)
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_REBOOT_INTERVAL_DAYS, default=current.reboot_interval_days
+                ): _int_in(REBOOT_INTERVAL_RANGE),
+                vol.Required(CONF_REBOOT_TIME, default=current.reboot_time): str,
+                vol.Required(
+                    CONF_TEMP_REFRESH_INTERVAL, default=current.temp_refresh_interval
+                ): _int_in(TEMP_REFRESH_INTERVAL_RANGE),
+                vol.Required(
+                    CONF_TEMP_REFRESH_DURATION, default=current.temp_refresh_duration
+                ): _int_in(TEMP_REFRESH_DURATION_RANGE),
+                vol.Optional(
+                    CONF_ALARM_CODE,
+                    description={"suggested_value": current.alarm_code or ""},
+                ): str,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

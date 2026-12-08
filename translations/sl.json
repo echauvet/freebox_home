@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interval osvežitve (sekunde)",
                     "reboot_interval_days": "Ponovni zagon vsakih (dni)",
                     "reboot_time": "Načrtovani čas ponovnega zagona (HH:MM)",
                     "temp_refresh_interval": "Interval hitrega spraševanja (sekunde)",
                     "temp_refresh_duration": "Trajanje hitrega spraševanja (sekunde)"
                 },
                 "data_description": {
-                    "scan_interval": "Kako pogosto spraševati Freebox za posodobitve (10-300 sekund)",
                     "reboot_interval_days": "Koliko dni med ponovnimi zagoni (0-30, 0 onemogodi)",
                     "reboot_time": "Lokalni čas za ponovni zagon (24h HH:MM)",
                     "temp_refresh_interval": "Pogostost spraševanja po ukazih, kot so spremembe položaja rolet (1-5 sekund, privzeto 2)",

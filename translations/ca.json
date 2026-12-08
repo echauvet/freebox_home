@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Interval de actualització (segons)",
                     "reboot_interval_days": "Reiniciar cada (dies)",
                     "reboot_time": "Hora de reinici programada (HH:MM)",
                     "temp_refresh_interval": "Interval de sondeig ràpid (segons)",
                     "temp_refresh_duration": "Durada del sondeig ràpid (segons)"
                 },
                 "data_description": {
-                    "scan_interval": "Freqüència d'actualització de dades Freebox (10-300 segons)",
                     "reboot_interval_days": "Dies entre reicis (0-30, 0 deshabilita)",
                     "reboot_time": "Hora local per reiniciar (24h HH:MM)",
                     "temp_refresh_interval": "Freqüència de sondeig després de comandaments com canvis de posició de persianes (1-5 segons, per defecte 2)",

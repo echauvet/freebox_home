@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Frissítési intervallum (másodperc)",
                     "reboot_interval_days": "Újraindítás minden (nap)",
                     "reboot_time": "Tervezett újraindítási idő (HH:MM)",
                     "temp_refresh_interval": "Gyors lekérdezési intervallum (másodperc)",
                     "temp_refresh_duration": "Gyors lekérdezés időtartama (másodperc)"
                 },
                 "data_description": {
-                    "scan_interval": "Milyen gyakran kérdezzük le a Freebox-ot frissítésekért (10-300 másodperc)",
                     "reboot_interval_days": "Hány nap az újraindítások között (0-30, 0 letilt)",
                     "reboot_time": "Helyi idő az újraindításhoz (24h HH:MM)",
                     "temp_refresh_interval": "Lekérdezési gyakoriság parancsok után, mint a fekvő pozícióváltozások (1-5 másodperc, alapértelmezett 2)",

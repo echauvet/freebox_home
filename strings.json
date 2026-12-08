@@ -14,7 +14,11 @@
       },
       "permissions": {
         "title": "Freebox Application permissions",
-        "description": "Permit it!"
+        "description": "In Freebox OS, open Settings > Access management > Applications and grant Home Assistant the requested permissions."
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Freebox",
+        "description": "The Freebox {host} refused the Home Assistant application (token revoked or missing). Click \"Submit\", then accept the request on the Freebox front panel."
       }
     },
     "error": {
@@ -23,34 +27,41 @@
       "provisioning_permission": "Allow permission for Provisioning",
       "settings_permission": "Allow permission for Settings",
       "register_failed": "Failed to register, please try again on the router",
-      "invalid_token": "You deleted the Home Assistant token, please clear your configuration in your config/.storage/freebox_home directory",
+      "invalid_token": "The Freebox refused the application descriptor. Check the logs.",
       "cannot_connect": "Unable to connect to Freebox. Verify host/port and router is accessible",
-      "unknown": "Unexpected error occurred. Check logs for details"
+      "unknown": "Unexpected error occurred. Check logs for details",
+      "invalid_host": "Invalid host name or IP address"
     },
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
+      "not_supported": "This Freebox cannot be configured automatically",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "already_in_progress": "[%key:common::config_flow::abort::already_in_progress%]"
     }
-    },
-    "options": {
-      "step": {
-        "init": {
-          "title": "Freebox Options",
-          "description": "Configure Freebox integration options",
-          "data": {
-            "scan_interval": "Update interval (seconds)",
-            "reboot_interval_days": "Reboot every (days)",
-            "reboot_time": "Scheduled reboot time (HH:MM)",
-            "temp_refresh_interval": "Fast polling interval (seconds)",
-            "temp_refresh_duration": "Fast polling duration (seconds)"
-          },
-          "data_description": {
-            "scan_interval": "How often to poll the Freebox for updates (10-300 seconds)",
-            "reboot_interval_days": "How many days between reboots (0-30, 0 disables)",
-            "reboot_time": "Local time to perform the reboot (24h HH:MM)",
-            "temp_refresh_interval": "Polling frequency after commands like cover position changes (1-5 seconds, default 2)",
-            "temp_refresh_duration": "How long to maintain fast polling after a command (30-120 seconds, default 60)"
-          }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Freebox Options",
+        "description": "Configure Freebox integration options",
+        "data": {
+          "reboot_interval_days": "Reboot every (days)",
+          "reboot_time": "Scheduled reboot time (HH:MM)",
+          "temp_refresh_interval": "Fast polling interval (seconds)",
+          "temp_refresh_duration": "Fast polling duration (seconds)",
+          "alarm_code": "Alarm code (optional)"
+        },
+        "data_description": {
+          "reboot_interval_days": "How many days between reboots (0-30, 0 disables; disabled by default)",
+          "reboot_time": "Local time of the scheduled reboot (24h HH:MM)",
+          "temp_refresh_interval": "Polling frequency after commands like cover position changes (1-5 seconds, default 2)",
+          "temp_refresh_duration": "How long to maintain fast polling after a command (30-120 seconds, default 60)",
+          "alarm_code": "Required to arm and disarm the alarm from Home Assistant. Leave empty to disable."
         }
       }
+    },
+    "error": {
+      "invalid_time": "Invalid time, use HH:MM (24h)"
+    }
   }
 }

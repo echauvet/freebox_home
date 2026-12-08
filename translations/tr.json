@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Güncelleme aralığı (saniye)",
                     "reboot_interval_days": "Her (gün) yeniden başlat",
                     "reboot_time": "Zamanlanmış yeniden başlatma saati (HH:MM)",
                     "temp_refresh_interval": "Hızlı yoklama aralığı (saniye)",
                     "temp_refresh_duration": "Hızlı yoklama süresi (saniye)"
                 },
                 "data_description": {
-                    "scan_interval": "Freebox güncellemeleri ne sıklıkta sorgulanacak (10-300 saniye)",
                     "reboot_interval_days": "Yeniden başlatmalar arasında kaç gün (0-30, 0 devre dışı bırakır)",
                     "reboot_time": "Yeniden başlatma için yerel saat (24h HH:MM)",
                     "temp_refresh_interval": "Perde konumu değişiklikleri gibi komutlardan sonra yoklama sıklığı (1-5 saniye, varsayılan 2)",

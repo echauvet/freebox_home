@@ -1,17 +1,21 @@
 {
     "config": {
         "abort": {
-            "already_configured": "L'appareil est déjà configuré"
+            "already_configured": "L'appareil est déjà configuré",
+            "not_supported": "Cette Freebox ne peut pas être configurée automatiquement",
+            "reauth_successful": "Réauthentification réussie",
+            "already_in_progress": "La configuration est déjà en cours"
         },
         "error": {
-            "home_permission": "Autoriser l'autorisation pour la maison et l'alarme",
-            "camera_permission": "Autoriser l'autorisation pour la caméra",
-            "provisioning_permission": "Autoriser l'autorisation pour l'approvisionnement",
-            "settings_permission": "Autoriser l'autorisation pour les paramètres",
+            "home_permission": "Accordez la permission « Gestion de l'alarme et de la maison »",
+            "camera_permission": "Accordez la permission « Caméras »",
+            "provisioning_permission": "Accordez la permission « Provisionnement »",
+            "settings_permission": "Accordez la permission « Modification des réglages »",
             "cannot_connect": "Echec de connexion",
-            "invalid_token": "Vous avez supprimé le jeton Home Assistant, veuillez effacer votre configuration",
+            "invalid_token": "La Freebox a refusé la description de l'application. Consultez les journaux.",
             "register_failed": "L'enregistrement a échoué, veuillez réessayer",
-            "unknown": "Erreur inattendue"
+            "unknown": "Erreur inattendue",
+            "invalid_host": "Nom d'hôte ou adresse IP invalide"
         },
         "step": {
             "link": {
@@ -28,7 +32,11 @@
             },
             "permissions": {
                 "title": "Autorisations de l'application Freebox",
-                "description": "Autorisez-le!"
+                "description": "Dans Freebox OS, ouvrez Paramètres > Gestion des accès > Applications, puis accordez à Home Assistant les permissions demandées."
+            },
+            "reauth_confirm": {
+                "title": "Réauthentifier la Freebox",
+                "description": "La Freebox {host} refuse l'application Home Assistant (jeton révoqué ou absent). Cliquez sur « Valider », puis acceptez la demande sur la façade de la Freebox."
             }
         }
     },
@@ -36,22 +44,25 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "Intervalle de mise à jour (secondes)",
                     "reboot_interval_days": "Redémarrage tous les (jours)",
                     "reboot_time": "Heure de redémarrage planifié (HH:MM)",
                     "temp_refresh_interval": "Intervalle d'interrogation rapide (secondes)",
-                    "temp_refresh_duration": "Durée d'interrogation rapide (secondes)"
+                    "temp_refresh_duration": "Durée d'interrogation rapide (secondes)",
+                    "alarm_code": "Code d'alarme (facultatif)"
                 },
                 "data_description": {
-                    "scan_interval": "Fréquence de mise à jour des données Freebox (10-300 secondes)",
-                    "reboot_interval_days": "Nombre de jours entre les redémarrages (0-30, 0 désactiva)",
-                    "reboot_time": "Heure locale pour redémarrer (24h HH:MM)",
+                    "reboot_interval_days": "Nombre de jours entre deux redémarrages (0-30, 0 désactive ; désactivé par défaut)",
+                    "reboot_time": "Heure locale du redémarrage planifié (24h HH:MM)",
                     "temp_refresh_interval": "Fréquence d'interrogation après les commandes comme les changements de position des volets (1-5 secondes, défaut 2)",
-                    "temp_refresh_duration": "Durée du maintien de l'interrogation rapide après une commande (30-120 secondes, défaut 120)"
+                    "temp_refresh_duration": "Durée de l'interrogation rapide après une commande (30-120 secondes, défaut 60)",
+                    "alarm_code": "Exigé pour armer et désarmer l'alarme depuis Home Assistant. Laisser vide pour le désactiver."
                 },
                 "description": "Configurer les options d'intégration Freebox",
                 "title": "Options Freebox"
             }
+        },
+        "error": {
+            "invalid_time": "Heure invalide, utilisez HH:MM (24h)"
         }
     }
 }

@@ -35,14 +35,12 @@
         "step": {
             "init": {
                 "data": {
-                    "scan_interval": "更新間隔（秒）",
                     "reboot_interval_days": "リブート間隔（日）",
                     "reboot_time": "スケジュール済みリブート時刻 (HH:MM)",
                     "temp_refresh_interval": "高速ポーリング間隔（秒）",
                     "temp_refresh_duration": "高速ポーリング期間（秒）"
                 },
                 "data_description": {
-                    "scan_interval": "Freebox を更新用にポーリングする頻度 (10-300 秒)",
                     "reboot_interval_days": "リブート間隔の日数 (0-30, 0 で無効)",
                     "reboot_time": "リブートのローカル時刻 (24h HH:MM)",
                     "temp_refresh_interval": "カバーポジション変更などのコマンド後のポーリング頻度（1-5秒、デフォルト2）",

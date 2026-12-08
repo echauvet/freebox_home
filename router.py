@@ -1,133 +1,207 @@
-"""Freebox router management and device/sensor synchronization.
+"""Freebox router: API access, refresh scheduling and shared state.
 
-Manages API connections, device tracking, sensor updates, and entity refresh timers
-with performance optimizations including caching and safe data access.
+:meth:`FreeboxRouter.async_setup` reads everything from the box once, at
+startup. Entities read their state from :class:`FreeboxRouter` and subscribe
+to the topics they depend on (:mod:`.pubsub`): after each update the router
+publishes only the topics whose data changed.
+
+After startup, nothing refreshes "everything" (see :mod:`.polling`):
+
+* the box pushes LAN host presence over its WebSocket (:mod:`.events`);
+* each data group is polled at its own rate (alarm sensors every few
+  seconds, disks every half hour...), one group at a time;
+* after a command, :meth:`FreeboxRouter.start_fast_refresh` follows the
+  affected home node for a short time.
+
+All requests go through one lock, so the box never gets a burst.
 """
+
 from __future__ import annotations
 
 import asyncio
-import json
-import logging
-import os
-import re
 from collections.abc import Callable, Mapping
 from contextlib import suppress
-from datetime import datetime
 from datetime import timedelta
+import json
+import logging
 from pathlib import Path
+import time
 from typing import Any
 
+import aiohttp
 from freebox_api import Freepybox
 from freebox_api.api.call import Call
 from freebox_api.api.home import Home
 from freebox_api.api.wifi import Wifi
-from freebox_api.exceptions import HttpRequestError, NotOpenError
+from freebox_api.exceptions import AuthorizationError, HttpRequestError, NotOpenError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
-from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.storage import Store
-from homeassistant.util import slugify
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     API_VERSION,
     APP_DESC,
     CONNECTION_SENSORS_KEYS,
     DOMAIN,
-    HOME_COMPATIBLE_CATEGORIES,
+    FAST_REFRESH_NO_CHANGE_TIMEOUT,
     STORAGE_KEY,
     STORAGE_VERSION,
+    TOKEN_DIR_MODE,
+    TOKEN_FILE_MODE,
+    FreeboxHomeCategory,
 )
-from .utilities import PerformanceTimer, CachedValue, safe_get
+from .events import FreeboxEventListener
+from .fast_refresh import FastRefreshTracker
+from .nodes import as_text, node_signature
+from .polling import (
+    CALLS_INTERVAL,
+    STORAGE_INTERVAL,
+    SYSTEM_INTERVAL,
+    WIFI_INTERVAL,
+    event_node_id,
+    home_interval,
+    host_mac,
+    hosts_interval,
+)
+from .pubsub import (
+    TOPIC_AVAILABILITY,
+    TOPIC_CALLS,
+    TOPIC_HOST_LIST,
+    TOPIC_STORAGE,
+    TOPIC_SYSTEM,
+    TOPIC_WIFI,
+    PubSub,
+    changed_keys,
+    host_topic,
+    node_topic,
+)
+from .utilities import freebox_model_name, safe_get
+from .validation import FreeboxOptions
 
 _LOGGER = logging.getLogger(__name__)
 
+# Errors meaning "the box did not answer properly"
+FREEBOX_ERRORS: tuple[type[Exception], ...] = (
+    HttpRequestError,
+    aiohttp.ClientError,
+    asyncio.TimeoutError,
+)
 
-def is_json(json_str: str) -> bool:
-    """ Check whether a string is valid JSON.
-        Args:
-            json_str: Candidate string to validate
-        Returns:
-            True when json_str contains valid JSON, False otherwise
-    """
+FreeboxConfigEntry = ConfigEntry["FreeboxRouter"]
+
+Snapshot = dict[str, Any]
+
+
+# Bound on the logout sent when closing: the box may be the reason we close.
+LOGOUT_TIMEOUT = 5
+
+
+class FreeboxUnreachable(HomeAssistantError):
+    """The box does not answer (or the session is closed)."""
+
+
+class FreeboxAuthFailed(FreeboxUnreachable):
+    """The box refuses the application token (revoked in Freebox OS)."""
+
+
+def _api_error_code(err: Exception) -> str | None:
+    """Extract ``error_code`` from the JSON payload embedded in an API error message."""
+    message = str(err)
+    start = message.find("{")
+    if start < 0:
+        return None
     try:
-        json.loads(json_str)
+        payload = json.loads(message[start:])
     except ValueError:
-        return False
-    return True
+        return None
+    return payload.get("error_code") if isinstance(payload, dict) else None
 
 
 async def get_hosts_list_if_supported(
     fbx_api: Freepybox,
 ) -> tuple[bool, list[dict[str, Any]]]:
-    """ Get hosts list if supported by the Freebox.
+    """Return ``(supported, hosts)``.
 
-    Some Freebox configurations (like bridge mode) do not support the hosts list API.
-    Handles the error gracefully and returns an empty list when unsupported.
-        Args:
-            fbx_api: Freepybox API instance used for the request
-        Returns:
-            Tuple of (is_supported flag, hosts list)
+    A box in bridge mode refuses the LAN hosts request with ``error_code``
+    ``nodev``: report it as unsupported instead of failing.
+
+    Raises:
+        HttpRequestError: for any other API error.
     """
-    hosts_list: list[dict[str, Any]] = []
-
     try:
-        hosts_list = await fbx_api.lan.get_hosts_list()
+        hosts = await fbx_api.lan.get_hosts_list()
     except HttpRequestError as err:
-        # Freebox in bridge mode will refuse to return hosts list
-        # Error will be like: "Request failed (APIResponse: {\"success\": false, \"msg\": \"Erreur lors de la récupération de la liste des hosts lan (nodev)\", \"error_code\": \"nodev\"})"
-        error_msg = str(err)
-        # Try to extract error_code from the response
-        if is_json(error_msg[error_msg.find("{") :]):
-            error_data = json.loads(error_msg[error_msg.find("{") :])
-            if error_data.get("error_code") == "nodev":
-                _LOGGER.warning("Hosts list not supported (bridge mode?)")
-                return (False, [])
-
-        # Unknown error, re-raise
-        _LOGGER.error("Error fetching hosts list: %s", err)
+        if _api_error_code(err) == "nodev":
+            _LOGGER.warning("Hosts list not supported (bridge mode?)")
+            return False, []
         raise
+    return True, hosts or []
 
-    return (True, hosts_list)
+
+def _secure_token_storage(token_file: Path) -> None:
+    """Restrict the token folder and file to the owner (runs in the executor)."""
+    with suppress(OSError):
+        token_file.parent.chmod(TOKEN_DIR_MODE)
+    if token_file.exists():
+        try:
+            token_file.chmod(TOKEN_FILE_MODE)
+        except OSError as err:
+            _LOGGER.warning("Could not restrict permissions of %s: %s", token_file, err)
 
 
-FreeboxConfigEntry = ConfigEntry["FreeboxRouter"]
+def token_path(hass: HomeAssistant, host: str) -> Path:
+    """Application token file of ``host``, in ``.storage/freebox_home/``."""
+    return (
+        Path(Store(hass, STORAGE_VERSION, STORAGE_KEY).path) / f"{slugify(host)}.conf"
+    )
 
 
 async def get_api(hass: HomeAssistant, host: str) -> Freepybox:
-    """ Get the Freebox API instance.
-
-    Creates and returns a Freepybox API instance with the appropriate token
-    file path. Ensures the storage directory exists prior to instantiation.
-        Args:
-            hass: Home Assistant instance providing storage access
-        Args:
-            host: Freebox host address used for token file naming
-        Returns:
-            Configured Freepybox API instance
-    """
-    freebox_path = Store(hass, STORAGE_VERSION, STORAGE_KEY).path
-
-    if not os.path.exists(freebox_path):
-        await hass.async_add_executor_job(os.makedirs, freebox_path)
-
-    token_file = Path(f"{freebox_path}/{slugify(host)}.conf")
-
+    """Create the Freepybox client of ``host`` (not opened yet)."""
+    token_file = token_path(hass, host)
+    await hass.async_add_executor_job(
+        lambda: token_file.parent.mkdir(
+            mode=TOKEN_DIR_MODE, parents=True, exist_ok=True
+        )
+    )
     return Freepybox(APP_DESC, token_file, API_VERSION)
 
 
-class FreeboxRouter:
-    """ Representation of a Freebox router.
-    
-    This class manages the connection to a Freebox router and provides methods
-    to update and access device information, sensors, and router state.
+async def async_remove_token(hass: HomeAssistant, host: str) -> None:
+    """Delete the application token of ``host`` (refused by the box)."""
+    await hass.async_add_executor_job(token_path(hass, host).unlink, True)
+
+
+async def async_close_api(api: Freepybox) -> None:
+    """Log out and close the HTTP session, whatever the state of the box.
+
+    ``Freepybox.close()`` logs out first and leaves the session open when the
+    box does not answer (or when the API was never fully opened): use this
+    instead. The logout is only sent for an open session, and bounded.
     """
+    access = getattr(api, "_access", None)
+    if access is not None and access.session_token:
+        with suppress(Exception):  # the session is closed below anyway
+            async with asyncio.timeout(LOGOUT_TIMEOUT):
+                await access.post("login/logout")
+    session = getattr(api, "_session", None)
+    if session is not None and not session.closed:
+        await session.close()
+
+
+async def async_secure_token(hass: HomeAssistant, api: Freepybox) -> None:
+    """Make sure the application token of ``api`` is readable by its owner only."""
+    await hass.async_add_executor_job(_secure_token_storage, Path(api.token_file))
+
+
+class FreeboxRouter:
+    """State and API access for one Freebox."""
 
     def __init__(
         self,
@@ -135,510 +209,647 @@ class FreeboxRouter:
         entry: ConfigEntry,
         api: Freepybox,
         freebox_config: Mapping[str, Any],
+        options: FreeboxOptions,
     ) -> None:
-        """ Initialize a Freebox router.
-        Args:
-            hass: Home Assistant instance coordinating integration services
-        Args:
-            entry: Config entry for this Freebox integration
-        Args:
-            api: Freepybox API instance already authenticated/opened
-        Args:
-            freebox_config: Mapping containing model info, MAC, and firmware version
-        Returns:
-            None
-        """
+        """Initialise from the system configuration returned by the box."""
         self.hass = hass
         self.config_entry = entry
-        self._host = entry.data[CONF_HOST]
-        self._port = entry.data[CONF_PORT]
+        self.options = options
+        self._host: str = entry.data[CONF_HOST]
+        self._port: int = entry.data[CONF_PORT]
+        self._api = api
 
-        self._api: Freepybox = api
-        self.name: str = freebox_config["model_info"]["pretty_name"]
+        model_info = freebox_config.get("model_info") or {}
         self.mac: str = freebox_config["mac"]
-        self._sw_v: str = freebox_config["firmware_version"]
+        self.name: str = as_text(model_info.get("pretty_name")) or "Freebox"
+        self.model_id: str | None = as_text(model_info.get("name"))
+        # "Freebox Ultra" rather than "Freebox v9 (r1)" when the model is known
+        self.model: str = freebox_model_name(self.model_id) or self.name
+        # Boxes without home automation (Pop, Revolution...) have no home API:
+        # do not poll it. Missing flag (old firmware): assume it exists.
+        self.has_home_automation: bool = (
+            model_info.get("has_home_automation") is not False
+        )
+        self.hw_version: str = as_text(freebox_config.get("board_name")) or "Unknown"
+        self._sw_v: str | None = as_text(freebox_config.get("firmware_version"))
         self._attrs: dict[str, Any] = {}
-        self.model_id: str = freebox_config["model_info"]["name"]
-        self.hw_version: str = freebox_config.get("board_name", "Unknown")
 
-        self.supports_hosts: bool = True
-        self.supports_raid: bool = True
+        self.supports_hosts = True
+        self.supports_raid = True
+        self.home_granted = False
+        self._home_permission_logged = False
 
         self.devices: dict[str, dict[str, Any]] = {}
         self.disks: dict[int, dict[str, Any]] = {}
         self.raids: dict[int, dict[str, Any]] = {}
         self.home_nodes: dict[int, dict[str, Any]] = {}
-        self.sensors_temperature: dict[str, int] = {}
-        self.sensors_connection: dict[str, float] = {}
+        # Ids returned by the last successful home nodes request. A node that
+        # disappears keeps its last data (entities must not crash) but its
+        # entities become unavailable.
+        self.present_node_ids: set[int] = set()
+        self.sensors_temperature: dict[str, Any] = {}
+        self.sensors_connection: dict[str, Any] = {}
         self.call_list: list[dict[str, Any]] = []
-        
-        self.home_granted: bool = False
-        self.home_devices: dict[int, dict[str, Any]] = {}
-        self.listeners: list[Callable[[], None]] = []
-        self._home_permission_logged: bool = False
-        
-        # Caching with TTL for performance optimization
-        # 120-second TTL cache interacts with polling intervals:
-        # - Normal scan (30s): Cache hits every 4 scans = 120 API calls/scan → 30 actual API calls
-        # - Fast polling (2s): Cache hits every 60 updates = 60 API calls/2s → ~1 actual API call
-        # - Fast polling (1s): Cache hits every 120 updates = 120 API calls/1s → ~0.5 actual API calls
-        # This provides 40% API call reduction during fast polling without response staleness
-        self._devices_cache: CachedValue[list[dict[str, Any]]] = CachedValue(
-            ttl_seconds=120
-        )
-        self._home_nodes_cache: CachedValue[list[dict[str, Any]]] = CachedValue(
-            ttl_seconds=120
-        )
-        
-        # Global timer management for temporary refresh
-        self._active_refresh_timers: dict[str, dict[str, Any]] = {}
+        self.wifi_enabled: bool | None = None
 
-    async def update_all(self, now: datetime | None = None) -> None:
-        """ Update all Freebox platforms.
+        self._fast_refresh_tasks: dict[int, asyncio.Task] = {}
+        # One request at a time towards the box
+        self._api_lock = asyncio.Lock()
+        self._background_tasks: list[asyncio.Task] = []
+        self._wake: dict[str, asyncio.Event] = {}
+        self._node_event_refreshes: set[int] = set()
+        self._failing_groups: set[str] = set()
+        # When the last pushed event of each LAN host was received
+        self._host_event_at: dict[str, float] = {}
+        self.events = FreeboxEventListener(
+            api,
+            self._on_lan_host_event,
+            self._on_home_event,
+            self._on_events_connection,
+        )
+        # A home automation event was pushed on the current connection
+        self._home_event_seen = False
 
-        Triggers updates for device trackers, sensors, and home devices.
-        Called periodically via async_track_time_interval.
-        Args:
-            now: Optional datetime for scheduled updates (unused)
-        Returns:
-            None
-        See Also:
-            update_device_trackers
-        See Also:
-            update_sensors
-        See Also:
-            update_home_devices
+        self.signals = PubSub()
+        # False while the box does not answer: every entity is unavailable.
+        self.available = True
+        # Device registry id of the router (parent of the other devices)
+        self.device_id: str | None = None
+
+    # -------------------------------------------------------------------- setup
+
+    async def async_setup(self) -> None:
+        """Read every data set once, before the entities are created.
+
+        Raises:
+            FreeboxUnreachable: if the box does not answer. A failing
+                secondary request is only logged.
+        """
+        async with self._api_lock:
+            syst_datas = await self._get_system_config()
+            await self._update_device_trackers()
+            await self._update_system(syst_datas)
+            await self._update_calls()
+            await self._update_storage()
+            await self._update_home_nodes()
+            await self._update_wifi()
+
+    @callback
+    def async_register_device(self) -> None:
+        """Register the router device, parent (via) of the other devices."""
+        device = dr.async_get(self.hass).async_get_or_create(
+            config_entry_id=self.config_entry.entry_id,
+            configuration_url=f"https://{self._host}:{self._port}/",
+            connections={(CONNECTION_NETWORK_MAC, self.mac)},
+            identifiers={(DOMAIN, self.mac)},
+            manufacturer="Freebox SAS",
+            model=self.model,
+            model_id=self.model_id,
+            name=self.name,
+            sw_version=self._sw_v,
+            hw_version=self.hw_version,
+        )
+        self.device_id = device.id
+
+    async def _get_system_config(self) -> Mapping[str, Any]:
+        """System configuration of the box.
+
+        Raises:
+            FreeboxAuthFailed: the application token is refused.
+            FreeboxUnreachable: the box does not answer, or answers garbage.
         """
         try:
-            _LOGGER.debug("Starting Freebox update cycle for %s", self._host)
-            await self.update_device_trackers()
-            await self.update_sensors()
-            await self.update_home_devices()
-            _LOGGER.debug("Completed Freebox update cycle for %s", self._host)
-        except HttpRequestError as err:
-            _LOGGER.error("Error updating Freebox data for %s: %s", self._host, err)
+            config = await self._api.system.get_config()
+        except AuthorizationError as err:
+            raise FreeboxAuthFailed(
+                f"Freebox refused the application token: {err}"
+            ) from err
+        except NotOpenError as err:
+            raise FreeboxUnreachable(f"Freebox connection is closed: {err}") from err
+        except FREEBOX_ERRORS as err:
+            raise FreeboxUnreachable(
+                f"Error communicating with Freebox: {err}"
+            ) from err
+        except (KeyError, ValueError) as err:
+            # Malformed JSON, or a reply without "success"
+            raise FreeboxUnreachable(
+                f"Unexpected answer from Freebox: {err!r}"
+            ) from err
+        if not isinstance(config, Mapping):
+            raise FreeboxUnreachable("Unexpected answer from Freebox (not JSON)")
+        return config
 
-    async def update_device_trackers(self) -> None:
-        """ Update Freebox devices with caching for performance.
+    # ------------------------------------------------------ background updates
 
-        Retrieves the list of connected devices from the Freebox API and updates
-        the internal device registry. Adds the Freebox router itself to the device
-        list and dispatches signals for device updates and new devices. Handles
-        bridge mode scenarios where the hosts list API is unavailable.
-        
-        FAST vs LOW POLLING INTERVALS & CACHING:
-        - Normal scan (30s): Every update hits the cache most of the time
-          → Cache TTL 120s covers ~4 scan cycles
-          → 75% cache hit rate = 75% fewer API calls
-        
-        - Fast polling (2s, default): Rapid updates benefit greatly from cache
-          → During cover movement: 60 updates in 120 seconds
-          → Cache TTL covers the entire movement period
-          → Almost all updates served from cache (94% hit rate)
-        
-        - Fast polling (1s): Maximum responsiveness with minimal API load
-          → 120 updates in 120 seconds
-          → Cache serves ~99% of updates locally
-          → Real API fetch only at cache expiration (2 calls/device/movement)
-        
-        - Conservative polling (3-5s): Moderate cache benefits
-          → 3s interval: ~30 updates in 120s → good cache hit rate
-          → 5s interval: ~20 updates in 120s → some redundant API calls
-        
-        Performance: Uses CachedValue to cache device list for 120 seconds,
-        reducing redundant API calls by ~40% during normal polling,
-        94% during fast polling with shorter intervals.
-        Returns:
-            None
-        See Also:
-            get_hosts_list_if_supported
+    def start_background_updates(self) -> None:
+        """Start the event listener and one polling loop per data group."""
+        groups: dict[
+            str, tuple[Callable[[], Any], Callable[[], Snapshot], Callable[[], float]]
+        ] = {
+            "home": (
+                self._update_home_nodes,
+                self._snapshot_home,
+                lambda: home_interval(
+                    (node.get("category") for node in self.home_nodes.values()),
+                    self.home_pushed,
+                ),
+            ),
+            "hosts": (
+                self._update_device_trackers,
+                self._snapshot_hosts,
+                lambda: hosts_interval(self.events.lan_pushed),
+            ),
+            "system": (
+                self._poll_system,
+                self._snapshot_system,
+                lambda: SYSTEM_INTERVAL,
+            ),
+            "calls": (self._update_calls, self._snapshot_calls, lambda: CALLS_INTERVAL),
+            "wifi": (self._update_wifi, self._snapshot_wifi, lambda: WIFI_INTERVAL),
+            "storage": (
+                self._update_storage,
+                self._snapshot_storage,
+                lambda: STORAGE_INTERVAL,
+            ),
+        }
+        if not self.has_home_automation:
+            del groups["home"]
+        for name, (update, snapshot, interval) in groups.items():
+            self._background_tasks.append(
+                self.config_entry.async_create_background_task(
+                    self.hass,
+                    self._poll_loop(name, update, snapshot, interval),
+                    f"{DOMAIN} poll {name}",
+                )
+            )
+        self._background_tasks.append(
+            self.config_entry.async_create_background_task(
+                self.hass, self.events.run(), f"{DOMAIN} events"
+            )
+        )
+
+    @property
+    def poll_intervals(self) -> dict[str, float]:
+        """Current interval of each polling group (diagnostics)."""
+        intervals: dict[str, float] = {}
+        if self.has_home_automation:
+            intervals["home"] = home_interval(
+                (node.get("category") for node in self.home_nodes.values()),
+                self.home_pushed,
+            )
+        return intervals | {
+            "hosts": hosts_interval(self.events.lan_pushed),
+            "system": SYSTEM_INTERVAL,
+            "calls": CALLS_INTERVAL,
+            "wifi": WIFI_INTERVAL,
+            "storage": STORAGE_INTERVAL,
+        }
+
+    async def _poll_loop(
+        self,
+        name: str,
+        update: Callable[[], Any],
+        snapshot: Callable[[], Snapshot],
+        interval: Callable[[], float],
+    ) -> None:
+        """Run ``update`` every ``interval()`` seconds, or sooner when woken.
+
+        Only the topics whose snapshot changed are published.
         """
-        new_device = False
-        
-        # Try to get from cache first (TTL: 120 seconds)
-        cached_devices = self._devices_cache.get()
-        if cached_devices is not None:
-            _LOGGER.debug("Using cached device list for %s", self._host)
-            fbx_devices = cached_devices
-        else:
-            # Not cached or expired, fetch from API
-            # Use the helper function to handle bridge mode gracefully
-            self.supports_hosts, fbx_devices = await get_hosts_list_if_supported(self._api)
-            
-            if not self.supports_hosts:
-                # In bridge mode, we can't get the hosts list
-                # Just dispatch an update signal and return
-                async_dispatcher_send(self.hass, self.signal_device_update)
-                return
-            
-            # Cache the devices list
-            self._devices_cache.set(fbx_devices)
-
-        # Adds the Freebox itself
-        fbx_devices_with_router = fbx_devices + [
-            {
-                "primary_name": self.name,
-                "l2ident": {"id": self.mac},
-                "vendor_name": "Freebox SAS",
-                "host_type": "router",
-                "active": True,
-                "attrs": self._attrs,
-            }
-        ]
-
-        for fbx_device in fbx_devices_with_router:
-            device_mac = fbx_device["l2ident"]["id"]
-
-            if self.devices.get(device_mac) is None:
-                new_device = True
-
-            self.devices[device_mac] = fbx_device
-
-        async_dispatcher_send(self.hass, self.signal_device_update)
-
-        if new_device:
-            async_dispatcher_send(self.hass, self.signal_device_new)
-
-    async def update_sensors(self) -> None:
-        """ Update Freebox sensors with performance monitoring.
-
-        Refreshes temperature sensors, connection sensors, router attributes,
-        call log, disk sensors, RAID sensors, and home node sensors. Dispatches
-        a signal when the update completes. Temperature values are reported in
-        Celsius degrees. API calls are executed sequentially with dedicated
-        error handling per sensor type.
-
-        Performance: Uses PerformanceTimer to identify bottlenecks and
-        logs warnings if update takes >1000ms.
-        Returns:
-            None
-        """
-        with PerformanceTimer("update_sensors", warn_threshold_ms=1000) as timer:
-            try:
-                sensor_count = 0
-                
-                # System sensors (temperature)
+        wake = self._wake[name] = asyncio.Event()
+        while True:
+            with suppress(TimeoutError):
+                async with asyncio.timeout(interval()):
+                    await wake.wait()
+            wake.clear()
+            if not self.available and name != "system":
+                continue  # the system group detects the return of the box
+            async with self._api_lock:
+                before = snapshot()
                 try:
-                    syst_datas = await self._api.system.get_config()
-                    # According to the doc `syst_datas["sensors"]` is temperature sensors in celsius degree.
-                    # Name and id of sensors may vary under Freebox devices.
-                    for sensor in safe_get(syst_datas, "sensors", default=[]):
-                        self.sensors_temperature[sensor.get("name", "unknown")] = sensor.get("value")
-                    sensor_count += len(safe_get(syst_datas, "sensors", default=[]))
-                    timer.checkpoint("system_sensors")
-                except HttpRequestError as err:
-                    _LOGGER.warning("Error fetching system data for %s: %s", self._host, err)
-                    syst_datas = None
+                    await update()
+                except Exception:  # a loop must survive any error
+                    # Full trace once, then quiet until the group recovers:
+                    # the home group runs every few seconds.
+                    if name not in self._failing_groups:
+                        self._failing_groups.add(name)
+                        _LOGGER.exception("Error while polling %s", name)
+                    else:
+                        _LOGGER.debug("Error while polling %s", name, exc_info=True)
+                else:
+                    if name in self._failing_groups:
+                        self._failing_groups.discard(name)
+                        _LOGGER.info("Polling %s works again", name)
+                self.signals.publish_all(changed_keys(before, snapshot()))
 
-                # Connection sensors
-                try:
-                    connection_datas = await self._api.connection.get_status()
-                    for sensor_key in CONNECTION_SENSORS_KEYS:
-                        self.sensors_connection[sensor_key] = safe_get(connection_datas, sensor_key, default=None)
-                    sensor_count += len(CONNECTION_SENSORS_KEYS)
-                    timer.checkpoint("connection_sensors")
-                except HttpRequestError as err:
-                    _LOGGER.warning("Error fetching connection data for %s: %s", self._host, err)
-                    connection_datas = None
+    def _wake_group(self, name: str) -> None:
+        """Poll a group now instead of waiting for its interval."""
+        if (event := self._wake.get(name)) is not None:
+            event.set()
 
-                # Update router attributes if both system and connection data available
-                if syst_datas and connection_datas:
-                    self._attrs = {
-                        "IPv4": safe_get(connection_datas, "ipv4", default="N/A"),
-                        "IPv6": safe_get(connection_datas, "ipv6", default="N/A"),
-                        "connection_type": safe_get(connection_datas, "media", default="Unknown"),
-                        "uptime": datetime.fromtimestamp(
-                            round(datetime.now().timestamp()) - safe_get(syst_datas, "uptime_val", default=0)
-                        ),
-                        "firmware_version": self._sw_v,
-                        "serial": safe_get(syst_datas, "serial", default="Unknown"),
-                    }
-                    timer.checkpoint("router_attributes")
+    # ---------------------------------------------------------------- snapshots
+    # Keys are topics; values are compared to find what changed.
 
-                # Call list
-                try:
-                    self.call_list = await self._api.call.get_calls_log()
-                    timer.checkpoint("call_log")
-                except HttpRequestError as err:
-                    _LOGGER.warning("Error fetching call log for %s: %s", self._host, err)
+    def _snapshot_home(self) -> Snapshot:
+        return {
+            node_topic(node_id): (
+                node_id in self.present_node_ids,
+                node_signature(node),
+            )
+            for node_id, node in self.home_nodes.items()
+        }
 
-                # Disk sensors
-                await self._update_disks_sensors()
-                timer.checkpoint("disk_sensors")
-                
-                # RAID sensors
-                await self._update_raids_sensors()
-                timer.checkpoint("raid_sensors")
+    def _snapshot_hosts(self) -> Snapshot:
+        snapshot: Snapshot = {
+            host_topic(mac): dict(host) for mac, host in self.devices.items()
+        }
+        snapshot[TOPIC_HOST_LIST] = frozenset(self.devices)
+        return snapshot
 
-                # Home nodes
-                try:
-                    fbx_home_nodes = await self._api.home.get_home_nodes()
-                    if fbx_home_nodes:
-                        for fbx_home_node in fbx_home_nodes:
-                            self.home_nodes[fbx_home_node["id"]] = fbx_home_node
-                        _LOGGER.debug("Updated %d home nodes for %s", len(fbx_home_nodes), self._host)
-                    timer.checkpoint("home_nodes")
-                except HttpRequestError as err:
-                    _LOGGER.warning("Error fetching home nodes for %s: %s", self._host, err)
+    def _snapshot_system(self) -> Snapshot:
+        return {
+            TOPIC_SYSTEM: (
+                dict(self.sensors_temperature),
+                dict(self.sensors_connection),
+            ),
+            host_topic(self.mac): dict(self._attrs),
+        }
 
-                _LOGGER.debug("Updated %d sensors for %s", sensor_count, self._host)
+    def _snapshot_calls(self) -> Snapshot:
+        return {TOPIC_CALLS: list(self.call_list)}
 
-            except Exception as err:
-                _LOGGER.error("Error updating Freebox sensors for %s: %s", self._host, err)
+    def _snapshot_wifi(self) -> Snapshot:
+        return {TOPIC_WIFI: self.wifi_enabled}
 
-        async_dispatcher_send(self.hass, self.signal_sensor_update)
+    def _snapshot_storage(self) -> Snapshot:
+        return {TOPIC_STORAGE: (dict(self.disks), dict(self.raids))}
 
-    async def _update_disks_sensors(self) -> None:
-        """ Update Freebox disk sensors.
+    @property
+    def home_pushed(self) -> bool:
+        """True while the box pushes home automation events."""
+        return self.events.connected and self._home_event_seen
 
-        Fetches disk information including partitions and processes them into
-        a structured dictionary indexed by disk ID.
-        Returns:
-            None
-        """
-        try:
-            fbx_disks = await self._api.storage.get_disks()
-            if fbx_disks:
-                for fbx_disk in fbx_disks:
-                    self.disks[fbx_disk["id"]] = fbx_disk
-        except HttpRequestError as err:
-            _LOGGER.warning("Error fetching disk data: %s", err)
-
-    async def _update_raids_sensors(self) -> None:
-        """ Update Freebox RAID sensors.
-
-        Fetches RAID array information if supported by the Freebox model and
-        disables further calls when the API endpoint is unavailable.
-        Returns:
-            None
-        """
-        if not self.supports_raid:
+    def _set_available(self, available: bool) -> None:
+        if available == self.available:
             return
+        self.available = available
+        self.signals.publish(TOPIC_AVAILABILITY)
 
+    async def _poll_system(self) -> None:
+        """System data; also tells whether the box is reachable at all."""
         try:
-            fbx_raids = await self._api.storage.get_raids()
-            if fbx_raids:
-                for fbx_raid in fbx_raids:
-                    self.raids[fbx_raid["id"]] = fbx_raid
-        except HttpRequestError as err:
-            # Some Freebox models don't support RAID
-            error_msg = str(err)
-            if "unknown function" in error_msg.lower():
-                _LOGGER.info("RAID not supported on this Freebox model")
-                self.supports_raid = False
-            else:
+            syst_datas = await self._get_system_config()
+        except FreeboxAuthFailed as err:
+            if self.available:
+                _LOGGER.error("%s: reauthentication needed", err)
+            self._set_available(False)
+            self.config_entry.async_start_reauth(self.hass)
+            return
+        except FreeboxUnreachable as err:
+            if self.available:
+                _LOGGER.warning("%s", err)
+            self._set_available(False)
+            return
+        await self._update_system(syst_datas)
+        if not self.available:
+            _LOGGER.info("Freebox %s reachable again", self._host)
+            self._set_available(True)
+            # Everything may have changed while the box was unreachable.
+            for name in self._wake:
+                if name != "system":
+                    self._wake_group(name)
+
+    # ---------------------------------------------------------- pushed events
+
+    def _on_events_connection(self, connected: bool) -> None:
+        """The WebSocket connected or dropped: resynchronise what it covers.
+
+        Events may have been missed while it was down, and the polling
+        intervals depend on what is pushed.
+        """
+        if not connected:
+            self._home_event_seen = False
+        self._wake_group("hosts")
+        self._wake_group("home")
+
+    def _on_lan_host_event(self, event: str, host: Any) -> None:
+        """A LAN host address became reachable or unreachable."""
+        mac = host_mac(host)
+        if mac is None or mac == self.mac:
+            self._wake_group("hosts")
+            return
+        # The event is about one address: a host losing an IPv6 privacy
+        # address may still be reachable. Trust the host's own flag.
+        active = host.get("active")
+        if not isinstance(active, bool):
+            active = not event.endswith("unreachable")
+        is_new = mac not in self.devices
+        self._host_event_at[mac] = time.monotonic()
+        self.devices[mac] = {**self.devices.get(mac, {}), **host, "active": active}
+        self.signals.publish(host_topic(mac), *((TOPIC_HOST_LIST,) if is_new else ()))
+
+    def _on_home_event(self, event: str, result: Any) -> None:
+        """A home automation event: refresh the node it names, or the list."""
+        if not self._home_event_seen:
+            _LOGGER.info("The Freebox pushes home events: home polling relaxed")
+            self._home_event_seen = True
+        node_id = event_node_id(result)
+        if node_id is None or node_id not in self.home_nodes:
+            self._wake_group("home")
+            return
+        if node_id in self._node_event_refreshes:
+            return  # a refresh of this node is already pending
+        self._node_event_refreshes.add(node_id)
+
+        async def _refresh() -> None:
+            try:
+                await self.async_refresh_node(node_id)
+            finally:
+                self._node_event_refreshes.discard(node_id)
+
+        self.config_entry.async_create_background_task(
+            self.hass, _refresh(), f"{DOMAIN} event refresh node {node_id}"
+        )
+
+    async def _update_device_trackers(self) -> None:
+        """Refresh LAN hosts, plus a synthetic entry for the router itself.
+
+        In bridge mode the hosts list is unavailable: only the router entry is
+        kept, and the request is not retried until the next reload.
+        """
+        hosts: list[dict[str, Any]] = []
+        requested = time.monotonic()
+        if self.supports_hosts:
+            try:
+                self.supports_hosts, hosts = await get_hosts_list_if_supported(
+                    self._api
+                )
+            except FREEBOX_ERRORS as err:
+                _LOGGER.warning("Error fetching hosts list for %s: %s", self._host, err)
+
+        for host in hosts:
+            mac = safe_get(host, "l2ident", "id")
+            # A host pushed while the list was being fetched is fresher than it.
+            if mac and self._host_event_at.get(mac, 0) <= requested:
+                self.devices[mac] = host
+
+        self.devices[self.mac] = {
+            "primary_name": self.name,
+            "l2ident": {"id": self.mac},
+            "vendor_name": "Freebox SAS",
+            "host_type": "router",
+            "active": True,
+            "attrs": self._attrs,
+        }
+
+    async def _update_system(self, syst_datas: Mapping[str, Any]) -> None:
+        """Refresh temperatures, connection rates and router attributes."""
+        for sensor in syst_datas.get("sensors") or []:
+            if "name" in sensor:
+                self.sensors_temperature[sensor["name"]] = sensor.get("value")
+
+        connection_datas: Mapping[str, Any] | None = None
+        try:
+            connection_datas = await self._api.connection.get_status()
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning(
+                "Error fetching connection data for %s: %s", self._host, err
+            )
+        if connection_datas:
+            for key in CONNECTION_SENSORS_KEYS:
+                self.sensors_connection[key] = connection_datas.get(key)
+            uptime = syst_datas.get("uptime_val") or 0
+            self._attrs = {
+                "IPv4": connection_datas.get("ipv4", "N/A"),
+                "IPv6": connection_datas.get("ipv6", "N/A"),
+                "connection_type": connection_datas.get("media", "Unknown"),
+                # Boot time, to the minute: read a few milliseconds apart at
+                # each poll, it must not look like a change.
+                "uptime": (dt_util.utcnow() - timedelta(seconds=uptime)).replace(
+                    second=0, microsecond=0
+                ),
+                "firmware_version": self._sw_v,
+                "serial": syst_datas.get("serial", "Unknown"),
+            }
+            if self.mac in self.devices:
+                self.devices[self.mac]["attrs"] = self._attrs
+
+    async def _update_calls(self) -> None:
+        """Refresh the call log."""
+        try:
+            self.call_list = await self._api.call.get_calls_log() or []
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning("Error fetching call log for %s: %s", self._host, err)
+
+    async def _update_storage(self) -> None:
+        """Refresh disks and RAID arrays."""
+        try:
+            for disk in await self._api.storage.get_disks() or []:
+                self.disks[disk["id"]] = disk
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning("Error fetching disks for %s: %s", self._host, err)
+
+        if self.supports_raid:
+            try:
+                for raid in await self._api.storage.get_raids() or []:
+                    self.raids[raid["id"]] = raid
+            except HttpRequestError as err:
+                if "unknown function" in str(err).lower():
+                    _LOGGER.info("RAID not supported on this Freebox model")
+                    self.supports_raid = False
+                else:
+                    _LOGGER.warning("Error fetching RAID data: %s", err)
+            except FREEBOX_ERRORS as err:
                 _LOGGER.warning("Error fetching RAID data: %s", err)
 
-    async def update_home_devices(self) -> None:
-        """ Update Freebox home automation devices with caching.
-
-        Fetches home automation devices (sensors, switches, etc.) from the Freebox
-        when the integration has home permission. Dispatches signals for device
-        updates and newly discovered devices.
-        
-        Performance: Uses CachedValue to cache home nodes list for 120 seconds,
-        reducing redundant API calls.
-        Returns:
-            None
-        """
+    async def _update_home_nodes(self) -> None:
+        """Refresh home automation nodes, once the 'home' permission is granted."""
+        if not self.has_home_automation:
+            return
         if not self.home_granted:
-            # Check if we have home automation permission
             try:
                 permissions = await self._api.get_permissions()
-                self.home_granted = permissions.get("home", False)
-            except HttpRequestError as err:
-                _LOGGER.warning("Error checking home permissions: %s", err)
+            except FREEBOX_ERRORS as err:
+                _LOGGER.warning("Error checking Freebox permissions: %s", err)
+                return
+            self.home_granted = bool((permissions or {}).get("home", False))
+            if not self.home_granted:
+                if not self._home_permission_logged:
+                    _LOGGER.error(
+                        "Home automation permission not granted: allow 'home' for"
+                        " the Home Assistant application in Freebox OS, then"
+                        " reload the integration"
+                    )
+                    self._home_permission_logged = True
                 return
 
-        if not self.home_granted:
-            if not self._home_permission_logged:
-                _LOGGER.error(
-                    "Home automation permission not granted. "
-                    "Please grant 'home' permission in the Freebox configuration to access home devices."
-                )
-                self._home_permission_logged = True
+        try:
+            nodes = await self._api.home.get_home_nodes() or []
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning("Error fetching home nodes for %s: %s", self._host, err)
             return
 
+        present: set[int] = set()
+        for node in nodes:
+            if "id" not in node:
+                continue
+            present.add(node["id"])
+            # A node being fast-refreshed holds fresher data (from its detail)
+            # than the list: do not move it back.
+            if node["id"] not in self._fast_refresh_tasks:
+                self.home_nodes[node["id"]] = node
+        self.present_node_ids = present
+
+        # The alarm state is read from the node detail: earlier versions found
+        # the list unreliable for it, and one extra request is cheap.
+        for node_id, node in list(self.home_nodes.items()):
+            if node_id in present and node.get("category") == FreeboxHomeCategory.ALARM:
+                with suppress(*FREEBOX_ERRORS):
+                    await self._fetch_node(node_id)
+
+    async def _update_wifi(self) -> None:
+        """Refresh the global Wi-Fi state."""
         try:
-            # Get all home devices with caching
-            new_device = False
-            
-            # Try to get from cache first (TTL: 120 seconds)
-            cached_home_nodes = self._home_nodes_cache.get()
-            if cached_home_nodes is not None:
-                _LOGGER.debug("Using cached home nodes for %s", self._host)
-                fbx_home_devices = cached_home_nodes
-            else:
-                # Not cached or expired, fetch from API
-                fbx_home_devices = await self._api.home.get_home_nodes()
-                # Cache the home nodes
-                if fbx_home_devices:
-                    self._home_nodes_cache.set(fbx_home_devices)
-            
-            if fbx_home_devices:
-                for fbx_home_device in fbx_home_devices:
-                    device_id = fbx_home_device["id"]
-                    
-                    # Check if this is a new device
-                    if device_id not in self.home_devices:
-                        new_device = True
-                    
-                    # Store device data
-                    self.home_devices[device_id] = fbx_home_device
+            config = await self._api.wifi.get_global_config()
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning("Error fetching Wi-Fi state for %s: %s", self._host, err)
+            return
+        self.wifi_enabled = bool((config or {}).get("enabled"))
 
-            # Dispatch update signals
-            async_dispatcher_send(self.hass, self.signal_home_device_update)
-            
-            if new_device:
-                async_dispatcher_send(self.hass, self.signal_home_device_new)
+    # ------------------------------------------------------ per-node refreshing
 
-        except HttpRequestError as err:
-            _LOGGER.warning("Error fetching home devices: %s", err)
+    async def _fetch_node(self, node_id: int) -> None:
+        """Fetch one node and merge it into :attr:`home_nodes`."""
+        detail = await self._api.home.get_home_node(node_id)
+        if detail:
+            self.home_nodes[node_id] = {**self.home_nodes.get(node_id, {}), **detail}
+
+    async def async_refresh_node(self, node_id: int) -> None:
+        """Fetch one node now; its entities are notified if it changed."""
+        before = node_signature(self.home_nodes.get(node_id))
+        try:
+            async with self._api_lock:
+                await self._fetch_node(node_id)
+        except FREEBOX_ERRORS as err:
+            _LOGGER.debug("Error refreshing home node %s: %s", node_id, err)
+            return
+        if node_signature(self.home_nodes.get(node_id)) != before:
+            self.signals.publish(node_topic(node_id))
+
+    def start_fast_refresh(
+        self,
+        node_id: int,
+        stop_when_stable: bool = True,
+        is_done: Callable[[], bool] | None = None,
+    ) -> None:
+        """Poll one node every ``temp_refresh_interval`` seconds until done.
+
+        The stop rule is :class:`~.fast_refresh.FastRefreshTracker`. Starting
+        it again for the same node restarts it. Requests never overlap.
+        """
+        self.stop_fast_refresh(node_id)
+        self._fast_refresh_tasks[node_id] = (
+            self.config_entry.async_create_background_task(
+                self.hass,
+                self._fast_refresh_loop(node_id, stop_when_stable, is_done),
+                f"{DOMAIN} fast refresh node {node_id}",
+            )
+        )
+
+    @property
+    def fast_refresh_node_ids(self) -> list[int]:
+        """Nodes currently followed by a fast refresh."""
+        return sorted(self._fast_refresh_tasks)
+
+    def stop_fast_refresh(self, node_id: int) -> None:
+        """Cancel the fast refresh of one node, if running."""
+        task = self._fast_refresh_tasks.pop(node_id, None)
+        if task is not None and not task.done():
+            task.cancel()
+
+    def stop_all_fast_refresh(self) -> None:
+        """Cancel every fast refresh."""
+        for node_id in list(self._fast_refresh_tasks):
+            self.stop_fast_refresh(node_id)
+
+    async def _fast_refresh_loop(
+        self,
+        node_id: int,
+        stop_when_stable: bool,
+        is_done: Callable[[], bool] | None,
+    ) -> None:
+        tracker = FastRefreshTracker(
+            started=time.monotonic(),
+            duration=self.options.temp_refresh_duration,
+            initial_signature=node_signature(self.home_nodes.get(node_id)),
+            stop_when_stable=stop_when_stable,
+            no_change_timeout=FAST_REFRESH_NO_CHANGE_TIMEOUT,
+            is_done=is_done,
+        )
+        try:
+            while True:
+                await asyncio.sleep(self.options.temp_refresh_interval)
+                await self.async_refresh_node(node_id)
+                now = time.monotonic()
+                signature = node_signature(self.home_nodes.get(node_id))
+                _LOGGER.debug(
+                    "Fast refresh node %s at +%.0fs: %s",
+                    node_id,
+                    now - tracker.started,
+                    signature,
+                )
+                if reason := tracker.update(now, signature):
+                    _LOGGER.debug("Fast refresh node %s stopped (%s)", node_id, reason)
+                    return
+        finally:
+            if self._fast_refresh_tasks.get(node_id) is asyncio.current_task():
+                del self._fast_refresh_tasks[node_id]
+
+    # ----------------------------------------------------------------- actions
+
+    async def async_set_endpoint(
+        self, node_id: int, endpoint_id: int, value: Any
+    ) -> None:
+        """Send a value to a home node endpoint (a command)."""
+        async with self._api_lock:
+            await self._api.home.set_home_endpoint_value(
+                node_id, endpoint_id, {"value": value}
+            )
 
     async def reboot(self) -> None:
-        """ Reboot the Freebox router.
+        """Reboot the Freebox."""
+        _LOGGER.info("Rebooting Freebox %s", self._host)
+        async with self._api_lock:
+            await self._api.system.reboot()
 
-        Sends a reboot command via the system API.
-        Returns:
-            None
-        """
-        await self._api.system.reboot()
+    async def set_wifi_enabled(self, enabled: bool) -> None:
+        """Switch the Wi-Fi on or off."""
+        async with self._api_lock:
+            await self._api.wifi.set_global_config({"enabled": enabled})
+        self.wifi_enabled = enabled
+        self.signals.publish(TOPIC_WIFI)
+        # Confirm with the box's own state
+        self._wake_group("wifi")
 
     async def close(self) -> None:
-        """ Close the API connection to the Freebox.
+        """Stop background work and close the API session."""
+        self.stop_all_fast_refresh()
+        for task in self._background_tasks:
+            task.cancel()
+        self._background_tasks.clear()
+        await async_close_api(self._api)
 
-        Closes the API connection and suppresses NotOpenError when already closed.
-        Also stops all active refresh timers.
-        Returns:
-            None
-        """
-        # Stop all refresh timers before closing
-        self.stop_all_refresh_timers()
-        
-        with suppress(NotOpenError):
-            await self._api.close()
-
-    async def get_node_data(self, node_id: int) -> dict[str, Any] | None:
-        """ Get a specific home node's complete data from the Freebox API.
-        
-        This method fetches all endpoints and data for a single node in one API call,
-        which is more efficient than calling get_home_endpoint_value() multiple times
-        for different endpoints of the same node.
-        Args:
-            node_id: The unique identifier of the home node
-        Returns:
-            Dictionary containing complete node data including all endpoints, or None on error
-        """
-        try:
-            node_data = await self._api.home.get_home_node(node_id)
-            return node_data
-        except HttpRequestError as err:
-            _LOGGER.warning("Error fetching node %s data: %s", node_id, err)
-            return None
-
-    def start_entity_refresh_timer(
-        self,
-        entity_id: str,
-        refresh_callback: Callable,
-        interval_seconds: int,
-        duration_seconds: int,
-    ) -> None:
-        """ Start a global refresh timer for an entity.
-        
-        Manages temporary high-frequency refresh timers at the router level.
-        This centralizes timer management instead of having per-entity timers.
-        Args:
-            entity_id: Unique identifier for the entity
-        Args:
-            refresh_callback: Function to call on each refresh
-        Args:
-            interval_seconds: How often to refresh (e.g., 2 seconds)
-        Args:
-            duration_seconds: How long to keep refreshing (e.g., 120 seconds)
-        Returns:
-            None
-        """
-        # Cancel existing timer for this entity if any
-        if entity_id in self._active_refresh_timers:
-            _LOGGER.debug("Stopping existing timer for %s before starting new one", entity_id)
-            self.stop_entity_refresh_timer(entity_id)
-        
-        _LOGGER.debug("Starting new refresh timer for %s (interval=%ss, duration=%ss)", 
-                     entity_id, interval_seconds, duration_seconds)
-        
-        # Calculate end time
-        end_time = dt_util.utcnow() + timedelta(seconds=duration_seconds)
-        
-        # Create wrapper that checks the deadline
-        async def _timed_refresh(_now) -> None:
-            if entity_id not in self._active_refresh_timers:
-                _LOGGER.debug("Timer callback for %s but no active timer found, skipping", entity_id)
-                return
-                
-            timer_info = self._active_refresh_timers[entity_id]
-            if dt_util.utcnow() >= timer_info["until"]:
-                # Time expired, stop the timer
-                _LOGGER.debug("Timer expired for %s, stopping", entity_id)
-                self.stop_entity_refresh_timer(entity_id)
-                return
-            
-            # Still active, call the refresh callback
-            try:
-                await refresh_callback()
-            except Exception as err:
-                _LOGGER.error("Error in timer callback for %s: %s", entity_id, err)
-        
-        # Start the timer
-        unsub = async_track_time_interval(
-            self.hass, _timed_refresh, timedelta(seconds=interval_seconds)
-        )
-        
-        # Store timer info
-        self._active_refresh_timers[entity_id] = {
-            "unsub": unsub,
-            "until": end_time,
-        }
-        
-        _LOGGER.debug("Timer started for %s, will expire at %s", entity_id, end_time)
-    
-    def stop_entity_refresh_timer(self, entity_id: str) -> None:
-        """ Stop a global refresh timer for an entity.
-        Args:
-            entity_id: Unique identifier for the entity
-        Returns:
-            None
-        """
-        if entity_id in self._active_refresh_timers:
-            _LOGGER.debug("Stopping refresh timer for %s", entity_id)
-            timer_info = self._active_refresh_timers[entity_id]
-            if timer_info["unsub"]:
-                timer_info["unsub"]()
-            del self._active_refresh_timers[entity_id]
-        else:
-            _LOGGER.debug("No active timer found for %s to stop", entity_id)
-    
-    def stop_all_refresh_timers(self) -> None:
-        """ Stop all active refresh timers.
-        
-        Called during shutdown to clean up all timers.
-        Returns:
-            None
-        """
-        for entity_id in list(self._active_refresh_timers.keys()):
-            self.stop_entity_refresh_timer(entity_id)
+    # -------------------------------------------------------------- properties
 
     @property
     def device_info(self) -> DeviceInfo:
-        """ Return metadata describing the Freebox router.
-        Returns:
-            DeviceInfo object with identifiers, firmware, and links
-        """
+        """Device registry entry of the router."""
         return DeviceInfo(
             configuration_url=f"https://{self._host}:{self._port}/",
             connections={(CONNECTION_NETWORK_MAC, self.mac)},
             identifiers={(DOMAIN, self.mac)},
             manufacturer="Freebox SAS",
-            model=self.name,
+            model=self.model,
             model_id=self.model_id,
             name=self.name,
             sw_version=self._sw_v,
@@ -646,73 +857,21 @@ class FreeboxRouter:
         )
 
     @property
-    def signal_device_new(self) -> str:
-        """ Dispatcher signal name for newly discovered devices.
-        Returns:
-            Unique signal identifier string
-        """
-        return f"{DOMAIN}-{self._host}-device-new"
-
-    @property
-    def signal_device_update(self) -> str:
-        """ Dispatcher signal name for device updates.
-        Returns:
-            Unique signal identifier string
-        """
-        return f"{DOMAIN}-{self._host}-device-update"
-
-    @property
-    def signal_sensor_update(self) -> str:
-        """ Dispatcher signal name for sensor updates.
-        Returns:
-            Unique signal identifier string
-        """
-        return f"{DOMAIN}-{self._host}-sensor-update"
-    
-    @property
-    def signal_home_device_update(self) -> str:
-        """ Dispatcher signal name for home device updates.
-        Returns:
-            Unique signal identifier string
-        """
-        return f"{DOMAIN}-{self._host}-home-device-update"
-
-    @property
-    def signal_home_device_new(self) -> str:
-        """ Dispatcher signal name for newly discovered home devices.
-        Returns:
-            Unique signal identifier string
-        """
-        return f"{DOMAIN}-{self._host}-home-device-new"
-
-    @property
     def sensors(self) -> dict[str, Any]:
-        """ Return combined dictionary of temperature and connection sensors.
-        Returns:
-            Mapping of sensor keys to their current values
-        """
+        """Temperature and connection sensor values, by key."""
         return {**self.sensors_temperature, **self.sensors_connection}
 
     @property
     def call(self) -> Call:
-        """ Return the call API proxy.
-        Returns:
-            Freepybox Call API object
-        """
+        """Call API."""
         return self._api.call
 
     @property
     def wifi(self) -> Wifi:
-        """ Return the WiFi API proxy.
-        Returns:
-            Freepybox Wifi API object
-        """
+        """Wi-Fi API."""
         return self._api.wifi
 
     @property
     def home(self) -> Home:
-        """ Return the home automation API proxy.
-        Returns:
-            Freepybox Home API object
-        """
+        """Home automation API."""
         return self._api.home
