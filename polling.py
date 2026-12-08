@@ -42,7 +42,8 @@ HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
 HOSTS_INTERVAL = 30
 HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
 # Router
-SYSTEM_INTERVAL = 60  # temperatures, connection rates, reachability of the box
+SYSTEM_INTERVAL = 60  # temperatures, fans, connection, reachability of the box
+LAN_PORTS_INTERVAL = 60  # switch ports, plus the traffic of the watched ones
 CALLS_INTERVAL = 300
 WIFI_INTERVAL = 300
 STORAGE_INTERVAL = 1800

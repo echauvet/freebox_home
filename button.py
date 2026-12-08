@@ -11,10 +11,12 @@ from homeassistant.components.button import (
     ButtonEntityDescription,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import FreeboxEntity
-from .router import FreeboxConfigEntry, FreeboxRouter
+from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -31,6 +33,13 @@ BUTTON_DESCRIPTIONS: tuple[FreeboxButtonEntityDescription, ...] = (
         name="Reboot Freebox",
         device_class=ButtonDeviceClass.RESTART,
         async_press=lambda router: router.reboot(),
+    ),
+    FreeboxButtonEntityDescription(
+        key="mark_calls_as_read",
+        name="Freebox mark calls as read",
+        icon="mdi:phone-check",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        async_press=lambda router: router.async_mark_calls_as_read(),
     ),
 )
 
@@ -61,5 +70,14 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
         self._attr_unique_id = f"{router.mac} {description.name}"
 
     async def async_press(self) -> None:
-        """Run the action."""
-        await self.entity_description.async_press(self._router)
+        """Run the action.
+
+        Raises:
+            HomeAssistantError: the box refused the action or did not answer.
+        """
+        try:
+            await self.entity_description.async_press(self._router)
+        except FREEBOX_ERRORS as err:
+            raise HomeAssistantError(
+                f"{self.entity_description.name} failed: {err}"
+            ) from err

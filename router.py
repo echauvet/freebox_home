@@ -19,6 +19,7 @@ All requests go through one lock, so the box never gets a burst.
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from datetime import timedelta
@@ -61,6 +62,7 @@ from .fast_refresh import FastRefreshTracker
 from .nodes import as_text, node_signature
 from .polling import (
     CALLS_INTERVAL,
+    LAN_PORTS_INTERVAL,
     STORAGE_INTERVAL,
     SYSTEM_INTERVAL,
     WIFI_INTERVAL,
@@ -73,6 +75,7 @@ from .pubsub import (
     TOPIC_AVAILABILITY,
     TOPIC_CALLS,
     TOPIC_HOST_LIST,
+    TOPIC_LAN_PORTS,
     TOPIC_STORAGE,
     TOPIC_SYSTEM,
     TOPIC_WIFI,
@@ -236,6 +239,7 @@ class FreeboxRouter:
 
         self.supports_hosts = True
         self.supports_raid = True
+        self.supports_lan_ports = True
         self.home_granted = False
         self._home_permission_logged = False
 
@@ -249,6 +253,14 @@ class FreeboxRouter:
         self.present_node_ids: set[int] = set()
         self.sensors_temperature: dict[str, Any] = {}
         self.sensors_connection: dict[str, Any] = {}
+        # Fans by id: {"id", "name", "value" (rpm)}
+        self.fans: dict[str, dict[str, Any]] = {}
+        # LAN switch ports by id, and the traffic of the watched ones (None
+        # when the request failed). Traffic needs one request per port: it is
+        # only fetched for ports with an enabled traffic sensor.
+        self.lan_ports: dict[int, dict[str, Any]] = {}
+        self.lan_port_stats: dict[int, dict[str, Any] | None] = {}
+        self._lan_port_watchers: Counter[int] = Counter()
         self.call_list: list[dict[str, Any]] = []
         self.wifi_enabled: bool | None = None
 
@@ -293,6 +305,7 @@ class FreeboxRouter:
             await self._update_storage()
             await self._update_home_nodes()
             await self._update_wifi()
+            await self._update_lan_ports()
 
     @callback
     def async_register_device(self) -> None:
@@ -366,6 +379,11 @@ class FreeboxRouter:
             ),
             "calls": (self._update_calls, self._snapshot_calls, lambda: CALLS_INTERVAL),
             "wifi": (self._update_wifi, self._snapshot_wifi, lambda: WIFI_INTERVAL),
+            "lan_ports": (
+                self._update_lan_ports,
+                self._snapshot_lan_ports,
+                lambda: LAN_PORTS_INTERVAL,
+            ),
             "storage": (
                 self._update_storage,
                 self._snapshot_storage,
@@ -374,6 +392,8 @@ class FreeboxRouter:
         }
         if not self.has_home_automation:
             del groups["home"]
+        if not self.supports_lan_ports:
+            del groups["lan_ports"]
         for name, (update, snapshot, interval) in groups.items():
             self._background_tasks.append(
                 self.config_entry.async_create_background_task(
@@ -397,13 +417,16 @@ class FreeboxRouter:
                 (node.get("category") for node in self.home_nodes.values()),
                 self.home_pushed,
             )
-        return intervals | {
+        intervals |= {
             "hosts": hosts_interval(self.events.lan_pushed),
             "system": SYSTEM_INTERVAL,
             "calls": CALLS_INTERVAL,
             "wifi": WIFI_INTERVAL,
             "storage": STORAGE_INTERVAL,
         }
+        if self.supports_lan_ports:
+            intervals["lan_ports"] = LAN_PORTS_INTERVAL
+        return intervals
 
     async def _poll_loop(
         self,
@@ -416,7 +439,8 @@ class FreeboxRouter:
 
         Only the topics whose snapshot changed are published.
         """
-        wake = self._wake[name] = asyncio.Event()
+        # Already set if the group was woken before its loop started
+        wake = self._wake.setdefault(name, asyncio.Event())
         while True:
             with suppress(TimeoutError):
                 async with asyncio.timeout(interval()):
@@ -443,9 +467,12 @@ class FreeboxRouter:
                 self.signals.publish_all(changed_keys(before, snapshot()))
 
     def _wake_group(self, name: str) -> None:
-        """Poll a group now instead of waiting for its interval."""
-        if (event := self._wake.get(name)) is not None:
-            event.set()
+        """Poll a group now instead of waiting for its interval.
+
+        Before the loops start, the request is kept: the group then polls as
+        soon as its loop starts.
+        """
+        self._wake.setdefault(name, asyncio.Event()).set()
 
     # ---------------------------------------------------------------- snapshots
     # Keys are topics; values are compared to find what changed.
@@ -454,6 +481,7 @@ class FreeboxRouter:
         return {
             node_topic(node_id): (
                 node_id in self.present_node_ids,
+                node.get("label"),  # renamed in the Freebox app
                 node_signature(node),
             )
             for node_id, node in self.home_nodes.items()
@@ -471,6 +499,7 @@ class FreeboxRouter:
             TOPIC_SYSTEM: (
                 dict(self.sensors_temperature),
                 dict(self.sensors_connection),
+                {fan_id: fan.get("value") for fan_id, fan in self.fans.items()},
             ),
             host_topic(self.mac): dict(self._attrs),
         }
@@ -480,6 +509,9 @@ class FreeboxRouter:
 
     def _snapshot_wifi(self) -> Snapshot:
         return {TOPIC_WIFI: self.wifi_enabled}
+
+    def _snapshot_lan_ports(self) -> Snapshot:
+        return {TOPIC_LAN_PORTS: (dict(self.lan_ports), dict(self.lan_port_stats))}
 
     def _snapshot_storage(self) -> Snapshot:
         return {TOPIC_STORAGE: (dict(self.disks), dict(self.raids))}
@@ -607,6 +639,10 @@ class FreeboxRouter:
         for sensor in syst_datas.get("sensors") or []:
             if "name" in sensor:
                 self.sensors_temperature[sensor["name"]] = sensor.get("value")
+        # Fan speeds; ids and names vary between models (none on some).
+        for fan in syst_datas.get("fans") or []:
+            if "id" in fan:
+                self.fans[str(fan["id"])] = dict(fan)
 
         connection_datas: Mapping[str, Any] | None = None
         try:
@@ -661,6 +697,56 @@ class FreeboxRouter:
                     _LOGGER.warning("Error fetching RAID data: %s", err)
             except FREEBOX_ERRORS as err:
                 _LOGGER.warning("Error fetching RAID data: %s", err)
+
+    async def _update_lan_ports(self) -> None:
+        """Refresh the LAN switch ports, then the traffic of the watched ones.
+
+        A box that refuses the request from the start (API error) is taken as
+        not supporting it: it is not asked again until the next reload.
+        """
+        if not self.supports_lan_ports:
+            return
+        try:
+            ports = await self._api.switch.get_status() or []
+        except HttpRequestError as err:
+            if not self.lan_ports:
+                _LOGGER.info("LAN ports not available on this Freebox: %s", err)
+                self.supports_lan_ports = False
+            else:
+                _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
+            return
+        except FREEBOX_ERRORS as err:
+            _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
+            return
+        for port in ports:
+            if "id" in port:
+                self.lan_ports[port["id"]] = dict(port)
+
+        # One request per port, one after the other: never a burst.
+        for port_id in sorted(self.lan_ports):
+            if not self._lan_port_watchers[port_id]:
+                self.lan_port_stats.pop(port_id, None)
+                continue
+            try:
+                self.lan_port_stats[port_id] = dict(
+                    await self._api.switch.get_port_stats(port_id) or {}
+                )
+            except FREEBOX_ERRORS as err:
+                _LOGGER.debug("Error fetching traffic of LAN port %s: %s", port_id, err)
+                self.lan_port_stats[port_id] = None
+
+    @callback
+    def watch_lan_port_stats(self, port_id: int) -> Callable[[], None]:
+        """Fetch the traffic of a LAN port from now on; returns the release."""
+        self._lan_port_watchers[port_id] += 1
+        if self._lan_port_watchers[port_id] == 1:
+            self._wake_group("lan_ports")  # first values now, not in a minute
+
+        @callback
+        def _release() -> None:
+            self._lan_port_watchers[port_id] -= 1
+
+        return _release
 
     async def _update_home_nodes(self) -> None:
         """Refresh home automation nodes, once the 'home' permission is granted."""
@@ -821,6 +907,15 @@ class FreeboxRouter:
         _LOGGER.info("Rebooting Freebox %s", self._host)
         async with self._api_lock:
             await self._api.system.reboot()
+
+    async def async_mark_calls_as_read(self) -> None:
+        """Mark every call of the log as read (missed calls back to 0)."""
+        async with self._api_lock:
+            await self._api.call.mark_calls_log_as_read()
+        self.call_list = [{**call, "new": False} for call in self.call_list]
+        self.signals.publish(TOPIC_CALLS)
+        # Confirm with the box's own log
+        self._wake_group("calls")
 
     async def set_wifi_enabled(self, enabled: bool) -> None:
         """Switch the Wi-Fi on or off."""

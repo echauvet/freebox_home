@@ -20,6 +20,7 @@ TOPIC_SYSTEM = "system"  # temperatures, connection rates
 TOPIC_CALLS = "calls"
 TOPIC_WIFI = "wifi"
 TOPIC_STORAGE = "storage"
+TOPIC_LAN_PORTS = "lan_ports"  # LAN switch ports: link, speed, traffic
 TOPIC_HOST_LIST = "host_list"  # a new LAN host appeared
 
 

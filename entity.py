@@ -18,14 +18,17 @@ from typing import Any
 
 from freebox_api.exceptions import InsufficientPermissionsError
 
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity import Entity, EntityDescription
 
 from .const import DOMAIN
 from .nodes import endpoint_value, node_firmware, node_label, node_manufacturer_model
-from .pubsub import TOPIC_AVAILABILITY, node_topic
+from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, node_topic
 from .router import FREEBOX_ERRORS, FreeboxRouter
+from .utilities import lan_port_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +61,29 @@ class FreeboxEntity(Entity):
     def device_info(self) -> DeviceInfo:
         """Router device."""
         return self._router.device_info
+
+
+class FreeboxLanPortEntity(FreeboxEntity):
+    """Entity of one LAN switch port of the router."""
+
+    _topics = (TOPIC_LAN_PORTS,)
+
+    def __init__(
+        self, router: FreeboxRouter, port_id: int, description: EntityDescription
+    ) -> None:
+        """Name the entity after the port (``Port 1 link``...)."""
+        super().__init__(router)
+        self.entity_description = description
+        self._port_id = port_id
+        self._attr_unique_id = f"{router.mac} lan_port {port_id} {description.key}"
+        self._attr_name = (
+            f"{lan_port_name(router.lan_ports[port_id])} {description.name}"
+        )
+
+    @property
+    def port(self) -> dict[str, Any] | None:
+        """Latest status of the port."""
+        return self._router.lan_ports.get(self._port_id)
 
 
 class FreeboxHomeEntity(FreeboxEntity):
@@ -96,6 +122,29 @@ class FreeboxHomeEntity(FreeboxEntity):
             sw_version=node_firmware(node),
             via_device_id=self._router.device_id,
         )
+
+    async def async_added_to_hass(self) -> None:
+        """Also follow renames of the node in the Freebox app."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._router.signals.subscribe(
+                node_topic(self._node_id), self._async_sync_device_name
+            )
+        )
+        self._async_sync_device_name()
+
+    @callback
+    def _async_sync_device_name(self) -> None:
+        """Give the device the node's current label.
+
+        Only the default name changes: a name set by the user in Home
+        Assistant (``name_by_user``) is kept.
+        """
+        if (device := self.device_entry) is None:
+            return
+        label = node_label(self.node)
+        if device.name != label:
+            dr.async_get(self.hass).async_update_device(device.id, name=label)
 
     def endpoint_value(self, endpoint_id: int | None) -> Any:
         """Current value of one of the node's endpoints, or None."""

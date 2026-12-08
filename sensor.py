@@ -1,11 +1,13 @@
 """Freebox sensors.
 
-Router temperatures, connection rates, missed calls, disk free space, and home
-node values (battery level, keyfob last action).
+Router temperatures, fans and connection (rates, state, addresses,
+bandwidth), LAN switch ports, missed calls, disk free space, and home node
+values (battery level, keyfob last action).
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 import logging
 from typing import Any
 
@@ -22,12 +24,16 @@ import homeassistant.util.dt as dt_util
 
 from .const import (
     CALL_SENSORS,
+    CONNECTION_INFO_SENSORS,
     CONNECTION_SENSORS,
     DISK_PARTITION_SENSORS,
     DOMAIN,
+    FAN_SENSOR,
     HOME_NODES_SENSORS,
+    LAN_PORT_SPEED_SENSOR,
+    LAN_PORT_TRAFFIC_SENSORS,
 )
-from .entity import FreeboxEntity, FreeboxHomeEntity
+from .entity import FreeboxEntity, FreeboxHomeEntity, FreeboxLanPortEntity
 from .nodes import (
     as_text,
     find_endpoint,
@@ -38,6 +44,7 @@ from .nodes import (
 )
 from .pubsub import TOPIC_CALLS, TOPIC_STORAGE, TOPIC_SYSTEM
 from .router import FreeboxConfigEntry, FreeboxRouter
+from .utilities import connection_state, lan_port_speed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +70,22 @@ async def async_setup_entry(
     ]
     entities.extend(
         FreeboxSensor(router, description) for description in CONNECTION_SENSORS
+    )
+    entities.extend(
+        FreeboxConnectionSensor(router, description)
+        for description in CONNECTION_INFO_SENSORS
+    )
+    entities.extend(
+        FreeboxFanSensor(router, fan_id, fan) for fan_id, fan in router.fans.items()
+    )
+    entities.extend(
+        FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR)
+        for port_id in router.lan_ports
+    )
+    entities.extend(
+        FreeboxLanPortTrafficSensor(router, port_id, description)
+        for port_id in router.lan_ports
+        for description in LAN_PORT_TRAFFIC_SENSORS
     )
     entities.extend(
         FreeboxCallSensor(router, description) for description in CALL_SENSORS
@@ -109,6 +132,80 @@ class FreeboxSensor(FreeboxEntity, SensorEntity):
         ):
             return rate_to_kilobytes(value)
         return value
+
+
+class FreeboxConnectionSensor(FreeboxSensor):
+    """Connection state, public addresses or line bandwidth."""
+
+    def __init__(
+        self, router: FreeboxRouter, description: SensorEntityDescription
+    ) -> None:
+        """Initialise (new sensors: unique id built from the key)."""
+        super().__init__(router, description)
+        self._attr_unique_id = f"{router.mac} {description.key}"
+
+    @property
+    def native_value(self) -> Any:
+        """Current value; an undocumented connection state reads as unknown."""
+        value = self._router.sensors_connection.get(self.entity_description.key)
+        if self.entity_description.device_class == SensorDeviceClass.ENUM:
+            return connection_state(value)
+        return value
+
+
+class FreeboxFanSensor(FreeboxEntity, SensorEntity):
+    """Speed of one fan of the box, in rpm."""
+
+    _topics = (TOPIC_SYSTEM,)
+
+    def __init__(self, router: FreeboxRouter, fan_id: str, fan: dict[str, Any]) -> None:
+        """Initialise from the fan reported at startup (id and name vary by model)."""
+        super().__init__(router)
+        self._fan_id = fan_id
+        self.entity_description = replace(
+            FAN_SENSOR, key=fan_id, name=f"Freebox {fan.get('name') or fan_id}"
+        )
+        self._attr_unique_id = f"{router.mac} {fan_id}"
+
+    @property
+    def native_value(self) -> Any:
+        """Current speed."""
+        return (self._router.fans.get(self._fan_id) or {}).get("value")
+
+
+class FreeboxLanPortSpeedSensor(FreeboxLanPortEntity, SensorEntity):
+    """Negotiated speed of a LAN port, unknown while nothing is plugged in."""
+
+    @property
+    def native_value(self) -> int | None:
+        """Speed in Mbit/s."""
+        return lan_port_speed(self.port)
+
+
+class FreeboxLanPortTrafficSensor(FreeboxLanPortEntity, SensorEntity):
+    """Traffic received or sent on a LAN port (disabled by default).
+
+    Its traffic is only requested from the box while this sensor is enabled.
+    """
+
+    async def async_added_to_hass(self) -> None:
+        """Ask the router to fetch the traffic of this port."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._router.watch_lan_port_stats(self._port_id))
+
+    @property
+    def available(self) -> bool:
+        """Unavailable until the traffic is known, or when its request failed."""
+        return (
+            super().available
+            and self._router.lan_port_stats.get(self._port_id) is not None
+        )
+
+    @property
+    def native_value(self) -> Any:
+        """Rate in B/s."""
+        stats = self._router.lan_port_stats.get(self._port_id) or {}
+        return stats.get(self.entity_description.key)
 
 
 class FreeboxCallSensor(FreeboxSensor):

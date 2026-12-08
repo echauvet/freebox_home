@@ -34,6 +34,8 @@ TO_REDACT = {
     "ipv4",
     "ipv6",
     "mac",
+    # LAN port status: MAC addresses and names of the hosts behind each port
+    "mac_list",
 }
 
 
@@ -50,10 +52,12 @@ def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
         "subscribed_topics": len(router.signals.topics()),
         "supports_hosts": router.supports_hosts,
         "supports_raid": router.supports_raid,
+        "supports_lan_ports": router.supports_lan_ports,
         "home_granted": router.home_granted,
         "hosts_count": len(router.devices),
         "temperature_sensors": router.sensors_temperature,
-        "connection_sensors": router.sensors_connection,
+        "connection_sensors": async_redact_data(router.sensors_connection, TO_REDACT),
+        "fans": list(router.fans.values()),
         "wifi_enabled": router.wifi_enabled,
         "present_node_ids": sorted(router.present_node_ids),
         "fast_refresh_node_ids": router.fast_refresh_node_ids,
@@ -81,6 +85,9 @@ async def async_get_config_entry_diagnostics(
         "router": _router_summary(entry),
         "home_nodes": async_redact_data(list(router.home_nodes.values()), TO_REDACT),
         "disks": async_redact_data(list(router.disks.values()), TO_REDACT),
+        "raids": async_redact_data(list(router.raids.values()), TO_REDACT),
+        "lan_ports": async_redact_data(list(router.lan_ports.values()), TO_REDACT),
+        "lan_port_stats": router.lan_port_stats,
     }
 
 

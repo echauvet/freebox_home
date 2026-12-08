@@ -16,16 +16,21 @@ cameras, shutters).
 | Platform | Entities |
 |---|---|
 | Alarm control panel | Freebox alarm (away, home, disarm, trigger), optional code |
-| Binary sensor | Motion (PIR), door/window opening, tamper |
-| Button | Reboot the Freebox |
+| Binary sensor | Motion (PIR), door/window opening, tamper, LAN port link, degraded RAID |
+| Button | Reboot the Freebox, mark calls as read |
 | Camera | Freebox cameras (HLS stream, snapshots) |
 | Cover | io-homecontrol shutters with position, RTS shutters (up/down/stop) |
 | Device tracker | Devices connected to the Freebox network |
-| Sensor | Temperatures, connection rates, missed calls, disk free space, battery levels, keyfob last action |
+| Sensor | Temperatures, fans, connection (rates, state, IPv4/IPv6, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action |
 | Switch | Wi-Fi, home automation boolean outputs |
 
 Home automation entities are only created on boxes that have it (e.g. Delta,
-Ultra) and once the **home** permission is granted to the application.
+Ultra) and once the **home** permission is granted to the application. A home
+device renamed in the Freebox app is renamed in Home Assistant too, unless you
+named it yourself in Home Assistant.
+
+The traffic sensors of the LAN ports are disabled by default: each one costs
+a request per port, made only while it is enabled.
 
 ## How updates work
 
@@ -40,7 +45,8 @@ changes.
   |---|---|
   | Alarm, motion and door sensors, keyfobs | 5 s (60 s without alarm devices) |
   | Connected devices (full list, safety net) | 30 s, 10 min while pushed |
-  | Temperatures, connection rates, box reachability | 60 s |
+  | Temperatures, fans, connection, box reachability | 60 s |
+  | LAN ports (link, speed, traffic of enabled sensors) | 60 s |
   | Missed calls, Wi-Fi | 5 min |
   | Disks | 30 min |
 
@@ -86,7 +92,8 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 4. In Freebox OS, **Settings → Access management → Applications**, grant
    Home Assistant the permissions it needs:
    - *Home automation and alarm* (home), *Cameras* (camera) for Freebox Home;
-   - *Freebox settings* (settings) for the Wi-Fi switch and the reboot button.
+   - *Freebox settings* (settings) for the Wi-Fi switch and the reboot button;
+   - *Calls* (calls) for the missed calls sensor and the "mark calls as read" button.
 
 ### Options
 

@@ -19,8 +19,15 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, Platform, UnitOfDataRate
+from homeassistant.const import (
+    PERCENTAGE,
+    REVOLUTIONS_PER_MINUTE,
+    Platform,
+    UnitOfDataRate,
+)
 from homeassistant.helpers.entity import EntityCategory
+
+from .utilities import CONNECTION_STATES
 
 DOMAIN = "freebox_home"
 SERVICE_REBOOT = "reboot"
@@ -88,7 +95,59 @@ CONNECTION_SENSORS: tuple[SensorEntityDescription, ...] = (
         icon="mdi:upload-network",
     ),
 )
-CONNECTION_SENSORS_KEYS: list[str] = [desc.key for desc in CONNECTION_SENSORS]
+# Connection state, addresses and line bandwidth. Unlike the rate sensors
+# above, their unique_id is built from the *key*.
+CONNECTION_INFO_SENSORS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="state",
+        name="Freebox connection state",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(CONNECTION_STATES),
+        icon="mdi:wan",
+    ),
+    SensorEntityDescription(
+        key="ipv4",
+        name="Freebox IPv4 address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:ip-network",
+    ),
+    SensorEntityDescription(
+        key="ipv6",
+        name="Freebox IPv6 address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:ip-network",
+    ),
+    SensorEntityDescription(
+        key="bandwidth_down",
+        name="Freebox download bandwidth",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfDataRate.BITS_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.MEGABITS_PER_SECOND,
+        suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDescription(
+        key="bandwidth_up",
+        name="Freebox upload bandwidth",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfDataRate.BITS_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.MEGABITS_PER_SECOND,
+        suggested_display_precision=0,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+)
+CONNECTION_SENSORS_KEYS: list[str] = [
+    desc.key for desc in (*CONNECTION_SENSORS, *CONNECTION_INFO_SENSORS)
+]
+FAN_SENSOR = SensorEntityDescription(
+    key="fan",
+    native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
+    state_class=SensorStateClass.MEASUREMENT,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    icon="mdi:fan",
+)
 CALL_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="missed",
@@ -103,6 +162,47 @@ DISK_PARTITION_SENSORS: tuple[SensorEntityDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         icon="mdi:harddisk",
     ),
+)
+
+# LAN switch ports. Traffic needs one request per port: disabled by default.
+LAN_PORT_SPEED_SENSOR = SensorEntityDescription(
+    key="speed",
+    name="speed",
+    device_class=SensorDeviceClass.DATA_RATE,
+    native_unit_of_measurement=UnitOfDataRate.MEGABITS_PER_SECOND,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+LAN_PORT_TRAFFIC_SENSORS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="rx_bytes_rate",
+        name="received",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
+        entity_registry_enabled_default=False,
+    ),
+    SensorEntityDescription(
+        key="tx_bytes_rate",
+        name="sent",
+        device_class=SensorDeviceClass.DATA_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfDataRate.BYTES_PER_SECOND,
+        suggested_unit_of_measurement=UnitOfDataRate.KILOBYTES_PER_SECOND,
+        entity_registry_enabled_default=False,
+    ),
+)
+LAN_PORT_LINK_SENSOR = BinarySensorEntityDescription(
+    key="link",
+    name="link",
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+RAID_DEGRADED_SENSOR = BinarySensorEntityDescription(
+    key="raid_degraded",
+    name="degraded",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+    entity_category=EntityCategory.DIAGNOSTIC,
 )
 
 # Home node sensors, keyed by endpoint name

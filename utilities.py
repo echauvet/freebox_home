@@ -59,3 +59,38 @@ def freebox_model_name(model_id: str | None) -> str | None:
         if model_id.startswith(prefix):
             return name
     return None
+
+
+# ------------------------------------------------------------- router data
+
+# Values of ``state`` in the connection status (``GET /connection/``)
+CONNECTION_STATES: tuple[str, ...] = ("going_up", "up", "going_down", "down")
+
+
+def connection_state(value: Any) -> str | None:
+    """Connection state, None when the box returns an undocumented value."""
+    return value if value in CONNECTION_STATES else None
+
+
+def lan_port_name(port: dict[str, Any]) -> str:
+    """Display name of a LAN switch port: its name if any, else ``Port <id>``.
+
+    The port name is not part of the documented API.
+    """
+    name = port.get("name")
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    return f"Port {port.get('id')}"
+
+
+def lan_port_speed(port: dict[str, Any] | None) -> int | None:
+    """Negotiated speed of a LAN port in Mbit/s, None when no link.
+
+    A port without link still reports a speed: it is meaningless then.
+    """
+    if not port or port.get("link") != "up":
+        return None
+    try:
+        return int(port.get("speed"))
+    except (TypeError, ValueError):
+        return None

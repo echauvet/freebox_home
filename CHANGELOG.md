@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.0.0] - 2026-12-08
 
 ### Added
+- Router entities, as in the Home Assistant core integration: connection state, public
+  IPv4 and IPv6 addresses, download and upload line bandwidth, fan speeds, a link sensor
+  and a negotiated speed sensor per LAN port, per-port traffic (disabled by default: it
+  costs one request per port, made only while enabled), a degraded RAID sensor, and a
+  "mark calls as read" button. LAN ports are polled every 60 s.
+- Home nodes renamed in the Freebox app are renamed in the device registry (a name set
+  in Home Assistant is kept).
 - Freebox Ultra support: commercial model names (Ultra, Delta, Pop, Revolution) in the
   device registry; boxes without home automation are no longer polled for it.
 - Reauthentication: when the box refuses the application token (revoked, or box

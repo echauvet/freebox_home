@@ -3,8 +3,11 @@
 from datetime import date
 
 from freebox_home.utilities import (
+    connection_state,
     freebox_model_name,
     is_reboot_due,
+    lan_port_name,
+    lan_port_speed,
     safe_get,
     truncate_string,
 )
@@ -85,3 +88,43 @@ class TestFreeboxModelName:
     @pytest.mark.parametrize("model_id", [None, "", "fbxgw42-r1", "iliadbox"])
     def test_unknown_models(self, model_id):
         assert freebox_model_name(model_id) is None
+
+
+class TestConnectionState:
+    """Connection state of ``GET /connection/``."""
+
+    @pytest.mark.parametrize("state", ["going_up", "up", "going_down", "down"])
+    def test_documented_states(self, state):
+        assert connection_state(state) == state
+
+    @pytest.mark.parametrize("state", [None, "", "UP", "maintenance", 1])
+    def test_other_values_are_unknown(self, state):
+        assert connection_state(state) is None
+
+
+class TestLanPortName:
+    """Display name of a LAN switch port."""
+
+    def test_named_port(self):
+        assert lan_port_name({"id": 1, "name": " Ethernet 1 "}) == "Ethernet 1"
+
+    @pytest.mark.parametrize("name", [None, "", "  ", 3])
+    def test_unnamed_port(self, name):
+        assert lan_port_name({"id": 2, "name": name}) == "Port 2"
+
+
+class TestLanPortSpeed:
+    """Negotiated speed of a LAN switch port."""
+
+    def test_link_up(self):
+        assert lan_port_speed({"link": "up", "speed": "1000"}) == 1000
+
+    def test_link_down_reports_no_speed(self):
+        assert lan_port_speed({"link": "down", "speed": "1000"}) is None
+
+    @pytest.mark.parametrize("speed", [None, "auto", ""])
+    def test_unreadable_speed(self, speed):
+        assert lan_port_speed({"link": "up", "speed": speed}) is None
+
+    def test_unknown_port(self):
+        assert lan_port_speed(None) is None
