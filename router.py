@@ -522,6 +522,7 @@ class FreeboxRouter:
         return self.events.connected and self._home_event_seen
 
     def _set_available(self, available: bool) -> None:
+        """Record whether the box answers; every entity follows it."""
         if available == self.available:
             return
         self.available = available
@@ -864,6 +865,7 @@ class FreeboxRouter:
         stop_when_stable: bool,
         is_done: Callable[[], bool] | None,
     ) -> None:
+        """Poll one node until the tracker gives a stop reason."""
         tracker = FastRefreshTracker(
             started=time.monotonic(),
             duration=self.options.temp_refresh_duration,

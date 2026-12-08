@@ -3,8 +3,8 @@
 Entities never poll: they read their state from :class:`~.router.FreeboxRouter`
 and subscribe to the topics they depend on (:mod:`.pubsub`), so the state is
 written only when their own data changed, or when the box becomes reachable
-or unreachable. Interpreting the
-node data is left to :mod:`.nodes` (pure, unit tested): entities stay thin.
+or unreachable. Interpreting the node data is left to :mod:`.nodes` (pure,
+unit tested): entities stay thin.
 
 Unique IDs are built by each platform exactly as in previous versions so that
 existing entities, their history and customisations are kept.

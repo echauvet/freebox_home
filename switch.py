@@ -92,6 +92,7 @@ class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
         return self._router.wifi_enabled
 
     async def _async_set_state(self, enabled: bool) -> None:
+        """Switch the Wi-Fi, turning Freebox errors into Home Assistant errors."""
         try:
             await self._router.set_wifi_enabled(enabled)
         except InsufficientPermissionsError as err:

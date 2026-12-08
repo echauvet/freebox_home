@@ -31,6 +31,7 @@ async def async_setup_entry(
 
     @callback
     def _add_new_devices() -> None:
+        """Create a tracker for each host not tracked yet."""
         new = [
             FreeboxDevice(router, mac) for mac in router.devices if mac not in tracked
         ]
@@ -63,6 +64,7 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
 
     @property
     def _device(self) -> dict[str, Any]:
+        """Latest data of the host."""
         return self._router.devices.get(self._mac, {})
 
     @property

@@ -214,6 +214,7 @@ class FreeboxCallSensor(FreeboxSensor):
     _topics = (TOPIC_CALLS,)
 
     def _calls(self) -> list[dict[str, Any]]:
+        """New calls of this sensor's type."""
         return [
             call
             for call in self._router.call_list

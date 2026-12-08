@@ -40,6 +40,7 @@ from .validation import FreeboxOptions, sanitize_options, validate_port
 
 _LOGGER = logging.getLogger(__name__)
 
+# Legacy YAML configuration: imported into a config entry, then deprecated.
 FREEBOX_SCHEMA = vol.Schema(
     {vol.Required(CONF_HOST): cv.string, vol.Required(CONF_PORT): validate_port}
 )
@@ -118,6 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     router.start_background_updates()
 
     async def _async_close(_event: Event) -> None:
+        """Log out from the box when Home Assistant stops."""
         await router.close()
 
     entry.async_on_unload(
@@ -157,6 +159,7 @@ async def _async_setup_scheduled_reboot(
     hour, minute = options.reboot_hour_minute
 
     async def _async_reboot_if_due(now: datetime) -> None:
+        """Run daily at the reboot time; reboot when the interval has elapsed."""
         nonlocal last_reboot
         today = dt_util.as_local(now).date()
         if not is_reboot_due(last_reboot, today, options.reboot_interval_days):
@@ -167,6 +170,7 @@ async def _async_setup_scheduled_reboot(
             hour,
             minute,
         )
+        # Saved before rebooting: a failed reboot is not retried every day.
         last_reboot = today
         await store.async_save({"last_reboot": today.isoformat()})
         try:

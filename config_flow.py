@@ -54,6 +54,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _int_in(bounds: tuple[int, int]) -> vol.All:
+    """Schema of an integer within inclusive ``(min, max)`` bounds."""
     return vol.All(vol.Coerce(int), vol.Range(min=bounds[0], max=bounds[1]))
 
 
@@ -119,6 +120,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     def _error_key(err: Exception) -> str:
+        """Form error (translation key) shown for ``err``."""
         if isinstance(err, InvalidTokenError):
             return "invalid_token"
         if isinstance(err, AuthorizationError):
@@ -152,6 +154,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         return self._create_entry()
 
     def _log_error(self, step: str, err: Exception) -> None:
+        """Log a failed step: with a traceback only when unexpected."""
         if self._error_key(err) == "unknown":
             _LOGGER.exception("Unexpected error during '%s' with %s", step, self._host)
         else:
@@ -160,7 +163,10 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_permissions(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Check that home, camera and settings permissions were granted in Freebox OS."""
+        """Check that home, camera and settings permissions were granted in Freebox OS.
+
+        Only shown for boxes with home automation.
+        """
         try:
             fbx = await self._async_connect()
             try:
@@ -188,6 +194,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         return self._create_entry()
 
     def _create_entry(self) -> ConfigFlowResult:
+        """Create the entry, titled after the host."""
         return self.async_create_entry(
             title=self._host, data={CONF_HOST: self._host, CONF_PORT: self._port}
         )
@@ -229,6 +236,8 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
         """Start from a box discovered on the network (``_fbx-api._tcp``)."""
+        # The box announces its remote access domain and HTTPS port (random on
+        # recent models such as the Ultra), not the address it was found at.
         properties = discovery_info.properties
         host = properties.get("api_domain")
         port = properties.get("https_port")

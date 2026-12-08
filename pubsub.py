@@ -16,7 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Topics
 TOPIC_AVAILABILITY = "availability"  # the box became reachable / unreachable
-TOPIC_SYSTEM = "system"  # temperatures, connection rates
+TOPIC_SYSTEM = "system"  # temperatures, fans, connection
 TOPIC_CALLS = "calls"
 TOPIC_WIFI = "wifi"
 TOPIC_STORAGE = "storage"

@@ -40,6 +40,7 @@ TO_REDACT = {
 
 
 def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
+    """State of the router object: capabilities, refresh policy, events."""
     router = entry.runtime_data
     return {
         "model": router.model,

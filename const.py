@@ -41,6 +41,8 @@ FAST_REFRESH_NO_CHANGE_TIMEOUT = 20
 TOKEN_FILE_MODE = 0o600
 TOKEN_DIR_MODE = 0o700
 
+# The token saved on the box is bound to ``app_id``: changing it invalidates
+# every saved token. The core ``freebox`` integration uses the same id.
 APP_DESC = {
     "app_id": "hass",
     "app_name": "Home Assistant",
@@ -80,7 +82,8 @@ DEFAULT_DEVICE_NAME = "Unknown device"
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
 
-# Router sensors
+# Router sensors. Here and below, unless stated otherwise, the description
+# *name* is part of the unique_id: never rename it.
 CONNECTION_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="rate_down",
@@ -164,7 +167,8 @@ DISK_PARTITION_SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
-# LAN switch ports. Traffic needs one request per port: disabled by default.
+# LAN switch ports and RAID arrays (unique_id built from the key). Traffic
+# needs one request per port: disabled by default.
 LAN_PORT_SPEED_SENSOR = SensorEntityDescription(
     key="speed",
     name="speed",
@@ -218,8 +222,7 @@ HOME_NODES_SENSORS: dict[str, SensorEntityDescription] = {
     "pushed": SensorEntityDescription(key="pushed", name="Last action"),
 }
 
-# Home node binary sensors. The description *name* is part of the unique_id:
-# never rename these.
+# Home node binary sensors (description name in the unique_id)
 HOME_NODES_BINARY_SENSORS: dict[str, BinarySensorEntityDescription] = {
     "cover": BinarySensorEntityDescription(
         key="cover",
@@ -239,8 +242,7 @@ HOME_NODES_BINARY_SENSORS: dict[str, BinarySensorEntityDescription] = {
     ),
 }
 
-# Covers, keyed by node category. The description *name* is part of the
-# unique_id: never rename these.
+# Covers, keyed by node category (description name in the unique_id)
 HOME_NODES_COVERS: dict[str, CoverEntityDescription] = {
     "shutter": CoverEntityDescription(
         key="shutter", name="Shutter", device_class=CoverDeviceClass.SHUTTER

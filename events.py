@@ -39,7 +39,7 @@ from .polling import (
 _LOGGER = logging.getLogger(__name__)
 
 HEARTBEAT = 30  # seconds between pings: detects a dead connection
-REGISTER_TIMEOUT = 10
+REGISTER_TIMEOUT = 10  # seconds to wait for the answer to a registration
 # A connection must last this long before the reconnection delay is reset:
 # a box that closes right after accepting must not be hammered every 5 s.
 STABLE_CONNECTION = 60
@@ -103,6 +103,7 @@ class FreeboxEventListener:
             await asyncio.sleep(delay)
 
     def _set_connected(self, connected: bool) -> None:
+        """Record the connection state and tell the router when it changes."""
         if connected == self.connected:
             return
         self.connected = connected
@@ -196,6 +197,7 @@ class FreeboxEventListener:
 
     @staticmethod
     def _parse(data: str) -> Any:
+        """Decoded JSON message, None when it is not JSON."""
         try:
             return json.loads(data)
         except ValueError:

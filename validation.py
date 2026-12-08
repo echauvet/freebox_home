@@ -149,6 +149,7 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
     """
 
     def _pick(key: str, validator, default):
+        """Validated stored value of ``key``, or ``default``."""
         if key not in options or options[key] is None:
             return default
         try:
