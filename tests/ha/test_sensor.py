@@ -50,7 +50,9 @@ async def test_updates_published(
     """A poll writes the new values; an unknown connection state reads unknown."""
     mock_api.connection.get_status.return_value = {"state": "weird", "rate_down": 0}
     mock_api.call.get_calls_log.return_value = []
-    disks = [dict(DISKS[0], partitions=[dict(DISKS[0]["partitions"][0], free_bytes=500)])]
+    disks = [
+        dict(DISKS[0], partitions=[dict(DISKS[0]["partitions"][0], free_bytes=500)])
+    ]
     mock_api.storage.get_disks.return_value = disks
     await async_poll(hass, init_integration, "system", "calls", "storage")
     assert hass.states.get("sensor.freebox_delta_connection_state").state == (

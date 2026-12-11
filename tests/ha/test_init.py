@@ -6,14 +6,6 @@ from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
-from freezegun.api import FrozenDateTimeFactory
-import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
-
 from custom_components.freebox_home import async_remove_config_entry_device
 from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
 from custom_components.freebox_home.open_helper import AppTokenMissing
@@ -22,6 +14,14 @@ from custom_components.freebox_home.validation import (
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
 )
+from freebox_api.exceptions import AuthorizationError, HttpRequestError
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 
-from .const import HOST, MAC, PORT
+from .const import ALARM_ID, HOST, MAC, PIR_ID, PORT
 
 REFUSED_TOKEN = AuthorizationError(
     'Starting session failed (APIResponse: {"success": false, '
@@ -157,7 +157,46 @@ async def test_unique_id_migration(hass: HomeAssistant, mock_api: MagicMock) -> 
     assert unique_id("switch.wifi") == f"{MAC} wifi"
     assert unique_id("sensor.kept") == f"{MAC} fan0_speed"
     assert unique_id("sensor.clash") == f"{MAC} Freebox upload speed {MAC}"
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_device_identifier_migration(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """Devices registered with a number keep their entities under a string id."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=HOST,
+        data={CONF_HOST: HOST, CONF_PORT: PORT},
+        version=1,
+        minor_version=2,
+    )
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    alarm = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ALARM_ID)}
+    )
+    disk = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, 1000)}
+    )
+    # Both forms already exist for this one: left alone
+    clash = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, PIR_ID)}
+    )
+    devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, str(PIR_ID))}
+    )
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert devices.async_get(alarm.id).identifiers == {(DOMAIN, str(ALARM_ID))}
+    assert devices.async_get(disk.id).identifiers == {(DOMAIN, "1000")}
+    assert devices.async_get(clash.id).identifiers == {(DOMAIN, PIR_ID)}
+    entity = er.async_get(hass).async_get("alarm_control_panel.alarme")
+    assert entity.device_id == alarm.id
+    assert entry.minor_version == 3
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -167,7 +206,7 @@ def _reboot_entry(hass: HomeAssistant, days: int) -> MockConfigEntry:
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         options={CONF_REBOOT_INTERVAL_DAYS: days, CONF_REBOOT_TIME: "03:00"},
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
     return entry

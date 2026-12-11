@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import hmac
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
@@ -55,7 +55,7 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
     "arming" longer than the stability timeout.
     """
 
-    def __init__(self, router: FreeboxRouter, node: dict[str, Any]) -> None:
+    def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:
         """Resolve the command endpoints of the alarm node."""
         super().__init__(router, node)
         self._attr_unique_id = f"{router.mac}-node_{self._node_id}"
@@ -87,6 +87,7 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
             self._attr_code_format = CodeFormat.TEXT
 
     @property
+    @override
     def alarm_state(self) -> AlarmControlPanelState | None:
         """Current state, None when unknown."""
         state = freebox_alarm_state(self.endpoint_value(self._command_state))
@@ -103,21 +104,25 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
                 translation_domain=DOMAIN, translation_key="invalid_alarm_code"
             )
 
+    @override
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Disarm."""
         self._check_code(code)
         await self.async_send_command(self._command_disarm, stop_when_stable=False)
 
+    @override
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Arm in full (away) mode."""
         self._check_code(code)
         await self.async_send_command(self._command_arm_away, stop_when_stable=False)
 
+    @override
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
         """Arm in partial (home) mode."""
         self._check_code(code)
         await self.async_send_command(self._command_arm_home, stop_when_stable=False)
 
+    @override
     async def async_alarm_trigger(self, code: str | None = None) -> None:
         """Sound the siren (panic). No code needed, as on the keypad."""
         await self.async_send_command(self._command_trigger, stop_when_stable=False)

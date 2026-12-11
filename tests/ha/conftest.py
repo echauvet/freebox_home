@@ -25,9 +25,9 @@ _ROOT = Path(tempfile.mkdtemp(prefix="freebox_home_tests_"))
 sys.path.insert(0, str(_ROOT))
 
 # pylint: disable=wrong-import-position
+from custom_components.freebox_home.const import DOMAIN  # noqa: E402
 from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: E402
 
-from custom_components.freebox_home.const import DOMAIN  # noqa: E402
 from homeassistant.const import CONF_HOST, CONF_PORT  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 
@@ -137,7 +137,7 @@ def config_entry(hass: HomeAssistant) -> MockConfigEntry:
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         version=1,
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
     return entry

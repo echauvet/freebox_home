@@ -5,18 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 import logging
 import socket
-from typing import Any
+from typing import Any, override
 
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
-import voluptuous as vol
+import probatio
 
-from homeassistant.config_entries import (
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlow,
-)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
@@ -25,6 +20,7 @@ from .const import CONF_REGISTRATION_NAME, DOMAIN, FreeboxHomeCategory
 from .open_helper import async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
+    FreeboxConfigEntry,
     async_close_api,
     async_copy_token,
     async_remove_token,
@@ -52,9 +48,11 @@ from .validation import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _int_in(bounds: tuple[int, int]) -> vol.All:
+def _int_in(bounds: tuple[int, int]) -> probatio.All[int]:
     """Schema of an integer within inclusive ``(min, max)`` bounds."""
-    return vol.All(vol.Coerce(int), vol.Range(min=bounds[0], max=bounds[1]))
+    return probatio.All(
+        probatio.Coerce(int), probatio.Range(min=bounds[0], max=bounds[1])
+    )
 
 
 class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -62,7 +60,8 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     # 2: unique IDs built from stable keys (see migration.py)
-    MINOR_VERSION = 2
+    # 3: home node and disk devices identified by a string
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         """Initialise the flow."""
@@ -72,10 +71,12 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+    @override
+    def async_get_options_flow(config_entry: FreeboxConfigEntry) -> OptionsFlow:
         """Return the options flow."""
         return FreeboxOptionsFlowHandler()
 
+    @override
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -95,10 +96,12 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         user_input = user_input or {}
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(CONF_HOST, default=user_input.get(CONF_HOST, "")): str,
-                    vol.Required(
+                    probatio.Required(
+                        CONF_HOST, default=user_input.get(CONF_HOST, "")
+                    ): str,
+                    probatio.Required(
                         CONF_PORT, default=user_input.get(CONF_PORT, DEFAULT_PORT)
                     ): _int_in(PORT_RANGE),
                 }
@@ -167,9 +170,9 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         """Link form, with the registration name (default: this host name)."""
         return self.async_show_form(
             step_id="link",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         CONF_REGISTRATION_NAME,
                         default=self._registration_name or socket.gethostname(),
                     ): str
@@ -255,6 +258,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    @override
     async def async_step_zeroconf(
         self, discovery_info: ZeroconfServiceInfo
     ) -> ConfigFlowResult:
@@ -315,10 +319,10 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         current = user_input or entry.data
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(CONF_HOST, default=current[CONF_HOST]): str,
-                    vol.Required(CONF_PORT, default=current[CONF_PORT]): _int_in(
+                    probatio.Required(CONF_HOST, default=current[CONF_HOST]): str,
+                    probatio.Required(CONF_PORT, default=current[CONF_PORT]): _int_in(
                         PORT_RANGE
                     ),
                 }
@@ -348,19 +352,19 @@ class FreeboxOptionsFlowHandler(OptionsFlow):
                 return self.async_create_entry(data=user_input)
 
         current = sanitize_options(self.config_entry.options)
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(
+                probatio.Required(
                     CONF_REBOOT_INTERVAL_DAYS, default=current.reboot_interval_days
                 ): _int_in(REBOOT_INTERVAL_RANGE),
-                vol.Required(CONF_REBOOT_TIME, default=current.reboot_time): str,
-                vol.Required(
+                probatio.Required(CONF_REBOOT_TIME, default=current.reboot_time): str,
+                probatio.Required(
                     CONF_TEMP_REFRESH_INTERVAL, default=current.temp_refresh_interval
                 ): _int_in(TEMP_REFRESH_INTERVAL_RANGE),
-                vol.Required(
+                probatio.Required(
                     CONF_TEMP_REFRESH_DURATION, default=current.temp_refresh_duration
                 ): _int_in(TEMP_REFRESH_DURATION_RANGE),
-                vol.Optional(
+                probatio.Optional(
                     CONF_ALARM_CODE,
                     description={"suggested_value": current.alarm_code or ""},
                 ): str,

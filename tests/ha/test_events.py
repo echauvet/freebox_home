@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any
+from typing import Any, Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
-from freebox_api.exceptions import AuthorizationError
-import pytest
-
 from custom_components.freebox_home import events as events_module
 from custom_components.freebox_home.events import FreeboxEventListener
 from custom_components.freebox_home.polling import (
@@ -19,6 +16,8 @@ from custom_components.freebox_home.polling import (
     LAN_HOST_EVENTS,
     Backoff,
 )
+from freebox_api.exceptions import AuthorizationError
+import pytest
 
 TEXT = aiohttp.WSMsgType.TEXT
 
@@ -74,10 +73,10 @@ class FakeWebSocket:
         self.closed = True
         raise StopAsyncIteration
 
-    async def __aenter__(self) -> FakeWebSocket:
+    async def __aenter__(self) -> Self:
         return self
 
-    async def __aexit__(self, *args: Any) -> None:
+    async def __aexit__(self, *args: object) -> None:
         self.closed = True
 
     def exception(self) -> BaseException | None:
@@ -120,6 +119,7 @@ async def test_listen_once() -> None:
     with patch.object(events_module, "STABLE_CONNECTION", 0):
         backoff = Backoff()
         backoff.next()
+        backoff.next()
         await listener._listen_once(backoff)
 
     access._refresh_session_token.assert_awaited_once()
@@ -134,7 +134,7 @@ async def test_listen_once() -> None:
     assert on_lan.call_count == 2
     on_home.assert_called_once_with(HOME_VALUE_EVENT, {"node_id": 4, "value": True})
     on_connection.assert_called_once_with(True)
-    assert backoff.next() == backoff.next() / 2  # reset after a stable connection
+    assert backoff.next() == 5  # reset after a stable connection
 
 
 async def test_refused_events_not_offered_again() -> None:
@@ -182,8 +182,9 @@ async def test_run_reconnects(error: Exception) -> None:
     listener.connected = True
     access.session.ws_connect.side_effect = error
     sleep = AsyncMock(side_effect=[None, asyncio.CancelledError])
-    with patch.object(events_module.asyncio, "sleep", sleep), pytest.raises(
-        asyncio.CancelledError
+    with (
+        patch.object(events_module.asyncio, "sleep", sleep),
+        pytest.raises(asyncio.CancelledError),
     ):
         await listener.run()
     assert access.session.ws_connect.await_count == 2

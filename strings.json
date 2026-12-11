@@ -187,7 +187,7 @@
     },
     "home_permission": {
       "title": "Freebox home automation permission missing",
-      "description": "The Freebox at {host} does not let Home Assistant read its home automation devices. In Freebox OS, open **Settings → Access management → Applications**, allow **Home automation and alarm** for Home Assistant, then reload the Freebox Home integration."
+      "description": "The Freebox at {host} does not let Home Assistant read its home automation devices. In Freebox OS, open **Settings → Access management → Applications**, allow **Home automation and alarm** for Home Assistant: the devices appear within a minute."
     }
   },
   "services": {

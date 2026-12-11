@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import replace
 import logging
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -155,6 +155,7 @@ class FreeboxSensor(FreeboxEntity, SensorEntity):
         self._attr_unique_id = f"{router.mac} {description.key}"
 
     @property
+    @override
     def native_value(self) -> Any:
         """Current value; rates are converted from B/s to kB/s."""
         value = self._router.sensors.get(self.entity_description.key)
@@ -170,6 +171,7 @@ class FreeboxConnectionSensor(FreeboxSensor):
     """Connection state, public addresses or line bandwidth."""
 
     @property
+    @override
     def native_value(self) -> Any:
         """Current value; an undocumented connection state reads as unknown."""
         value = self._router.sensors_connection.get(self.entity_description.key)
@@ -192,6 +194,7 @@ class FreeboxFanSensor(FreeboxEntity, SensorEntity):
         self._attr_unique_id = f"{router.mac} {fan_id}"
 
     @property
+    @override
     def native_value(self) -> Any:
         """Current speed."""
         return (self._router.fans.get(self._fan_id) or {}).get("value")
@@ -201,6 +204,7 @@ class FreeboxLanPortSpeedSensor(FreeboxLanPortEntity, SensorEntity):
     """Negotiated speed of a LAN port, unknown while nothing is plugged in."""
 
     @property
+    @override
     def native_value(self) -> int | None:
         """Speed in Mbit/s."""
         return lan_port_speed(self.port)
@@ -212,12 +216,14 @@ class FreeboxLanPortTrafficSensor(FreeboxLanPortEntity, SensorEntity):
     Its traffic is only requested from the box while this sensor is enabled.
     """
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Ask the router to fetch the traffic of this port."""
         await super().async_added_to_hass()
         self.async_on_remove(self._router.watch_lan_port_stats(self._port_id))
 
     @property
+    @override
     def available(self) -> bool:
         """Unavailable until the traffic is known, or when its request failed."""
         return (
@@ -226,6 +232,7 @@ class FreeboxLanPortTrafficSensor(FreeboxLanPortEntity, SensorEntity):
         )
 
     @property
+    @override
     def native_value(self) -> Any:
         """Rate in B/s."""
         stats = self._router.lan_port_stats.get(self._port_id) or {}
@@ -246,11 +253,13 @@ class FreeboxCallSensor(FreeboxSensor):
         ]
 
     @property
+    @override
     def native_value(self) -> int:
         """Number of new calls of this type."""
         return len(self._calls())
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         """Caller name, keyed by call time (ISO 8601, UTC)."""
         return {
@@ -286,10 +295,11 @@ class FreeboxDiskSensor(FreeboxEntity, SensorEntity):
         }
 
     @property
+    @override
     def device_info(self) -> DeviceInfo:
         """One device per disk, linked to the router."""
         return DeviceInfo(
-            identifiers={(DOMAIN, self._disk_id)},
+            identifiers={(DOMAIN, str(self._disk_id))},
             model=as_text(self._disk.get("model")),
             name=f"Disk {self._disk_id}",
             sw_version=as_text(self._disk.get("firmware")),
@@ -298,6 +308,7 @@ class FreeboxDiskSensor(FreeboxEntity, SensorEntity):
         )
 
     @property
+    @override
     def native_value(self) -> float | None:
         """Free space in percent."""
         return partition_free_percent(
@@ -311,8 +322,8 @@ class FreeboxHomeNodeSensor(FreeboxHomeEntity, SensorEntity):
     def __init__(
         self,
         router: FreeboxRouter,
-        node: dict[str, Any],
-        endpoint: dict[str, Any],
+        node: Mapping[str, Any],
+        endpoint: Mapping[str, Any],
         description: SensorEntityDescription,
     ) -> None:
         """Initialise from the signal endpoint."""
@@ -324,6 +335,7 @@ class FreeboxHomeNodeSensor(FreeboxHomeEntity, SensorEntity):
         )
 
     @property
+    @override
     def native_value(self) -> Any:
         """Endpoint value; for a keyfob, the label of the last pressed button."""
         if self.entity_description.key == "pushed":

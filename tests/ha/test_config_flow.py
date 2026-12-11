@@ -6,14 +6,6 @@ from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from freebox_api.exceptions import (
-    AuthorizationError,
-    HttpRequestError,
-    InvalidTokenError,
-)
-import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.freebox_home.const import CONF_REGISTRATION_NAME, DOMAIN
 from custom_components.freebox_home.router import token_path
 from custom_components.freebox_home.validation import (
@@ -23,6 +15,14 @@ from custom_components.freebox_home.validation import (
     CONF_TEMP_REFRESH_DURATION,
     CONF_TEMP_REFRESH_INTERVAL,
 )
+from freebox_api.exceptions import (
+    AuthorizationError,
+    HttpRequestError,
+    InvalidTokenError,
+)
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
@@ -335,6 +335,8 @@ async def test_reconfigure(
     assert config_entry.unique_id == "new.fbxos.fr"
     assert config_entry.title == "new.fbxos.fr"
     assert token_path(hass, "new.fbxos.fr").read_text() == '{"app_token": "secret"}'
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
 async def test_reconfigure_errors(

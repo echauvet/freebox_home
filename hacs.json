@@ -1,6 +1,6 @@
 {
   "name": "Freebox Home",
-  "homeassistant": "2026.8.0",
+  "homeassistant": "2026.9.0",
   "domains": [
     "alarm_control_panel",
     "binary_sensor",

@@ -1,0 +1,100 @@
+# Home Assistant Integration Quality Scale, rule by rule:
+# https://developers.home-assistant.io/docs/core/integration-quality-scale/
+# Same format as core integrations (checked against hassfest 2026.12.1).
+rules:
+  # Bronze
+  action-setup:
+    status: done
+    comment: The deprecated reboot action is registered in async_setup.
+  appropriate-polling:
+    status: done
+    comment: |
+      No global interval: each data group is polled at its own rate (alarm
+      sensors every 5 s, disks every 30 min), slower while the box pushes the
+      same data over its WebSocket.
+  brands:
+    status: todo
+    comment: |
+      No brand images yet: brand/icon.png (256x256) and brand/logo.png must
+      come from the owner of the Freebox brand assets.
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup: done
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters: done
+  docs-installation-parameters: done
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable: done
+  parallel-updates:
+    status: done
+    comment: PARALLEL_UPDATES = 0 everywhere; the router sends one request at a time.
+  reauthentication-flow: done
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery: done
+  discovery-update-info: done
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: done
+    comment: The per-port traffic sensors (one request per port) are disabled by default.
+  entity-translations:
+    status: done
+    comment: |
+      Temperature sensors, fans and home node switches keep the names the box
+      gives them (they vary by model and firmware).
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices:
+    status: done
+    comment: |
+      A home node missing from one answer may come back (radio range): its
+      entities become unavailable, and the user can delete the device once
+      the box no longer reports it (async_remove_config_entry_device).
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: |
+      The Freebox serves HTTPS with certificates of its own authority, which
+      the shared Home Assistant session does not trust: the integration opens
+      a session with that authority added. Camera snapshots use the shared one.
+  strict-typing:
+    status: done
+    comment: mypy.ini mirrors the strict settings of Home Assistant core.

@@ -6,7 +6,7 @@ Home nodes (motion, opening, tamper), LAN port links and degraded RAID arrays.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
@@ -89,8 +89,8 @@ class FreeboxHomeNodeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
     def __init__(
         self,
         router: FreeboxRouter,
-        node: dict[str, Any],
-        endpoint: dict[str, Any],
+        node: Mapping[str, Any],
+        endpoint: Mapping[str, Any],
         description: BinarySensorEntityDescription,
     ) -> None:
         """Initialise from the signal endpoint."""
@@ -104,6 +104,7 @@ class FreeboxHomeNodeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
         )
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Current state, None when unknown."""
         return binary_state(self.endpoint_value(self._endpoint_id), self._inverted)
@@ -113,6 +114,7 @@ class FreeboxLanPortLinkSensor(FreeboxLanPortEntity, BinarySensorEntity):
     """Something is plugged in a LAN port (link up)."""
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Link state, None when the port is unknown."""
         port = self.port
@@ -135,6 +137,7 @@ class FreeboxRaidDegradedSensor(FreeboxEntity, BinarySensorEntity):
         }
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Degraded state, None when unknown."""
         degraded = (self._router.raids.get(self._raid_id) or {}).get("degraded")

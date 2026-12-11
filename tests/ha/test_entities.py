@@ -6,23 +6,18 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
+from custom_components.freebox_home.const import DOMAIN
+from custom_components.freebox_home.validation import CONF_ALARM_CODE
 from freebox_api.exceptions import HttpRequestError, InsufficientPermissionsError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import (
-    AiohttpClientMocker,
-)
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.freebox_home.const import DOMAIN
-from custom_components.freebox_home.validation import CONF_ALARM_CODE
 from homeassistant.components.alarm_control_panel import (
     DOMAIN as ALARM_DOMAIN,
     AlarmControlPanelState,
 )
-from homeassistant.components.camera import (
-    async_get_image,
-    async_get_stream_source,
-)
+from homeassistant.components.camera import async_get_image, async_get_stream_source
 from homeassistant.const import (
     ATTR_CODE,
     ATTR_ENTITY_ID,
@@ -231,7 +226,7 @@ async def test_alarm_with_code(
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         options={CONF_ALARM_CODE: code},
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)

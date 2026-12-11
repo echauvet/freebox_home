@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.diagnostics import (
     async_get_config_entry_diagnostics,
     async_get_device_diagnostics,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -37,7 +37,7 @@ async def test_device_diagnostics(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """The raw data of the device's home node."""
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, ALARM_ID)})
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, str(ALARM_ID))})
     data = await async_get_device_diagnostics(hass, init_integration, device)
     assert data["device_identifiers"] == [ALARM_ID]
     assert data["home_nodes"][0]["label"] == "Alarme"

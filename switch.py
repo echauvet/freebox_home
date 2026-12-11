@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
@@ -58,7 +58,10 @@ class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
     """Boolean slot of a home node; its state comes from the signal of the same name."""
 
     def __init__(
-        self, router: FreeboxRouter, node: dict[str, Any], endpoint: dict[str, Any]
+        self,
+        router: FreeboxRouter,
+        node: Mapping[str, Any],
+        endpoint: Mapping[str, Any],
     ) -> None:
         """Initialise from the slot endpoint, named after it."""
         super().__init__(router, node)
@@ -71,14 +74,17 @@ class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
         self._attr_name = name
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """State reported by the node."""
         return binary_state(self.endpoint_value(self._get_endpoint_id))
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on."""
         await self.async_send_command(self._set_endpoint_id, True)
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn off."""
         await self.async_send_command(self._set_endpoint_id, False)
@@ -100,6 +106,7 @@ class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
         self._attr_unique_id = f"{router.mac} wifi"
 
     @property
+    @override
     def is_on(self) -> bool | None:
         """Wi-Fi state from the last poll."""
         return self._router.wifi_enabled
@@ -111,10 +118,12 @@ class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
         except FREEBOX_ERRORS as err:
             raise command_error(err) from err
 
+    @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable Wi-Fi."""
         await self._async_set_state(True)
 
+    @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable Wi-Fi."""
         await self._async_set_state(False)

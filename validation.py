@@ -8,13 +8,15 @@ re-validates stored options with :func:`sanitize_options` at setup.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 import logging
 import re
-from typing import Any
+from typing import Any, TypeVar
 
 _LOGGER = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
 
 CONF_REBOOT_INTERVAL_DAYS = "reboot_interval_days"
 CONF_REBOOT_TIME = "reboot_time"
@@ -90,12 +92,10 @@ def validate_reboot_time(value: Any) -> str:
         raise ValueError(  # noqa: TRY004 - callers handle one error type
             f"Reboot time must be a string, got {type(value).__name__}"
         )
-    value = value.strip()
-    if not _TIME_RE.match(value):
-        raise ValueError(
-            f"Reboot time must be in HH:MM format (24-hour), got '{value}'"
-        )
-    return value
+    text = value.strip()
+    if not _TIME_RE.match(text):
+        raise ValueError(f"Reboot time must be in HH:MM format (24-hour), got '{text}'")
+    return text
 
 
 def parse_time(value: str) -> tuple[int, int]:
@@ -148,7 +148,7 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
     (for example a 0 s fast polling interval) must not reach the timers.
     """
 
-    def _pick(key: str, validator, default):
+    def _pick(key: str, validator: Callable[[Any], _T], default: _T) -> _T:
         """Validated stored value of ``key``, or ``default``."""
         if key not in options or options[key] is None:
             return default

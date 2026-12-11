@@ -58,8 +58,11 @@ cd freebox_home
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install development tools (Home Assistant itself is not needed)
+# Pure-module tests and linting only (Home Assistant not needed)
 pip install pytest ruff
+
+# Full checks: Home Assistant test harness (Python 3.14), coverage, mypy
+pip install pytest-homeassistant-custom-component pytest-timeout PyTurboJPEG mypy
 ```
 
 ### 3. Create a Branch
@@ -110,9 +113,18 @@ def example_function(param1: str, param2: int) -> bool:
 ruff check .
 ruff format .
 
-# Run unit tests (no Home Assistant needed)
-cd tests && python -m pytest
+# Strict typing, with the settings of Home Assistant core (mypy.ini). mypy
+# needs the package path: run it from a folder holding
+# custom_components/freebox_home (a symlink to this repository will do).
+mypy --config-file custom_components/freebox_home/mypy.ini \
+    --exclude 'freebox_home/tests/' -p custom_components.freebox_home
 ```
+
+The integration follows the Home Assistant
+[quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+up to platinum: `quality_scale.yaml` gives the status of each rule. Keep it
+true when you change something (a new action needs an exception translation,
+a new entity a translation key and an icon, and so on).
 
 ## 🏗️ Architecture
 
@@ -124,6 +136,7 @@ cd tests && python -m pytest
 | `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
 | `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
 | `migration.py` | Rewrite of version 1 unique IDs to stable keys | no |
+| `open_helper.py` | Opens the API session without blocking the event loop | yes |
 | `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
 | `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
 | `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
@@ -134,7 +147,9 @@ Rule: put any logic that reads Freebox data in a pure module and test it;
 platforms should only map its result to Home Assistant properties.
 Unique IDs are built from description keys: never change a key (existing
 entities and history depend on it); a change needs a migration (see
-`migration.py`). Entity names come from `translation_key` in
+`migration.py`). Device identifiers are strings. Entry migrations run at setup
+(`__init__.py`), keyed on the config entry minor version (`MINOR_VERSION` in
+`config_flow.py`). Entity names come from `translation_key` in
 `translations/*.json` (keep `strings.json` in sync with `en.json`).
 
 ## 🧪 Testing
@@ -145,21 +160,29 @@ entities and history depend on it); a change needs a migration (see
 # Unit tests of the pure modules (no Home Assistant needed)
 cd tests && python -m pytest
 
-# Check that every imported Home Assistant / freebox-api name exists
-# (run from the repository root)
-python3 tests/check_imports.py 2026.12.1 /path/to/unpacked/freebox_api_wheel
+# Home Assistant tests: config flow, setup, migrations, every platform, router,
+# WebSocket listener, diagnostics; the Freebox is mocked (tests/ha/conftest.py)
+cd tests/ha && python -m pytest
 
-# Test in Home Assistant
-# Copy integration to config/custom_components/freebox_home
-# Restart Home Assistant
-# Check logs for errors
+# Both suites with coverage; fails below 95 % (run from the repository root)
+tests/coverage.sh
+
+# Check that every imported Home Assistant / freebox-api name exists in a given
+# Home Assistant version (run from the repository root)
+python3 tests/check_imports.py 2026.12.2 /path/to/unpacked/freebox_api_wheel
 ```
+
+hassfest (the manifest, translations, icons and services validator of Home
+Assistant) runs in the CI. Then test on a real box: copy the integration to
+`config/custom_components/freebox_home`, restart Home Assistant and check the
+logs.
 
 ### Write Tests
 
-- Add tests for new features
-- Ensure existing tests still pass
-- Test edge cases and error conditions
+- Pure logic (anything reading Freebox data): a test in `tests/`.
+- Behaviour in Home Assistant: a test in `tests/ha/`, using the `mock_api` and
+  `init_integration` fixtures; `async_poll` runs polling groups on demand.
+- The config flow stays at 100 % coverage, the whole at 95 % or more.
 
 ## 🌍 Translation
 
@@ -210,7 +233,9 @@ git commit -m "Update French translations"
 Before submitting, ensure:
 
 - [ ] `ruff check .` and `ruff format --check .` pass
-- [ ] All tests pass
+- [ ] mypy passes (strict)
+- [ ] `tests/coverage.sh` passes (coverage 95 % or more)
+- [ ] `quality_scale.yaml` is still true
 - [ ] New features have tests
 - [ ] Documentation updated (README, docstrings)
 - [ ] Commit messages are clear

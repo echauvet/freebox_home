@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import override
 
 from homeassistant.components.button import (
     ButtonDeviceClass,
     ButtonEntity,
     ButtonEntityDescription,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import FreeboxEntity, command_error
@@ -22,7 +23,7 @@ from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 class FreeboxButtonEntityDescription(ButtonEntityDescription):
     """Button description with the action to run."""
 
-    async_press: Callable[[FreeboxRouter], Awaitable]
+    async_press: Callable[[FreeboxRouter], Awaitable[None]]
 
 
 # The description *key* is part of the unique_id: never change it.
@@ -71,6 +72,7 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
         self.entity_description = description
         self._attr_unique_id = f"{router.mac} {description.key}"
 
+    @override
     async def async_press(self) -> None:
         """Run the action.
 

@@ -43,6 +43,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Diagnostics (integration and device pages): raw Freebox data with credentials,
   addresses and the alarm code redacted, to debug devices without guessing.
 - Debug log of every fast-refresh poll (`custom_components.freebox_home: debug`).
+- Reconfiguration (⋮ → Reconfigure): change the host or port of a box, keeping its
+  application token. A discovered box announcing a new HTTPS port updates its entry.
+- New home nodes and new disk partitions get their entities without a reload. A device
+  the box no longer reports can be deleted from its device page.
+- Repair issues: home automation permission missing (cleared as soon as it is granted),
+  use of the deprecated `freebox_home.reboot` action.
+- Translated error messages (setup failures, refused commands, invalid alarm code) and
+  icons per entity, including one per host type for device trackers.
+- Home Assistant test suite (`tests/ha/`, mocked Freebox): 100 % of the config flow,
+  99 % of the integration with the unit tests. Strict typing (mypy, settings of Home
+  Assistant core), hassfest in the CI, and `quality_scale.yaml`: every rule of the
+  quality scale up to platinum, except the brand images.
 
 ### Security
 - Scheduled reboot is now **disabled by default** (it was silently enabled every 7 days).
@@ -100,6 +112,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disappear, nodes without endpoints.
 - Device presence delayed by up to 2.5 min by a 120 s cache; home nodes fetched twice per poll.
 - `async_block_till_done()` removed from the config flow.
+- Camera snapshots no longer use `aiohttp.BasicAuth`, deprecated and removed in aiohttp 4;
+  the session no longer passes `enable_cleanup_closed`, ignored and deprecated on the
+  Python versions Home Assistant requires.
 
 ### Changed
 - The "Update interval" option is removed (stored values are ignored): each data group
@@ -120,7 +135,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`fast_refresh.py`) moved to pure modules covered by unit tests; entities only
   adapt them to Home Assistant. `tests/check_imports.py` checks every imported
   Home Assistant / freebox-api name against their sources.
-- Minimum Home Assistant version: 2026.8 (`DeviceInfo.via_device_id`).
+- Minimum Home Assistant version: 2026.9 (`DeviceInfo.via_device_id`; forms use
+  `probatio`, the schema library of Home Assistant since 2026.9).
+- Home node and disk devices are identified by a string, as the device registry
+  expects. Existing devices are migrated once at startup, keeping their entities.
+- Configuration from YAML is no longer supported: a `freebox_home:` block in
+  `configuration.yaml` is reported. Configure the box from the UI.
+- The `freebox_home.reboot` action is deprecated (repair issue at each use) and will be
+  removed with Home Assistant 2027.6: use the Reboot button.
+- Download and upload rates have a data rate device class and record long-term
+  statistics.
+- Manifest: `integration_type: hub`; the unused HomeKit discovery is removed (zeroconf
+  finds the box); `issue_tracker` replaces the invalid `issues` key.
+- `lovelace_examples.yaml` removed (it referred to entities that do not exist); the
+  README has examples.
 - `freebox-api` updated from 1.2.2 to 1.3.1 (same version as the core Freebox integration,
   avoiding conflicting pins when both are installed).
 

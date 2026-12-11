@@ -22,6 +22,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import (
     config_validation as cv,
+    device_registry as dr,
     entity_registry as er,
     issue_registry as ir,
 )
@@ -59,6 +60,8 @@ REBOOT_STORE_VERSION = 1
 REBOOT_SERVICE_REMOVAL = "2027.6.0"
 # Entries below this minor version still have the unique IDs of version 1
 STABLE_UNIQUE_IDS_MINOR_VERSION = 2
+# ... and below this one, devices identified by a number instead of a string
+TEXT_DEVICE_IDS_MINOR_VERSION = 3
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -141,6 +144,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     router.async_register_device()
     if entry.minor_version < STABLE_UNIQUE_IDS_MINOR_VERSION:
         _async_migrate_unique_ids(hass, entry, router)
+    if entry.minor_version < TEXT_DEVICE_IDS_MINOR_VERSION:
+        _async_migrate_device_identifiers(hass, entry)
 
     await _async_setup_scheduled_reboot(hass, entry, router, options)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -188,6 +193,32 @@ def _async_migrate_unique_ids(
     _LOGGER.info("Migrated the unique IDs of %d entities to stable keys", migrated)
     hass.config_entries.async_update_entry(
         entry, minor_version=STABLE_UNIQUE_IDS_MINOR_VERSION
+    )
+
+
+@callback
+def _async_migrate_device_identifiers(
+    hass: HomeAssistant, entry: FreeboxConfigEntry
+) -> None:
+    """Identify home node and disk devices by a string, as the registry expects.
+
+    Earlier versions registered the node or disk id as a number: without this
+    rewrite, each device would be created again next to the old one.
+    """
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        identifiers = {
+            (domain, str(ident) if domain == DOMAIN else ident)
+            for domain, ident in device.identifiers
+        }
+        if identifiers == device.identifiers:
+            continue
+        try:
+            registry.async_update_device(device.id, new_identifiers=identifiers)
+        except dr.DeviceIdentifierCollisionError as err:
+            _LOGGER.warning("Could not migrate device %s: %s", device.name, err)
+    hass.config_entries.async_update_entry(
+        entry, minor_version=TEXT_DEVICE_IDS_MINOR_VERSION
     )
 
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 import logging
-from typing import Any
+from typing import Any, override
 from urllib.parse import quote
 
 import aiohttp
@@ -57,7 +57,7 @@ class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
     _attr_supported_features = CameraEntityFeature.STREAM
     _attr_frame_interval = 0.5  # 2 snapshots per second while viewed
 
-    def __init__(self, router: FreeboxRouter, node: dict[str, Any]) -> None:
+    def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:
         """Initialise the camera from its home node."""
         Camera.__init__(self)
         FreeboxHomeEntity.__init__(self, router, node)
@@ -68,8 +68,12 @@ class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
     def _credentials(self) -> tuple[str, str, str]:
         """Return ``(ip, login, password)`` from the live node properties."""
         props = self.node.get("props") or {}
-        return tuple(str(props.get(key) or "") for key in ("Ip", "Login", "Pass"))
+        ip, login, password = (
+            str(props.get(key) or "") for key in ("Ip", "Login", "Pass")
+        )
+        return ip, login, password
 
+    @override
     async def stream_source(self) -> str | None:
         """HLS stream URL, credentials URL-encoded."""
         ip, login, password = self._credentials()
@@ -80,6 +84,7 @@ class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
             f"@{ip}/img/stream.m3u8"
         )
 
+    @override
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None
     ) -> bytes | None:

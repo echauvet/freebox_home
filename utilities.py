@@ -92,8 +92,11 @@ def lan_port_speed(port: dict[str, Any] | None) -> int | None:
     """
     if not port or port.get("link") != "up":
         return None
+    speed = port.get("speed")
+    if speed is None:
+        return None
     try:
-        return int(port.get("speed"))
+        return int(speed)
     except (TypeError, ValueError):
         return None
 

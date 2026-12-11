@@ -9,6 +9,13 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from custom_components.freebox_home.const import DOMAIN
+from custom_components.freebox_home.polling import HOME_VALUE_EVENT
+from custom_components.freebox_home.router import (
+    async_close_api,
+    async_secure_token,
+    get_api,
+)
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 import pytest
@@ -17,13 +24,6 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.freebox_home.const import DOMAIN
-from custom_components.freebox_home.polling import HOME_VALUE_EVENT
-from custom_components.freebox_home.router import (
-    async_close_api,
-    async_secure_token,
-    get_api,
-)
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -356,7 +356,9 @@ async def test_nodes_appear_disappear_renamed(
     shutter["label"] = "Cuisine Est"
     mock_api.nodes.append({"label": "no id"})
     await async_poll(hass, init_integration, "home")
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SHUTTER_ID)})
+    device = dr.async_get(hass).async_get_device(
+        identifiers={(DOMAIN, str(SHUTTER_ID))}
+    )
     assert device.name == "Cuisine Est"
 
     mock_api.nodes.remove(shutter)

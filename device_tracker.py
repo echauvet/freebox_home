@@ -6,7 +6,7 @@ otherwise; each tracker is only written when its own host changed.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
 from homeassistant.core import HomeAssistant, callback
@@ -73,6 +73,7 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
         return self._router.devices.get(self._mac, {})
 
     @property
+    @override
     def device_info(self) -> DeviceInfo:
         """The tracked device, found by its MAC address.
 
@@ -90,26 +91,31 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
         )
 
     @property
+    @override
     def mac_address(self) -> str:
         """MAC address (also the unique id)."""
         return self._mac
 
     @property
+    @override
     def is_connected(self) -> bool:
         """True when the Freebox sees the host as active."""
         return bool(self._device.get("active"))
 
     @property
+    @override
     def source_type(self) -> SourceType:
         """Router-based tracking."""
         return SourceType.ROUTER
 
     @property
+    @override
     def extra_state_attributes(self) -> dict[str, Any]:
         """Last activity for hosts; IP, uptime, firmware... for the router."""
         device = self._device
         if device.get("attrs") is not None:
-            return device["attrs"]
+            router_attrs: dict[str, Any] = device["attrs"]
+            return router_attrs
         attrs: dict[str, Any] = {}
         if device.get("last_time_reachable"):
             attrs["last_time_reachable"] = dt_util.utc_from_timestamp(

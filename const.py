@@ -21,10 +21,10 @@ from homeassistant.components.sensor import (
 from homeassistant.const import (
     PERCENTAGE,
     REVOLUTIONS_PER_MINUTE,
+    EntityCategory,
     Platform,
     UnitOfDataRate,
 )
-from homeassistant.helpers.entity import EntityCategory
 
 from .utilities import CONNECTION_STATES
 

@@ -13,7 +13,7 @@ reached for position covers, until the state stops changing otherwise.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, override
 
 from homeassistant.components.cover import (
     ATTR_POSITION,
@@ -64,7 +64,7 @@ class FreeboxCoverBase(FreeboxHomeEntity, CoverEntity):
     def __init__(
         self,
         router: FreeboxRouter,
-        node: dict[str, Any],
+        node: Mapping[str, Any],
         description: CoverEntityDescription,
     ) -> None:
         """Set the description and the unique id; named after the node."""
@@ -80,7 +80,7 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
     def __init__(
         self,
         router: FreeboxRouter,
-        node: dict[str, Any],
+        node: Mapping[str, Any],
         description: CoverEntityDescription,
     ) -> None:
         """Resolve the position and stop endpoints."""
@@ -105,16 +105,19 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
         self._attr_supported_features = features
 
     @property
+    @override
     def current_cover_position(self) -> int | None:
         """Position in Home Assistant scale (0 closed, 100 open)."""
         return freebox_to_ha_position(self.endpoint_value(self._get_endpoint_id))
 
     @property
+    @override
     def is_closed(self) -> bool | None:
         """True when fully closed."""
         position = self.current_cover_position
         return None if position is None else position == 0
 
+    @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move to a position (Home Assistant scale)."""
         target = int(kwargs[ATTR_POSITION])
@@ -126,14 +129,17 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
             is_done=lambda: position_reached(self.current_cover_position, target),
         )
 
+    @override
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open fully."""
         await self.async_set_cover_position(**{ATTR_POSITION: 100})
 
+    @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close fully."""
         await self.async_set_cover_position(**{ATTR_POSITION: 0})
 
+    @override
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop moving."""
         await self.async_send_command(self._stop_endpoint_id, True)
@@ -145,7 +151,7 @@ class FreeboxHomeNodeBasicCover(FreeboxCoverBase):
     def __init__(
         self,
         router: FreeboxRouter,
-        node: dict[str, Any],
+        node: Mapping[str, Any],
         description: CoverEntityDescription,
     ) -> None:
         """Resolve the state and command endpoints."""
@@ -165,18 +171,22 @@ class FreeboxHomeNodeBasicCover(FreeboxCoverBase):
         self._attr_supported_features = features
 
     @property
+    @override
     def is_closed(self) -> bool | None:
         """Binary state reported by the node (truthy means closed)."""
         return binary_state(self.endpoint_value(self._state_endpoint_id))
 
+    @override
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Send 'up'."""
         await self.async_send_command(self._up_endpoint_id, True)
 
+    @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Send 'down'."""
         await self.async_send_command(self._down_endpoint_id, True)
 
+    @override
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Send 'stop'."""
         await self.async_send_command(self._stop_endpoint_id, True)

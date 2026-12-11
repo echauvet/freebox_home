@@ -119,7 +119,11 @@ class FreeboxEventListener:
         try:
             ws = await access.session.ws_connect(
                 ws_event_url(access.base_url),
-                headers=access._get_headers(),  # noqa: SLF001
+                headers={  # the session token is set above
+                    key: value
+                    for key, value in access._get_headers().items()  # noqa: SLF001
+                    if value is not None
+                },
                 heartbeat=HEARTBEAT,
             )
         except aiohttp.WSServerHandshakeError as err:

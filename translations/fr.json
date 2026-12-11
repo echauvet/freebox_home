@@ -188,7 +188,7 @@
         },
         "home_permission": {
             "title": "Permission domotique Freebox manquante",
-            "description": "La Freebox {host} n'autorise pas Home Assistant à lire ses appareils domotiques. Dans Freebox OS, ouvrez **Paramètres → Gestion des accès → Applications**, autorisez **Domotique et alarme** pour Home Assistant, puis rechargez l'intégration Freebox Home."
+            "description": "La Freebox {host} n'autorise pas Home Assistant à lire ses appareils domotiques. Dans Freebox OS, ouvrez **Paramètres → Gestion des accès → Applications**, autorisez **Domotique et alarme** pour Home Assistant : les appareils apparaissent dans la minute."
         }
     },
     "services": {

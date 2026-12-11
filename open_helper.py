@@ -195,7 +195,7 @@ async def async_open_freebox(
 
     session = ClientSession(connector=TCPConnector(ssl=ssl_ctx))
     api._session = session  # noqa: SLF001 - read by Freepybox.close()
-    base_url = api._get_base_url(host, port, api.api_version)  # noqa: SLF001
+    base_url = api._get_base_url(host, str(port), api.api_version)  # noqa: SLF001
     _LOGGER.debug("Connecting to Freebox at %s", base_url)
     try:
         if not token_usable:

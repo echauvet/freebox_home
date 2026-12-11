@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 STOP_TARGET = "target reached"
 STOP_STABLE = "stable"
@@ -34,11 +35,11 @@ class FastRefreshTracker:
 
     started: float
     duration: float
-    initial_signature: tuple
+    initial_signature: tuple[Any, ...]
     stop_when_stable: bool = True
     no_change_timeout: float = 20
     is_done: Callable[[], bool] | None = None
-    _last_signature: tuple = field(init=False)
+    _last_signature: tuple[Any, ...] = field(init=False)
     _last_change: float | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
@@ -50,7 +51,7 @@ class FastRefreshTracker:
         """Time after which polling stops in any case."""
         return self.started + self.duration
 
-    def update(self, now: float, signature: tuple) -> str | None:
+    def update(self, now: float, signature: tuple[Any, ...]) -> str | None:
         """Record a poll; return the stop reason, or None to keep polling."""
         unchanged = signature == self._last_signature
         if not unchanged:

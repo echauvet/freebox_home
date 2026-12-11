@@ -1,7 +1,7 @@
 # Freebox Home for Home Assistant
 
 [![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/echauvet/freebox_home/releases)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.8+-green.svg)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9+-green.svg)](https://www.home-assistant.io/)
 [![HACS](https://img.shields.io/badge/HACS-Custom-blue.svg)](https://hacs.xyz/)
 [![Validate](https://github.com/echauvet/freebox_home/actions/workflows/validate.yml/badge.svg)](https://github.com/echauvet/freebox_home/actions/workflows/validate.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey.svg)](LICENSE)
@@ -10,6 +10,30 @@ Custom integration for Freebox servers running Freebox OS (**Ultra**, **Delta**,
 **Pop**, **Revolution**): the router itself, the devices on its network and,
 on boxes with home automation, the Freebox Home devices (alarm, sensors,
 cameras, shutters).
+
+## Supported devices
+
+| Freebox server | Router, network, storage | Freebox Home |
+|---|---|---|
+| Ultra (v9) | yes | yes |
+| Delta (v7) | yes | yes |
+| Pop (v8) | yes | no home automation on this model |
+| Revolution (v6) | yes | no home automation on this model |
+
+Freebox Home devices: alarm (F-MSEC07A), motion sensors (F-HAPIR01A),
+door/window sensors (F-HADWS01A), keyfobs (F-HAKFB01A), cameras (F-HACAM01A),
+io-homecontrol shutters and windows, Somfy RTS shutters, and the boolean outputs
+of other paired devices.
+
+## Use cases
+
+- Arm the alarm when everyone has left, using the device trackers of your phones.
+- Get notified of a door opening or a motion while the alarm is armed.
+- Close the shutters at sunset, open them in the morning.
+- Watch the internet connection (state, rates, line bandwidth) and the box
+  temperatures, and be told when the connection drops.
+- Count missed calls and clear them from a dashboard.
+- Reboot the box on a schedule, or with a button.
 
 ## Features
 
@@ -42,12 +66,13 @@ Entities never poll on their own: each one is updated only when its own data
 changes.
 
 - **Pushed by the box** over its WebSocket: presence of the connected devices,
-  in real time.
+  in real time; home automation changes too, on boxes that push them (the
+  integration checks at each connection).
 - **Polled per data group**, one request at a time so the box never gets a burst:
 
   | Data | Interval |
   |---|---|
-  | Alarm, motion and door sensors, keyfobs | 5 s (60 s without alarm devices) |
+  | Alarm, motion and door sensors, keyfobs | 5 s (60 s without alarm devices), 5 min while pushed |
   | Connected devices (full list, safety net) | 30 s, 10 min while pushed |
   | Temperatures, fans, connection, box reachability | 60 s |
   | LAN ports (link, speed, traffic of enabled sensors) | 60 s |
@@ -60,9 +85,18 @@ changes.
 The integration diagnostics show the current intervals and which events the
 box pushes.
 
+## Actions
+
+| Action | Description |
+|---|---|
+| `freebox_home.reboot` | **Deprecated**: reboots every configured Freebox. Use the *Reboot* button of the box instead. Each use shows a repair issue; the action will be removed in a version released for Home Assistant 2027.6. |
+
+The entities support the standard actions of their platform (`cover.open_cover`,
+`alarm_control_panel.alarm_arm_away`, `switch.turn_off`, `button.press`...).
+
 ## Requirements
 
-- Home Assistant 2026.8 or newer
+- Home Assistant 2026.9 or newer
 - A Freebox server running Freebox OS
 - `freebox-api` 1.3.1 (installed automatically)
 
@@ -100,6 +134,22 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
    - *Freebox settings* (settings) for the Wi-Fi switch and the reboot button;
    - *Calls* (calls) for the missed calls sensor and the "mark calls as read" button.
 
+### Installation parameters
+
+| Parameter | Description |
+|---|---|
+| Host | Address of the Freebox API: `mafreebox.freebox.fr` on the local network, or the remote access domain (`xxxxxxxx.fbxos.fr`). |
+| Port | HTTPS port of the API: `443` locally, the port shown in Freebox OS for remote access. |
+| Registration name | Name of the application in Freebox OS (*Access management*). Descriptive only: changing it does not invalidate the token. |
+
+A box found on the network (zeroconf) fills in host and port. If its port
+changes later (it may after a reboot), the entry follows it.
+
+To change the host or port of a configured box: **Freebox Home → ⋮ →
+Reconfigure**. The application token is kept: no new request on the box.
+
+YAML configuration is not supported.
+
 ### Options
 
 **Settings → Devices & services → Freebox Home → Configure**:
@@ -115,14 +165,109 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 The scheduled reboot is opt-in: rebooting cuts internet, phone and the alarm
 link. The date of the last reboot survives Home Assistant restarts.
 
+## Examples
+
+Notify when a door opens while the alarm is armed:
+
+```yaml
+automation:
+  - alias: "Door opened while armed"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.front_door
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: alarm_control_panel.alarm
+        state: [armed_away, armed_home]
+    actions:
+      - action: notify.notify
+        data:
+          message: "Front door opened while the alarm is armed"
+```
+
+Close the shutters at sunset:
+
+```yaml
+automation:
+  - alias: "Close shutters at sunset"
+    triggers:
+      - trigger: sun
+        event: sunset
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: [cover.kitchen, cover.living_room]
+```
+
+Be told when the internet connection drops:
+
+```yaml
+automation:
+  - alias: "Internet down"
+    triggers:
+      - trigger: state
+        entity_id: sensor.freebox_server_connection_state
+        to: down
+        for: "00:02:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "The Freebox lost its internet connection"
+```
+
+A dashboard card with the alarm and the missed calls:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: alarm-panel
+    entity: alarm_control_panel.alarm
+    states: [arm_home, arm_away]
+  - type: entities
+    entities:
+      - sensor.freebox_server_missed_calls
+      - button.freebox_server_mark_calls_as_read
+      - switch.freebox_server_wi_fi
+```
+
+Entity IDs depend on the names of your devices: check them in **Settings →
+Devices & services → Entities**.
+
+## Repairs
+
+**Deprecated reboot action**: an automation or script uses `freebox_home.reboot`.
+Replace it with `button.press` on the *Reboot* button of the box.
+
+**Home automation permission missing**: the box has home automation but the
+application cannot read it. In Freebox OS, **Settings → Access management →
+Applications**, grant *Home automation and alarm*: the devices appear within
+a minute, no reload needed.
+
+## Known limitations
+
+- The alarm "night" mode does not exist on the Freebox alarm.
+- Sensor triggers (motion, opening) are polled every 5 s unless the box pushes
+  them: a motion shorter than that may be missed.
+- Temperatures, fans and LAN ports depend on the model: entities only exist for
+  what the box reports.
+- In bridge mode, the box does not know the connected devices: only the router
+  tracker remains.
+- Cameras are reached at their address on the Freebox network: stream and
+  snapshots need Home Assistant on that network, even when it reaches the box
+  through its remote access domain.
+- Turning Wi-Fi off from Home Assistant also disconnects Home Assistant if it
+  reaches the box over Wi-Fi.
+
 ## Troubleshooting
 
 **"Reauthentication required"**: the Freebox refused the application token
 (revoked in Freebox OS, or the box was replaced). Open the notification, click
 **Submit** and accept the new request on the front panel.
 
-**Home automation devices missing**: check the *home* permission in Freebox OS,
-then reload the integration.
+**Home automation devices missing**: check the *home* permission in Freebox OS
+(a repair issue says so when it is missing); the devices appear within a
+minute once it is granted.
 
 **A device does not update**: download the diagnostics (device page → ⋮ →
 *Download diagnostics*): they contain the raw data the box returns, with
@@ -137,21 +282,37 @@ logger:
     custom_components.freebox_home: debug
 ```
 
+**"Unable to connect"** at setup or after a restart: the box did not answer.
+Check host and port (remote access must be enabled in Freebox OS to use the
+`fbxos.fr` domain); Home Assistant retries on its own.
+
+**A device was removed from the Freebox**: its entities become unavailable.
+Delete it from its device page (⋮ → *Delete*), which is only offered once the
+box no longer reports it.
+
 When reporting an issue, include the Freebox model and firmware, the Home
 Assistant version, the integration version and the relevant log lines.
 
+## Removal
+
+1. **Settings → Devices & services → Freebox Home → ⋮ → Delete**. The
+   application token saved by Home Assistant and the reboot schedule are deleted
+   too.
+2. In Freebox OS, **Settings → Access management → Applications**, revoke the
+   Home Assistant application.
+3. With HACS, remove the repository from HACS; otherwise delete
+   `config/custom_components/freebox_home/`. Restart Home Assistant.
+
 ## Development
 
-The modules that interpret Freebox data (`nodes.py`, `polling.py`,
-`fast_refresh.py`, `pubsub.py`, `validation.py`, `utilities.py`) have no Home
-Assistant import and are unit tested without Home Assistant:
+Two test suites: `tests/` for the modules that interpret Freebox data (no
+Home Assistant needed), `tests/ha/` for the integration in Home Assistant with
+a mocked Freebox (100 % of the config flow, 99 % overall). The integration
+follows the Home Assistant [quality scale](quality_scale.yaml) up to platinum,
+brand images excepted.
 
-```bash
-cd tests && python3 -m pytest
-```
-
-Linting uses the Ruff rules of Home Assistant core. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the architecture and the checks to run.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the architecture and the checks to
+run (Ruff, mypy, hassfest, tests and coverage).
 
 ## Credits
 

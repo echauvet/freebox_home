@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 import logging
-from typing import Any
+from typing import Any, override
 
 from freebox_api.exceptions import InsufficientPermissionsError
 
@@ -94,6 +94,7 @@ class FreeboxEntity(Entity):
         """Bind the entity to the router."""
         self._router = router
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Write the state whenever one of the entity's topics is published."""
         await super().async_added_to_hass()
@@ -103,11 +104,13 @@ class FreeboxEntity(Entity):
             )
 
     @property
+    @override
     def available(self) -> bool:
         """Unavailable while the box does not answer."""
         return self._router.available
 
     @property
+    @override
     def device_info(self) -> DeviceInfo:
         """Router device."""
         return self._router.device_info
@@ -152,6 +155,7 @@ class FreeboxHomeEntity(FreeboxEntity):
         return self._router.home_nodes.get(self._node_id, self._initial_node)
 
     @property
+    @override
     def available(self) -> bool:
         """Unavailable when the box is unreachable or no longer reports the node."""
         return super().available and (
@@ -160,12 +164,13 @@ class FreeboxHomeEntity(FreeboxEntity):
         )
 
     @property
+    @override
     def device_info(self) -> DeviceInfo:
         """One device per node, linked to the router."""
         node = self.node
         manufacturer, model = node_manufacturer_model(node)
         return DeviceInfo(
-            identifiers={(DOMAIN, self._node_id)},
+            identifiers={(DOMAIN, str(self._node_id))},
             manufacturer=manufacturer,
             model=model,
             name=node_label(node),
@@ -173,6 +178,7 @@ class FreeboxHomeEntity(FreeboxEntity):
             via_device_id=self._router.device_id,
         )
 
+    @override
     async def async_added_to_hass(self) -> None:
         """Also follow renames of the node in the Freebox app."""
         await super().async_added_to_hass()
@@ -238,6 +244,7 @@ class FreeboxHomeEntity(FreeboxEntity):
             self._node_id, stop_when_stable, is_done, initial_signature=before
         )
 
+    @override
     async def async_will_remove_from_hass(self) -> None:
         """Stop the fast refresh of this node."""
         self._router.stop_fast_refresh(self._node_id)

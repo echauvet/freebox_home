@@ -303,10 +303,10 @@ class FreeboxRouter:
         self.call_list: list[dict[str, Any]] = []
         self.wifi_enabled: bool | None = None
 
-        self._fast_refresh_tasks: dict[int, asyncio.Task] = {}
+        self._fast_refresh_tasks: dict[int, asyncio.Task[None]] = {}
         # One request at a time towards the box
         self._api_lock = asyncio.Lock()
-        self._background_tasks: list[asyncio.Task] = []
+        self._background_tasks: list[asyncio.Task[None]] = []
         self._wake: dict[str, asyncio.Event] = {}
         self._failing_groups: set[str] = set()
         # When the last pushed event of each LAN host was received
@@ -321,7 +321,7 @@ class FreeboxRouter:
         self._home_event_seen = False
         # Nodes refreshed after a pushed event, and those with another event
         # received during that refresh (refreshed once more afterwards)
-        self._node_event_tasks: dict[int, asyncio.Task] = {}
+        self._node_event_tasks: dict[int, asyncio.Task[None]] = {}
         self._node_event_pending: set[int] = set()
 
         self.signals = PubSub()
@@ -881,7 +881,7 @@ class FreeboxRouter:
         node_id: int,
         stop_when_stable: bool = True,
         is_done: Callable[[], bool] | None = None,
-        initial_signature: tuple | None = None,
+        initial_signature: tuple[Any, ...] | None = None,
     ) -> None:
         """Poll one node every ``temp_refresh_interval`` seconds until done.
 
@@ -919,7 +919,7 @@ class FreeboxRouter:
         node_id: int,
         stop_when_stable: bool,
         is_done: Callable[[], bool] | None,
-        initial_signature: tuple,
+        initial_signature: tuple[Any, ...],
     ) -> None:
         """Poll one node until the tracker gives a stop reason."""
         tracker = FastRefreshTracker(

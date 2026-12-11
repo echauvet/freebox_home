@@ -85,7 +85,8 @@ def find_endpoint(
     """The ``show_endpoints`` entry with this id, or None."""
     if node is None or endpoint_id is None:
         return None
-    for endpoint in node.get("show_endpoints") or []:
+    endpoints: Iterable[Mapping[str, Any]] = node.get("show_endpoints") or []
+    for endpoint in endpoints:
         if endpoint.get("id") == endpoint_id:
             return endpoint
     return None
@@ -97,7 +98,7 @@ def endpoint_value(node: Node | None, endpoint_id: int | None) -> Any:
     return None if endpoint is None else endpoint.get("value")
 
 
-def node_signature(node: Node | None) -> tuple:
+def node_signature(node: Node | None) -> tuple[Any, ...]:
     """Hashable snapshot of the endpoint values, used to detect changes.
 
     The last history entry is included: the keyfob "last action" is read
@@ -123,8 +124,10 @@ def node_manufacturer_model(node: Node) -> tuple[str, str | None]:
         return "Somfy", CATEGORY_TO_MODEL["rts"]
     if inherit == "node::ios":
         return "Somfy", CATEGORY_TO_MODEL["iohome"]
-    category = node.get("category")
-    return "Freebox SAS", as_text(CATEGORY_TO_MODEL.get(category, category))
+    category = as_text(node.get("category"))
+    if category is None:
+        return "Freebox SAS", None
+    return "Freebox SAS", CATEGORY_TO_MODEL.get(category, category)
 
 
 def node_firmware(node: Node) -> str | None:

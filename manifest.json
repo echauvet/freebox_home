@@ -10,7 +10,7 @@
   "documentation": "https://github.com/echauvet/freebox_home",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issues": "https://github.com/echauvet/freebox_home/issues",
+  "issue_tracker": "https://github.com/echauvet/freebox_home/issues",
   "loggers": [
     "freebox_api"
   ],
