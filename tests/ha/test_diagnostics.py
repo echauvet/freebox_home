@@ -25,7 +25,9 @@ async def test_entry_diagnostics(
     router = data["router"]
     assert router["model"] == "Freebox Delta"
     assert router["connection_sensors"]["ipv4"] == REDACTED
-    assert router["poll_intervals"]["home"] == 5
+    assert router["poll_intervals"]["home"] == 10
+    assert router["box_uptime"] >= 3600
+    assert router["io_homecontrol_hung"] is False
     assert router["events"]["connected"] is False
     camera = next(node for node in data["home_nodes"] if node["id"] == CAMERA_ID)
     assert camera["props"] == {"Ip": REDACTED, "Login": REDACTED, "Pass": REDACTED}

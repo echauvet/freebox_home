@@ -28,6 +28,8 @@
 - **Gentle on the box**: each kind of data is polled at its own rate, one request
   at a time, and entities are only updated when their data changes. Every
   interval can be changed in the options.
+- **Self-healing**: reboots the box when its io-homecontrol radio stops moving
+  the shutters, a known failure after a day or two of uptime (can be turned off).
 - **Translated**: English and French, following the language of Home Assistant.
 
 ## Contents
@@ -38,6 +40,7 @@
 - [Configuration](#configuration)
 - [Options](#options)
 - [How updates work](#how-updates-work)
+- [Box endurance](#box-endurance)
 - [Upgrading from 1.x](#upgrading-from-1x)
 - [Examples](#examples)
 - [Troubleshooting](#troubleshooting)
@@ -142,17 +145,18 @@ grouped in sections; saving them reloads the integration.
 | Section | Option | Range | Default |
 |---|---|---|---|
 | — | Alarm code, required to arm and disarm when set | text | none |
-| Polling | Home automation devices (while alarm sensors are present) | 2–300 s | 5 s |
+| Polling | Home automation devices (while alarm sensors are present) | 2–300 s | 10 s |
 | Polling | Connected devices | 10–600 s | 30 s |
-| Polling | Box state: temperatures, fans, connection, reachability | 15–600 s | 60 s |
-| Polling | LAN ports | 15–600 s | 60 s |
+| Polling | Box state: temperatures, fans, connection, reachability | 15–600 s | 120 s |
+| Polling | LAN ports | 15–600 s | 120 s |
 | Polling | Calls | 60–3600 s | 300 s |
 | Polling | Wi-Fi | 60–3600 s | 300 s |
 | Polling | Disks | 300–86400 s | 1800 s |
-| Follow-up after a command | Interval | 1–5 s | 2 s |
+| Follow-up after a command | Interval | 1–5 s | 3 s |
 | Follow-up after a command | Maximum duration | 30–120 s | 60 s |
-| Scheduled reboot | Reboot every N days | 0–30, 0 disables | 0 |
-| Scheduled reboot | Reboot time (local) | time | 03:00 |
+| Reboot | Reboot when io-homecontrol hangs | on / off | on |
+| Reboot | Reboot every N days | 0–30, 0 disables | 0 |
+| Reboot | Reboot time (local) | time | 03:00 |
 
 > [!NOTE]
 > Shorter polling intervals react faster but send more requests to the box; the
@@ -162,9 +166,11 @@ grouped in sections; saving them reloads the integration.
 > when they are longer than the option.
 
 > [!WARNING]
-> The scheduled reboot is off by default: a reboot cuts internet, phone and the
-> alarm link for a few minutes. The date of the last reboot survives Home
-> Assistant restarts.
+> A reboot cuts internet, phone and the alarm link for a few minutes. The
+> scheduled reboot is off by default; the reboot on io-homecontrol trouble is on,
+> as it only acts when the shutters are already out of order (see
+> [Box endurance](#box-endurance)). The date of the last scheduled reboot
+> survives Home Assistant restarts.
 
 ## How updates work
 
@@ -179,18 +185,74 @@ changes, or when the box becomes reachable or unreachable.
 
   | Data | Default interval |
   |---|---|
-  | Alarm, motion and door sensors, keyfobs | 5 s; 60 s without alarm devices; 5 min while pushed |
+  | Alarm, motion and door sensors, keyfobs | 10 s; 60 s without alarm devices; 5 min while pushed |
+  | Alarm state (detail of the alarm node) | 30 s, and at once when one of its sensors changes |
   | Connected devices (full list, safety net) | 30 s; 10 min while pushed |
-  | Temperatures, fans, connection, reachability of the box | 60 s |
-  | LAN ports: link, speed, traffic of enabled sensors | 60 s |
+  | Temperatures, fans, connection, reachability of the box | 2 min |
+  | LAN ports: link, speed, traffic of enabled sensors | 2 min |
   | Missed calls, Wi-Fi | 5 min |
   | Disks | 30 min |
 
-- **After a command** (shutter, switch, alarm), the device is followed every 2 s
+- **After a command** (shutter, switch, alarm), the device is followed every 3 s
   until it reaches its target or stops changing.
 
 The diagnostics of the integration show the current intervals and which events
 the box pushes.
+
+## Box endurance
+
+The Freebox is a fragile API server: under a steady flow of requests, some boxes
+degrade after a day or two. Most often the io-homecontrol radio (Somfy io
+shutters, Velux...) stops moving anything while the box still answers, and only
+a reboot brings it back. The integration is built to ask as little as possible:
+
+- **One request at a time**, never a burst, and each kind of data at its own
+  rate (see [How updates work](#how-updates-work)).
+- **Pushed rather than polled** whenever the box offers it: device presence
+  comes over the WebSocket, so the full list of devices is only read every
+  10 minutes.
+- **No useless request**: the alarm detail is read every 30 s instead of at
+  every poll (and at once when a sensor of the alarm changes); LAN port traffic
+  is only read for enabled sensors; features the box refuses (RAID, LAN ports,
+  hosts in bridge mode, home events) are not asked again.
+- **One session, one WebSocket**: the session is reused until it expires, closed
+  on unload, and an event the box refuses is not offered again.
+
+- **Defaults chosen for endurance**: home automation every 10 s, box state and
+  LAN ports every 2 min, and a device followed every 3 s after a command.
+
+<p align="center">
+  <img src="docs/images/requests-per-hour.svg" width="760"
+       alt="Requests per hour: 1,654 in 2.0.0, 604 in 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+</p>
+
+With an alarm and its sensors, the defaults send about **600 requests an hour**,
+against about 1,650 for 2.0.0. The home automation list is most of it: lowering
+**Polling → Home automation devices** to 5 s makes motion and door sensors
+quicker but about doubles the load. Lowering any interval below its default is
+the first thing to undo if the box becomes unstable.
+
+**When io-homecontrol hangs anyway**, the integration notices it: a shutter is
+told to move, followed for the fast refresh duration, and never moves. After two
+such commands in a row within an hour, with none that worked in between, the box
+is rebooted and a repair issue tells you. With **Reboot → Reboot when
+io-homecontrol hangs** turned off, the issue only advises to reboot.
+
+<p align="center">
+  <img src="docs/images/io-homecontrol-watchdog.svg" width="760"
+       alt="Flow: a shutter not at its target is told to move and followed every 3 s for up to 60 s. If it moved, failures and issue are cleared. If not, and it is the second failure in a row within an hour, the box is rebooted with a repair issue when the option is on and the box has been up for 6 hours or more; otherwise a repair issue advises a reboot.">
+</p>
+
+Safeguards:
+
+- Only moves count: a shutter already at its target, a stop command or a device
+  that is not io-homecontrol never does.
+- Never within 6 hours of the last boot of the box, so a reboot that does not
+  help cannot loop.
+- The issue goes away as soon as a device reacts again.
+
+A scheduled reboot (**Reboot → Reboot every N days**) remains available, but is
+no longer needed: a daily reboot automation can be turned off.
 
 ## Upgrading from 1.x
 
@@ -311,6 +373,7 @@ cards:
 | **Home automation devices missing** | Grant the *home* permission in Freebox OS (a repair issue says so when it is missing): the devices appear within a minute, no reload needed. |
 | **Repair: deprecated reboot action** | An automation or script uses `freebox_home.reboot`: replace it with `button.press` on the *Reboot* button of the box. |
 | **A device does not update** | Download its diagnostics (device page → ⋮ → *Download diagnostics*): they contain the raw data of the box, with credentials and addresses redacted. |
+| **io-homecontrol shutters no longer move** | The radio stack of the box is hung, usually after a day or two: reboot the box, or let the integration do it (see [Box endurance](#box-endurance)). |
 | **A device was removed from the Freebox** | Its entities become unavailable. Delete it from its device page (⋮ → *Delete*), offered once the box no longer reports it. |
 
 To get debug logs, open **Freebox Home → ⋮ → Enable debug logging**, reproduce
@@ -328,8 +391,13 @@ Assistant version, the integration version and the relevant log lines.
 ## Known limitations
 
 - The Freebox alarm has no "night" mode.
-- Motion and opening sensors are polled every 5 s unless the box pushes them: a
-  motion shorter than that may be missed.
+- An alarm armed or disarmed outside Home Assistant (keyfob, Freebox app) may
+  take up to 30 s to show, unless one of its sensors changes meanwhile.
+- A hung io-homecontrol stack is only noticed when a shutter is told to move: a
+  hang with no command goes unseen until the next one.
+- Motion and opening sensors are polled every 10 s unless the box pushes them: a
+  motion shorter than that may be missed (the box itself still sees it, and
+  triggers the alarm).
 - Temperatures, fans and LAN ports depend on the model: entities only exist for
   what the box reports.
 - In bridge mode the box does not know the connected devices: only the router

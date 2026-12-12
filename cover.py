@@ -123,10 +123,13 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
         target = int(kwargs[ATTR_POSITION])
 
         # Follow the travel until the target is reached (or the max duration).
+        # A cover not yet at its target must move: if it never does, its
+        # radio stack may be hung (see health.py).
         await self.async_send_command(
             self._set_endpoint_id,
             ha_to_freebox_position(target),
             is_done=lambda: position_reached(self.current_cover_position, target),
+            expect_change=not position_reached(self.current_cover_position, target),
         )
 
     @override

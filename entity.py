@@ -216,11 +216,12 @@ class FreeboxHomeEntity(FreeboxEntity):
         *,
         stop_when_stable: bool = True,
         is_done: Callable[[], bool] | None = None,
+        expect_change: bool = False,
     ) -> None:
         """Send a value to an endpoint, then follow the device with fast polling.
 
-        See :meth:`FreeboxRouter.start_fast_refresh` for ``stop_when_stable``
-        and ``is_done``.
+        See :meth:`FreeboxRouter.start_fast_refresh` for ``stop_when_stable``,
+        ``is_done`` and ``expect_change``.
 
         Raises:
             HomeAssistantError: if the endpoint is unknown, the application
@@ -244,7 +245,11 @@ class FreeboxHomeEntity(FreeboxEntity):
         # Always follow the device: what the box reports right after a
         # command may be the requested value, not the real one.
         self._router.start_fast_refresh(
-            self._node_id, stop_when_stable, is_done, initial_signature=before
+            self._node_id,
+            stop_when_stable,
+            is_done,
+            initial_signature=before,
+            expect_change=expect_change,
         )
 
     @override

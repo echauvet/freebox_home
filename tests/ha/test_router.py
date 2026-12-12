@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
 import logging
 from pathlib import Path
+import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home.const import DOMAIN
-from custom_components.freebox_home.polling import HOME_VALUE_EVENT
+from custom_components.freebox_home.nodes import node_signature
+from custom_components.freebox_home.polling import (
+    ALARM_DETAIL_INTERVAL,
+    HOME_VALUE_EVENT,
+)
 from custom_components.freebox_home.router import (
     async_close_api,
     async_secure_token,
@@ -28,6 +34,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
+from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -35,7 +42,17 @@ from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from .conftest import async_poll
-from .const import HOST, HOST_MAC, MAC, PIR_ID, PORT, SHUTTER_ID, SYSTEM_CONFIG
+from .const import (
+    ALARM_ID,
+    BASIC_SHUTTER_ID,
+    HOST,
+    HOST_MAC,
+    MAC,
+    PIR_ID,
+    PORT,
+    SHUTTER_ID,
+    SYSTEM_CONFIG,
+)
 
 NODEV = HttpRequestError(
     'Request failed (APIResponse: {"success": false, "error_code": "nodev"})'
@@ -363,6 +380,32 @@ async def test_home_events(
     assert not router.home_pushed
 
 
+async def test_alarm_detail_spared(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """The alarm detail is fetched at most every 30 s, or when a sensor changes."""
+    router = init_integration.runtime_data
+    alarm = "alarm_control_panel.alarme"
+    mock_api.home.get_home_node.reset_mock()
+    # The list says "armed": not trusted for the alarm state.
+    _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "alarm1_armed"
+    await async_poll(hass, init_integration, "home")
+    mock_api.home.get_home_node.assert_not_awaited()
+    assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
+
+    # A sensor of the alarm changes: the detail is fetched at once.
+    _node(mock_api, PIR_ID)["show_endpoints"][0]["value"] = False
+    await async_poll(hass, init_integration, "home")
+    mock_api.home.get_home_node.assert_awaited_once_with(ALARM_ID)
+    assert hass.states.get(alarm).state == AlarmControlPanelState.ARMED_AWAY
+
+    # 30 s later, without any change: fetched again.
+    mock_api.home.get_home_node.reset_mock()
+    router._alarm_detail_at -= ALARM_DETAIL_INTERVAL
+    await async_poll(hass, init_integration, "home")
+    mock_api.home.get_home_node.assert_awaited_once_with(ALARM_ID)
+
+
 async def test_node_refresh_errors(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -449,3 +492,110 @@ async def test_translated_device_names(
         (dr.CONNECTION_NETWORK_MAC, "aa:00:00:00:00:02"), init_integration.entry_id
     )
     assert host.name == "Unknown device"
+
+
+async def test_io_homecontrol_hang_reported(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Two io moves without reaction: an issue, but no reboot unless enabled."""
+    router = init_integration.runtime_data
+    issue_id = f"io_homecontrol_{init_integration.entry_id}"
+    issues = ir.async_get(hass)
+    await router._record_io_command(SHUTTER_ID, False)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+    await router._record_io_command(SHUTTER_ID, False)
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_key == "io_homecontrol_unresponsive"
+    mock_api.system.reboot.assert_not_awaited()
+    # A device reacts again: the issue goes away.
+    await router._record_io_command(SHUTTER_ID, True)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.parametrize(
+    ("uptime", "rebooted"), [(48 * 3600, True), (3600, False), (None, False)]
+)
+async def test_io_homecontrol_hang_reboots(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    uptime: int | None,
+    rebooted: bool,
+) -> None:
+    """With the option on, the box is rebooted, never right after a boot."""
+    router = init_integration.runtime_data
+    router.options = replace(router.options, auto_reboot=True)
+    router._uptime = None if uptime is None else (uptime, time.monotonic())
+    await router._record_io_command(SHUTTER_ID, False)
+    await router._record_io_command(SHUTTER_ID, False)
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN, f"io_homecontrol_{init_integration.entry_id}"
+    )
+    assert issue.translation_key == (
+        "io_homecontrol_rebooted" if rebooted else "io_homecontrol_unresponsive"
+    )
+    assert mock_api.system.reboot.await_count == int(rebooted)
+    assert router.io_health.hung(time.monotonic()) is not rebooted
+
+
+async def test_io_homecontrol_reboot_failure(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A reboot the box refuses is logged, never raised."""
+    router = init_integration.runtime_data
+    router.options = replace(router.options, auto_reboot=True)
+    router._uptime = (48 * 3600, time.monotonic())
+    mock_api.system.reboot.side_effect = HttpRequestError("busy")
+    await router._record_io_command(SHUTTER_ID, False)
+    await router._record_io_command(SHUTTER_ID, False)
+    assert "Automatic reboot of Freebox" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("node_id", "expect_change", "moves", "recorded"),
+    [
+        (SHUTTER_ID, True, False, [False]),  # io, asked to move, never moved
+        (SHUTTER_ID, True, True, [True]),  # io, moved
+        (SHUTTER_ID, False, False, []),  # already at its target, or a stop
+        (BASIC_SHUTTER_ID, True, False, []),  # not io-homecontrol
+    ],
+)
+async def test_fast_refresh_records_io_reactions(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    node_id: int,
+    expect_change: bool,
+    moves: bool,
+    recorded: list[bool],
+) -> None:
+    """Only a move asked of an io device tells about its radio stack."""
+    router = init_integration.runtime_data
+    router.options = replace(router.options, temp_refresh_duration=0)
+    record = AsyncMock()
+
+    async def _sleep(_delay: float) -> None:
+        if moves:
+            _node(mock_api, node_id)["show_endpoints"][0]["value"] = 55
+
+    with (
+        patch.object(router, "_record_io_command", record),
+        patch("custom_components.freebox_home.router.asyncio.sleep", _sleep),
+    ):
+        await router._fast_refresh_loop(
+            node_id,
+            True,
+            None,
+            node_signature(router.home_nodes[node_id]),
+            expect_change,
+        )
+    assert [call.args[1] for call in record.await_args_list] == recorded
+    assert uptime_known(router)
+
+
+def uptime_known(router: Any) -> bool:
+    """The box uptime is read from the system data (3600 s in the fixture)."""
+    return router.uptime is not None and router.uptime >= 3600

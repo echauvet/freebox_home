@@ -24,7 +24,7 @@ There are many ways to contribute:
 When reporting bugs, please include:
 
 - **Home Assistant version**: e.g., 2026.12.2
-- **Integration version**: e.g., 2.0.0
+- **Integration version**: e.g., 2.1.0
 - **Freebox model**: Ultra, Delta, Pop, Revolution
 - **Description**: Clear description of the issue
 - **Steps to reproduce**: How to trigger the bug
@@ -133,6 +133,7 @@ a new entity a translation key and an icon, and so on).
 | `validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
 | `nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
 | `fast_refresh.py` | Stop rule of the fast polling after a command | no |
+| `health.py` | io-homecontrol hang detection and when the box may be rebooted | no |
 | `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
 | `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
 | `migration.py` | Rewrite of older unique IDs and device identifiers to stable keys | no |

@@ -307,3 +307,12 @@ class TestErrorMessages:
         """The message gives the expected format."""
         with pytest.raises(ValueError, match=r"HH:MM"):
             validate_reboot_time("25:00")
+
+
+def test_validate_bool():
+    from freebox_home.validation import validate_bool
+
+    assert validate_bool(True) is True
+    assert validate_bool(False) is False
+    with pytest.raises(TypeError):
+        validate_bool("yes")

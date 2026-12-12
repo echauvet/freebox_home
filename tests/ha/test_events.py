@@ -105,8 +105,8 @@ async def test_listen_once() -> None:
             LAN_EVENT,  # before the answer: dispatched anyway
             ACCEPTED,  # LAN host events
             ACCEPTED,  # first home candidate
-            REFUSED,  # second
-            CLOSE,  # third: no answer, not a refusal
+            CLOSE,  # second: no answer, not a refusal
+            ACCEPTED,  # third
             HOME_EVENT,
             LAN_EVENT,
             text({"action": "notification", "source": "vm", "event": "vm_state"}),
@@ -120,7 +120,7 @@ async def test_listen_once() -> None:
         backoff = Backoff()
         backoff.next()
         backoff.next()
-        await listener._listen_once(backoff)
+        assert await listener._listen_once(backoff) is False
 
     access._refresh_session_token.assert_awaited_once()
     assert access.session.ws_connect.await_args.args == (
@@ -128,13 +128,46 @@ async def test_listen_once() -> None:
     )
     assert ws.sent[0] == {"action": "register", "events": list(LAN_HOST_EVENTS)}
     assert ws.sent[1] == {"action": "register", "events": [HOME_EVENT_CANDIDATES[0]]}
-    assert listener.accepted == {*LAN_HOST_EVENTS, HOME_EVENT_CANDIDATES[0]}
-    assert listener.rejected == {HOME_EVENT_CANDIDATES[1]}
+    assert listener.accepted == {
+        *LAN_HOST_EVENTS,
+        HOME_EVENT_CANDIDATES[0],
+        HOME_EVENT_CANDIDATES[2],
+    }
+    assert not listener.rejected
     assert listener.lan_pushed
     assert on_lan.call_count == 2
     on_home.assert_called_once_with(HOME_VALUE_EVENT, {"node_id": 4, "value": True})
     on_connection.assert_called_once_with(True)
     assert backoff.next() == 5  # reset after a stable connection
+
+
+async def test_refusal_ends_the_connection() -> None:
+    """The box closes after a refusal: stop there and ask to reconnect at once."""
+    ws = FakeWebSocket([ACCEPTED, REFUSED, HOME_EVENT], hang=True)
+    listener, _access, _lan, on_home, on_connection = _listener(
+        ws, session_token="token"
+    )
+    assert await listener._listen_once(Backoff()) is True
+    assert listener.rejected == {HOME_EVENT_CANDIDATES[0]}
+    assert len(ws.sent) == 2  # nothing sent after the refusal
+    assert ws.closed
+    on_connection.assert_not_called()
+    on_home.assert_not_called()
+
+
+async def test_run_reconnects_at_once_after_a_refusal() -> None:
+    """A refusal costs no reconnection delay; a dropped connection does."""
+    listener, *_ = _listener(session_token="t")
+    listen = AsyncMock(side_effect=[True, True, False, asyncio.CancelledError])
+    sleep = AsyncMock()
+    with (
+        patch.object(listener, "_listen_once", listen),
+        patch.object(events_module.asyncio, "sleep", sleep),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await listener.run()
+    assert listen.await_count == 4
+    assert [call.args for call in sleep.await_args_list] == [(5,)]
 
 
 async def test_refused_events_not_offered_again() -> None:

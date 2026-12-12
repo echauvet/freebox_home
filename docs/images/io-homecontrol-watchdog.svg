@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="640" viewBox="0 0 760 640" role="img" aria-labelledby="t2 d2" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t2">How a hung io-homecontrol stack is detected</title>
+<desc id="d2">A shutter not at its target is told to move and followed. If it moves, the radio is fine and any issue is cleared. If it never moves, a failure is recorded; a first failure only waits for the next move. A second failure in a row within an hour means the radio stack is hung: with the option on and the box up for 6 hours or more, the box is rebooted and a repair issue says so; otherwise a repair issue advises a reboot.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="639" rx="8" class="surface"/>
+<text x="24.0" y="34.0" class="ink" font-size="17" text-anchor="start" font-weight="600">Reboot when io-homecontrol hangs</text>
+<text x="24.0" y="56.0" class="ink2" font-size="12.5" text-anchor="start" font-weight="normal">What happens after each move asked of an io-homecontrol shutter</text>
+<rect x="60.0" y="80" width="300" height="52" rx="8" class="box" stroke-width="1.5"/>
+<text x="210.0" y="102.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Shutter told to move</text>
+<text x="210.0" y="120.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">not already at its target</text>
+<line x1="210" y1="132" x2="210" y2="156" class="edge" stroke-width="1.5"/>
+<polygon points="210,156 205,147 215,147" class="arrow"/>
+<rect x="60.0" y="156" width="300" height="52" rx="8" class="box" stroke-width="1.5"/>
+<text x="210.0" y="178.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Followed every 3 s</text>
+<text x="210.0" y="196.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">for up to 60 s</text>
+<line x1="210" y1="208" x2="210" y2="232" class="edge" stroke-width="1.5"/>
+<polygon points="210,232 205,223 215,223" class="arrow"/>
+<polygon points="210,232.0 335.0,275.0 210,318.0 85.0,275.0" class="box" stroke-width="1.5"/>
+<text x="210.0" y="280.0" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">Did it move?</text>
+<line x1="335.0" y1="275.0" x2="450" y2="275.0" class="edge" stroke-width="1.5"/>
+<text x="392.5" y="267.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">yes</text>
+<polygon points="450,275.0 441,270.0 441,280.0" class="arrow"/>
+<rect x="450" y="246.0" width="280" height="58" rx="8" class="good" stroke-width="1.5"/>
+<text x="590.0" y="271.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Radio fine</text>
+<text x="590.0" y="289.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">failures and issue cleared</text>
+<line x1="210" y1="318.0" x2="210" y2="348.0" class="edge" stroke-width="1.5"/>
+<text x="220.0" y="338.0" class="ink2" font-size="12" text-anchor="start" font-weight="600">no</text>
+<polygon points="210,348.0 205,339.0 215,339.0" class="arrow"/>
+<polygon points="210,348.0 335.0,391.0 210,434.0 85.0,391.0" class="box" stroke-width="1.5"/>
+<text x="210.0" y="387.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">Second failure in a row</text>
+<text x="210.0" y="404.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">within an hour?</text>
+<line x1="335.0" y1="391.0" x2="450" y2="391.0" class="edge" stroke-width="1.5"/>
+<text x="392.5" y="383.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">no</text>
+<polygon points="450,391.0 441,386.0 441,396.0" class="arrow"/>
+<rect x="450" y="362.0" width="280" height="58" rx="8" class="box" stroke-width="1.5"/>
+<text x="590.0" y="387.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Failure recorded</text>
+<text x="590.0" y="405.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">wait for the next move</text>
+<line x1="210" y1="434.0" x2="210" y2="464.0" class="edge" stroke-width="1.5"/>
+<text x="220.0" y="454.0" class="ink2" font-size="12" text-anchor="start" font-weight="600">yes</text>
+<polygon points="210,464.0 205,455.0 215,455.0" class="arrow"/>
+<polygon points="210,464.0 335.0,507.0 210,550.0 85.0,507.0" class="box" stroke-width="1.5"/>
+<text x="210.0" y="503.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">Option on, box up</text>
+<text x="210.0" y="520.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">for 6 hours or more?</text>
+<line x1="335.0" y1="507.0" x2="450" y2="507.0" class="edge" stroke-width="1.5"/>
+<text x="392.5" y="499.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">yes</text>
+<polygon points="450,507.0 441,502.0 441,512.0" class="arrow"/>
+<rect x="450" y="478.0" width="280" height="58" rx="8" class="serious" stroke-width="1.5"/>
+<text x="590.0" y="503.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Box rebooted</text>
+<text x="590.0" y="521.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">and a repair issue says so</text>
+<line x1="210" y1="550.0" x2="210" y2="580.0" class="edge" stroke-width="1.5"/>
+<text x="220.0" y="570.0" class="ink2" font-size="12" text-anchor="start" font-weight="600">no</text>
+<polygon points="210,580.0 205,571.0 215,571.0" class="arrow"/>
+<rect x="60.0" y="580.0" width="300" height="58" rx="8" class="warn" stroke-width="1.5"/>
+<text x="210.0" y="605.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Repair issue</text>
+<text x="210.0" y="623.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">advises to reboot the box</text>
+</svg>

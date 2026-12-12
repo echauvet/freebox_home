@@ -16,6 +16,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT, UnitOfTime
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -41,6 +42,7 @@ from .router import (
 from .utilities import is_token_refused
 from .validation import (
     CONF_ALARM_CODE,
+    CONF_AUTO_REBOOT,
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
     CONF_TEMP_REFRESH_DURATION,
@@ -403,6 +405,9 @@ def _options_schema(current: FreeboxOptions) -> probatio.Schema:
         ): _number(TEMP_REFRESH_DURATION_RANGE, UnitOfTime.SECONDS),
     }
     reboot = {
+        probatio.Required(CONF_AUTO_REBOOT, default=current.auto_reboot): (
+            BooleanSelector()
+        ),
         probatio.Required(
             CONF_REBOOT_INTERVAL_DAYS, default=current.reboot_interval_days
         ): _number(REBOOT_INTERVAL_RANGE, UnitOfTime.DAYS),

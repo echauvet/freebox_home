@@ -222,3 +222,12 @@ def test_signature_follows_keyfob_history():
     assert node_signature(
         {"show_endpoints": [{"id": 1, "history": []}]}
     ) == node_signature({"show_endpoints": [{"id": 1}]})
+
+
+def test_is_io_homecontrol():
+    from freebox_home.nodes import is_io_homecontrol
+
+    assert is_io_homecontrol({"type": {"inherit": "node::ios"}})
+    assert not is_io_homecontrol({"type": {"inherit": "node::rts"}})
+    assert not is_io_homecontrol({"type": None})
+    assert not is_io_homecontrol(None)

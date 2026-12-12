@@ -98,3 +98,10 @@ def test_reboot_time_normalised(value, stored):
 def test_invalid_reboot_time(bad):
     with pytest.raises(ValueError):
         validate_reboot_time(bad)
+
+
+def test_auto_reboot_option():
+    """On by default; anything but a boolean falls back to the default."""
+    assert sanitize_options({}).auto_reboot is True
+    assert sanitize_options({"auto_reboot": False}).auto_reboot is False
+    assert sanitize_options({"auto_reboot": "no"}).auto_reboot is True

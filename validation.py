@@ -30,6 +30,7 @@ _T = TypeVar("_T")
 
 CONF_REBOOT_INTERVAL_DAYS = "reboot_interval_days"
 CONF_REBOOT_TIME = "reboot_time"
+CONF_AUTO_REBOOT = "auto_reboot"
 CONF_TEMP_REFRESH_INTERVAL = "temp_refresh_interval"
 CONF_TEMP_REFRESH_DURATION = "temp_refresh_duration"
 CONF_ALARM_CODE = "alarm_code"
@@ -51,7 +52,10 @@ PORT_RANGE = (1, 65535)
 # alarm link, so it must never happen unless the user asked for it.
 DEFAULT_REBOOT_INTERVAL_DAYS = 0
 DEFAULT_REBOOT_TIME = "03:00"
-DEFAULT_TEMP_REFRESH_INTERVAL = 2
+# The reboot on a hung io-homecontrol stack only acts when the shutters are
+# already out of order, and never right after a boot: on by default.
+DEFAULT_AUTO_REBOOT = True
+DEFAULT_TEMP_REFRESH_INTERVAL = 3
 DEFAULT_TEMP_REFRESH_DURATION = 60
 DEFAULT_PORT = 443
 
@@ -192,11 +196,24 @@ class FreeboxOptions:
     poll_calls_interval: int = CALLS_INTERVAL
     poll_wifi_interval: int = WIFI_INTERVAL
     poll_storage_interval: int = STORAGE_INTERVAL
+    # Reboot the box when its io-homecontrol stack looks hung
+    auto_reboot: bool = DEFAULT_AUTO_REBOOT
 
     @property
     def reboot_hour_minute(self) -> tuple[int, int]:
         """Scheduled reboot time as ``(hour, minute)``."""
         return parse_time(self.reboot_time)
+
+
+def validate_bool(value: Any) -> bool:
+    """A boolean option.
+
+    Raises:
+        TypeError: if ``value`` is not a boolean.
+    """
+    if not isinstance(value, bool):
+        raise TypeError(f"not a boolean: {value!r}")
+    return value
 
 
 def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
@@ -212,7 +229,7 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
             return default
         try:
             return validator(options[key])
-        except ValueError as err:
+        except (TypeError, ValueError) as err:
             _LOGGER.warning("Ignoring option %s (%s); using %s", key, err, default)
             return default
 
@@ -235,6 +252,7 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
             DEFAULT_REBOOT_INTERVAL_DAYS,
         ),
         reboot_time=_pick(CONF_REBOOT_TIME, validate_reboot_time, DEFAULT_REBOOT_TIME),
+        auto_reboot=_pick(CONF_AUTO_REBOOT, validate_bool, DEFAULT_AUTO_REBOOT),
         temp_refresh_interval=_pick(
             CONF_TEMP_REFRESH_INTERVAL,
             validate_temp_refresh_interval,

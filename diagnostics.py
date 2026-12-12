@@ -8,6 +8,7 @@ are redacted; LAN host names are not included at all.
 from __future__ import annotations
 
 from dataclasses import asdict
+import time
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -64,6 +65,8 @@ def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
         "present_node_ids": sorted(router.present_node_ids),
         "fast_refresh_node_ids": router.fast_refresh_node_ids,
         "poll_intervals": router.poll_intervals,
+        "box_uptime": router.uptime,
+        "io_homecontrol_hung": router.io_health.hung(time.monotonic()),
         "events": {
             "connected": router.events.connected,
             "accepted": sorted(router.events.accepted),

@@ -47,6 +47,11 @@ class FastRefreshTracker:
         self._last_signature = self.initial_signature
 
     @property
+    def changed(self) -> bool:
+        """True once the node changed since the command."""
+        return self._last_change is not None
+
+    @property
     def deadline(self) -> float:
         """Time after which polling stops in any case."""
         return self.started + self.duration

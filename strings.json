@@ -79,10 +79,10 @@
               "poll_storage_interval": "Disks"
             },
             "data_description": {
-              "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 5). Without alarm devices, or while the box pushes home events, polled every 60 s or 5 min at least.",
+              "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 10). Without alarm devices, or while the box pushes home events, polled every 60 s or 5 min at least.",
               "poll_hosts_interval": "Presence of the devices on the network (10-600 s, default 30). While the box pushes presence, every 10 min at least.",
-              "poll_system_interval": "Temperatures, fans, connection, and detection of an unreachable box (15-600 s, default 60).",
-              "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 60).",
+              "poll_system_interval": "Temperatures, fans, connection, and detection of an unreachable box (15-600 s, default 120).",
+              "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 120).",
               "poll_calls_interval": "Missed calls (60-3600 s, default 300).",
               "poll_wifi_interval": "Wi-Fi state (60-3600 s, default 300).",
               "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800)."
@@ -96,18 +96,20 @@
               "temp_refresh_duration": "Maximum duration"
             },
             "data_description": {
-              "temp_refresh_interval": "Time between two requests (1-5 s, default 2).",
+              "temp_refresh_interval": "Time between two requests (1-5 s, default 3).",
               "temp_refresh_duration": "Longest follow-up of one command (30-120 s, default 60)."
             }
           },
           "scheduled_reboot": {
-            "name": "Scheduled reboot",
+            "name": "Reboot",
             "description": "Rebooting cuts internet, phone and the alarm link for a few minutes.",
             "data": {
+              "auto_reboot": "Reboot when io-homecontrol hangs",
               "reboot_interval_days": "Reboot every",
               "reboot_time": "Reboot time"
             },
             "data_description": {
+              "auto_reboot": "Reboot the box when two io-homecontrol shutters in a row ignore a command, the radio stack being hung. Never within 6 hours of a boot. On by default.",
               "reboot_interval_days": "Days between two reboots (0-30, 0 disables; disabled by default).",
               "reboot_time": "Local time of the reboot."
             }
@@ -243,6 +245,14 @@
     "home_permission": {
       "title": "Freebox home automation permission missing",
       "description": "The Freebox at {host} does not let Home Assistant read its home automation devices. In Freebox OS, open **Settings → Access management → Applications**, allow **Home automation and alarm** for Home Assistant: the devices appear within a minute."
+    },
+    "io_homecontrol_unresponsive": {
+      "title": "Freebox io-homecontrol devices no longer respond",
+      "description": "Two io-homecontrol devices in a row (Somfy io shutters, Velux...) ignored a command sent through the Freebox at {host}, while the box itself answers. Its io-homecontrol stack seems hung: reboot the box. To have Home Assistant do it, turn on **Reboot when io-homecontrol hangs** in the integration options. This message disappears once a device reacts again."
+    },
+    "io_homecontrol_rebooted": {
+      "title": "Freebox rebooted: io-homecontrol was hung",
+      "description": "Two io-homecontrol devices in a row ignored a command sent through the Freebox at {host}, so Home Assistant rebooted it, as set in the integration options. Internet, phone and the alarm link come back within a few minutes. This message disappears once a device reacts again."
     }
   },
   "services": {

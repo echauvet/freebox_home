@@ -8,8 +8,10 @@ and its session token. On each connection the listener registers:
   isolated and logged. A candidate explicitly refused is not offered again
   until a reload.
 
-It reconnects with an exponential delay. A failure never stops polling,
-which remains the fallback for everything.
+The box closes the connection as soon as it refuses a registration: the
+listener then reconnects at once, without the refused event. Otherwise it
+reconnects with an exponential delay. A failure never stops polling, which
+remains the fallback for everything.
 """
 
 from __future__ import annotations
@@ -84,7 +86,8 @@ class FreeboxEventListener:
         backoff = Backoff()
         while True:
             try:
-                await self._listen_once(backoff)
+                if await self._listen_once(backoff):
+                    continue  # an event was refused: reconnect without it
             except (
                 aiohttp.ClientError,
                 AuthorizationError,
@@ -111,8 +114,12 @@ class FreeboxEventListener:
             self.accepted.clear()
         self._on_connection(connected)
 
-    async def _listen_once(self, backoff: Backoff) -> None:
-        """Open one connection, register, then dispatch until it closes."""
+    async def _listen_once(self, backoff: Backoff) -> bool:
+        """Open one connection, register, then dispatch until it closes.
+
+        Returns True when the box refused a home candidate: it closes the
+        connection then, so the caller reconnects at once without it.
+        """
         access = self._api._access  # noqa: SLF001 - no public accessor upstream
         if not access.session_token:
             await access._refresh_session_token()  # noqa: SLF001
@@ -133,7 +140,8 @@ class FreeboxEventListener:
             raise
 
         async with ws:
-            await self._register_all(ws)
+            if not await self._register_all(ws):
+                return True
             self._set_connected(True)
             started = time.monotonic()
             async for msg in ws:
@@ -148,9 +156,14 @@ class FreeboxEventListener:
                 ws.close_code,
                 f", {ws.exception()}" if ws.exception() else "",
             )
+        return False
 
-    async def _register_all(self, ws: aiohttp.ClientWebSocketResponse) -> None:
-        """Register the LAN host events, then probe each home candidate."""
+    async def _register_all(self, ws: aiohttp.ClientWebSocketResponse) -> bool:
+        """Register the LAN host events, then probe each home candidate.
+
+        Returns False as soon as a candidate is refused: the box closes the
+        connection after a refusal, so nothing more can be sent on it.
+        """
         self.accepted.clear()
         if await self._register(ws, LAN_HOST_EVENTS):
             self.accepted.update(LAN_HOST_EVENTS)
@@ -162,11 +175,14 @@ class FreeboxEventListener:
                 self.accepted.add(event)
             elif answer is False:
                 self.rejected.add(event)
+                _LOGGER.debug("Reconnecting to the event WebSocket without %s", event)
+                return False
         _LOGGER.info(
             "Freebox event WebSocket connected; pushed events: %s; refused: %s",
             ", ".join(sorted(self.accepted)) or "none",
             ", ".join(sorted(self.rejected)) or "none",
         )
+        return True
 
     async def _register(
         self, ws: aiohttp.ClientWebSocketResponse, events: tuple[str, ...]

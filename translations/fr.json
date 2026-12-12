@@ -79,10 +79,10 @@
                             "poll_storage_interval": "Disques"
                         },
                         "data_description": {
-                            "poll_home_interval": "Alarme, détecteurs, télécommandes, volets (2-300 s, défaut 5). Sans équipement d'alarme, ou quand la box pousse les événements domotiques, au plus toutes les 60 s ou 5 min.",
+                            "poll_home_interval": "Alarme, détecteurs, télécommandes, volets (2-300 s, défaut 10). Sans équipement d'alarme, ou quand la box pousse les événements domotiques, au plus toutes les 60 s ou 5 min.",
                             "poll_hosts_interval": "Présence des appareils sur le réseau (10-600 s, défaut 30). Quand la box pousse la présence, au plus toutes les 10 min.",
-                            "poll_system_interval": "Températures, ventilateurs, connexion, et détection d'une box injoignable (15-600 s, défaut 60).",
-                            "poll_lan_ports_interval": "Lien, débit et trafic des ports LAN (15-600 s, défaut 60).",
+                            "poll_system_interval": "Températures, ventilateurs, connexion, et détection d'une box injoignable (15-600 s, défaut 120).",
+                            "poll_lan_ports_interval": "Lien, débit et trafic des ports LAN (15-600 s, défaut 120).",
                             "poll_calls_interval": "Appels manqués (60-3600 s, défaut 300).",
                             "poll_wifi_interval": "État du Wi-Fi (60-3600 s, défaut 300).",
                             "poll_storage_interval": "Espace libre des disques et état RAID (300-86400 s, défaut 1800)."
@@ -96,18 +96,20 @@
                             "temp_refresh_duration": "Durée maximale"
                         },
                         "data_description": {
-                            "temp_refresh_interval": "Temps entre deux requêtes (1-5 s, défaut 2).",
+                            "temp_refresh_interval": "Temps entre deux requêtes (1-5 s, défaut 3).",
                             "temp_refresh_duration": "Suivi le plus long d'une commande (30-120 s, défaut 60)."
                         }
                     },
                     "scheduled_reboot": {
-                        "name": "Redémarrage planifié",
+                        "name": "Redémarrage",
                         "description": "Un redémarrage coupe internet, le téléphone et le lien avec l'alarme pendant quelques minutes.",
                         "data": {
+                            "auto_reboot": "Redémarrer si io-homecontrol est bloqué",
                             "reboot_interval_days": "Redémarrer tous les",
                             "reboot_time": "Heure du redémarrage"
                         },
                         "data_description": {
+                            "auto_reboot": "Redémarre la box quand deux volets io-homecontrol de suite ignorent une commande, la pile radio étant bloquée. Jamais dans les 6 heures suivant un démarrage. Activé par défaut.",
                             "reboot_interval_days": "Jours entre deux redémarrages (0-30, 0 désactive ; désactivé par défaut).",
                             "reboot_time": "Heure locale du redémarrage."
                         }
@@ -243,6 +245,14 @@
         "home_permission": {
             "title": "Permission domotique Freebox manquante",
             "description": "La Freebox {host} n'autorise pas Home Assistant à lire ses appareils domotiques. Dans Freebox OS, ouvrez **Paramètres → Gestion des accès → Applications**, autorisez **Domotique et alarme** pour Home Assistant : les appareils apparaissent dans la minute."
+        },
+        "io_homecontrol_unresponsive": {
+            "title": "Les appareils io-homecontrol de la Freebox ne répondent plus",
+            "description": "Deux appareils io-homecontrol de suite (volets Somfy io, Velux…) ont ignoré une commande envoyée par la Freebox {host}, alors que la box elle-même répond. Sa pile io-homecontrol semble bloquée : redémarrez la box. Pour que Home Assistant le fasse, activez **Redémarrer si io-homecontrol est bloqué** dans les options de l'intégration. Ce message disparaît dès qu'un appareil réagit de nouveau."
+        },
+        "io_homecontrol_rebooted": {
+            "title": "Freebox redémarrée : io-homecontrol était bloqué",
+            "description": "Deux appareils io-homecontrol de suite ont ignoré une commande envoyée par la Freebox {host} : Home Assistant l'a redémarrée, comme prévu dans les options de l'intégration. Internet, le téléphone et le lien avec l'alarme reviennent en quelques minutes. Ce message disparaît dès qu'un appareil réagit de nouveau."
         }
     },
     "services": {

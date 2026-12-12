@@ -114,6 +114,13 @@ def node_signature(node: Node | None) -> tuple[Any, ...]:
     )
 
 
+def is_io_homecontrol(node: Node | None) -> bool:
+    """True for an io-homecontrol device (Somfy io, Velux...)."""
+    if not node:
+        return False
+    return (node.get("type") or {}).get("inherit") == "node::ios"
+
+
 def node_label(node: Node) -> str:
     """Display label of a node."""
     return truncate_string(str(node.get("label") or f"Node {node.get('id')}").strip())

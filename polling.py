@@ -37,15 +37,18 @@ HOME_EVENT_CANDIDATES: tuple[str, ...] = (
 # Defaults of the polling options (see validation.py for their bounds).
 
 # Home nodes: one request for the whole list (plus the alarm detail).
-HOME_INTERVAL_ALARM = 5  # alarm sensors present: short events (motion, door)
+HOME_INTERVAL_ALARM = 10  # alarm sensors present: motion, door
 HOME_INTERVAL_IDLE = 60  # only shutters and the like
 HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
+# The alarm state is read from the alarm node detail: one more request, made
+# at most this often, and at once when a sensor of the alarm changes.
+ALARM_DETAIL_INTERVAL = 30
 # LAN hosts
 HOSTS_INTERVAL = 30
 HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
 # Router
-SYSTEM_INTERVAL = 60  # temperatures, fans, connection, reachability of the box
-LAN_PORTS_INTERVAL = 60  # switch ports, plus the traffic of the watched ones
+SYSTEM_INTERVAL = 120  # temperatures, fans, connection, reachability of the box
+LAN_PORTS_INTERVAL = 120  # switch ports, plus the traffic of the watched ones
 CALLS_INTERVAL = 300
 WIFI_INTERVAL = 300
 STORAGE_INTERVAL = 1800

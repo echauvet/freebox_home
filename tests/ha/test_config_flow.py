@@ -16,6 +16,7 @@ from custom_components.freebox_home.const import CONF_REGISTRATION_NAME, DOMAIN
 from custom_components.freebox_home.router import token_path
 from custom_components.freebox_home.validation import (
     CONF_ALARM_CODE,
+    CONF_AUTO_REBOOT,
     CONF_POLL_HOME_INTERVAL,
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
@@ -395,6 +396,7 @@ async def test_options(
         },
         # accepted by the time selector, not by the stored HH:MM format
         SECTION_SCHEDULED_REBOOT: {
+            CONF_AUTO_REBOOT: True,
             CONF_REBOOT_INTERVAL_DAYS: 7,
             CONF_REBOOT_TIME: "4:5",
         },
@@ -415,6 +417,7 @@ async def test_options(
         CONF_POLL_HOME_INTERVAL: 10,
         CONF_TEMP_REFRESH_INTERVAL: 2,
         CONF_TEMP_REFRESH_DURATION: 60,
+        CONF_AUTO_REBOOT: True,
         CONF_REBOOT_INTERVAL_DAYS: 7,
         CONF_REBOOT_TIME: "04:30",
         CONF_ALARM_CODE: "1234",

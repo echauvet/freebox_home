@@ -57,9 +57,12 @@ from .const import (
 )
 from .events import FreeboxEventListener
 from .fast_refresh import FastRefreshTracker
+from .health import IoHealth, may_auto_reboot
 from .migration import disk_device_identifier, node_device_identifier
-from .nodes import as_text, node_signature
+from .nodes import as_text, is_io_homecontrol, node_label, node_signature
 from .polling import (
+    ALARM_CATEGORIES,
+    ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
     event_node_id,
     home_interval,
@@ -323,6 +326,11 @@ class FreeboxRouter:
         # received during that refresh (refreshed once more afterwards)
         self._node_event_tasks: dict[int, asyncio.Task[None]] = {}
         self._node_event_pending: set[int] = set()
+        # When the alarm node detail was last fetched (monotonic seconds)
+        self._alarm_detail_at: float | None = None
+        # Box uptime (s) and when it was read (monotonic), for auto reboots
+        self._uptime: tuple[float, float] | None = None
+        self.io_health = IoHealth()
 
         self.signals = PubSub()
         # False while the box does not answer: every entity is unavailable.
@@ -602,18 +610,20 @@ class FreeboxRouter:
         if node_id is None or node_id not in self.home_nodes:
             self._wake_group("home")
             return
-        if node_id in self._node_event_tasks:
+        running = self._node_event_tasks.get(node_id)
+        if running is not None and not running.done():
             # Refresh in progress: it may read the state from before this
             # event, so refresh once more when it ends.
             self._node_event_pending.add(node_id)
             return
-        self._node_event_tasks[node_id] = (
-            self.config_entry.async_create_background_task(
-                self.hass,
-                self._refresh_node_after_events(node_id),
-                f"{DOMAIN} event refresh node {node_id}",
-            )
+        task = self.config_entry.async_create_background_task(
+            self.hass,
+            self._refresh_node_after_events(node_id),
+            f"{DOMAIN} event refresh node {node_id}",
         )
+        # Tasks start eagerly: one may already be over, and must not be kept.
+        if not task.done():
+            self._node_event_tasks[node_id] = task
 
     async def _refresh_node_after_events(self, node_id: int) -> None:
         """Refresh a node until no event arrived during the last refresh."""
@@ -624,7 +634,8 @@ class FreeboxRouter:
                 if node_id not in self._node_event_pending:
                     return
         finally:
-            self._node_event_tasks.pop(node_id, None)
+            if self._node_event_tasks.get(node_id) is asyncio.current_task():
+                del self._node_event_tasks[node_id]
 
     async def _update_device_trackers(self) -> None:
         """Refresh LAN hosts, plus a synthetic entry for the router itself.
@@ -668,6 +679,9 @@ class FreeboxRouter:
         for fan in syst_datas.get("fans") or []:
             if "id" in fan:
                 self.fans[str(fan["id"])] = dict(fan)
+
+        if isinstance(uptime_val := syst_datas.get("uptime_val"), int | float):
+            self._uptime = (float(uptime_val), time.monotonic())
 
         connection_datas: Mapping[str, Any] | None = None
         try:
@@ -766,7 +780,7 @@ class FreeboxRouter:
         """Fetch the traffic of a LAN port from now on; returns the release."""
         self._lan_port_watchers[port_id] += 1
         if self._lan_port_watchers[port_id] == 1:
-            self._wake_group("lan_ports")  # first values now, not in a minute
+            self._wake_group("lan_ports")  # first values now, not at the next poll
 
         @callback
         def _release() -> None:
@@ -796,18 +810,42 @@ class FreeboxRouter:
             return
 
         present: set[int] = set()
+        # A sensor of the alarm changed: its state may have changed too.
+        alarm_sensor_changed = False
         for node in nodes:
             if "id" not in node:
                 continue
             present.add(node["id"])
             # A node being fast-refreshed holds fresher data (from its detail)
             # than the list: do not move it back.
-            if node["id"] not in self._fast_refresh_tasks:
-                self.home_nodes[node["id"]] = node
+            if node["id"] in self._fast_refresh_tasks:
+                continue
+            previous = self.home_nodes.get(node["id"])
+            if (
+                previous is not None
+                and node.get("category") == FreeboxHomeCategory.ALARM
+            ):
+                # Keep the state read from the detail until it is fetched again.
+                self.home_nodes[node["id"]] = {**node, **previous}
+                continue
+            if (
+                previous is not None
+                and node.get("category") in ALARM_CATEGORIES
+                and node_signature(node) != node_signature(previous)
+            ):
+                alarm_sensor_changed = True
+            self.home_nodes[node["id"]] = node
         self.present_node_ids = present
 
-        # The alarm state is read from the node detail: earlier versions found
-        # the list unreliable for it, and one extra request is cheap.
+        # The alarm state is read from the node detail (earlier versions found
+        # the list unreliable for it). That request is spared on most polls.
+        now = time.monotonic()
+        if not alarm_sensor_changed and (
+            self._alarm_detail_at is not None
+            and now - self._alarm_detail_at < ALARM_DETAIL_INTERVAL
+        ):
+            return
+        self._alarm_detail_at = now
         for node_id, node in list(self.home_nodes.items()):
             if node_id in present and node.get("category") == FreeboxHomeCategory.ALARM:
                 with suppress(*FREEBOX_ERRORS):
@@ -867,13 +905,16 @@ class FreeboxRouter:
         stop_when_stable: bool = True,
         is_done: Callable[[], bool] | None = None,
         initial_signature: tuple[Any, ...] | None = None,
+        expect_change: bool = False,
     ) -> None:
         """Poll one node every ``temp_refresh_interval`` seconds until done.
 
         The stop rule is :class:`~.fast_refresh.FastRefreshTracker`;
         ``initial_signature`` is the node state before the command (default:
         the current one). Starting it again for the same node restarts it.
-        Requests never overlap.
+        Requests never overlap. With ``expect_change`` (a move was asked),
+        an io-homecontrol device that never reacts counts against the health
+        of its radio stack (see :mod:`.health`).
         """
         self.stop_fast_refresh(node_id)
         if initial_signature is None:
@@ -882,7 +923,7 @@ class FreeboxRouter:
             self.config_entry.async_create_background_task(
                 self.hass,
                 self._fast_refresh_loop(
-                    node_id, stop_when_stable, is_done, initial_signature
+                    node_id, stop_when_stable, is_done, initial_signature, expect_change
                 ),
                 f"{DOMAIN} fast refresh node {node_id}",
             )
@@ -905,6 +946,7 @@ class FreeboxRouter:
         stop_when_stable: bool,
         is_done: Callable[[], bool] | None,
         initial_signature: tuple[Any, ...],
+        expect_change: bool = False,
     ) -> None:
         """Poll one node until the tracker gives a stop reason."""
         tracker = FastRefreshTracker(
@@ -929,10 +971,64 @@ class FreeboxRouter:
                 )
                 if reason := tracker.update(now, signature):
                     _LOGGER.debug("Fast refresh node %s stopped (%s)", node_id, reason)
+                    if expect_change and is_io_homecontrol(
+                        self.home_nodes.get(node_id)
+                    ):
+                        await self._record_io_command(node_id, tracker.changed)
                     return
         finally:
             if self._fast_refresh_tasks.get(node_id) is asyncio.current_task():
                 del self._fast_refresh_tasks[node_id]
+
+    # ------------------------------------------------------- io-homecontrol
+
+    @property
+    def uptime(self) -> float | None:
+        """Seconds since the box booted, None when unknown."""
+        if self._uptime is None:
+            return None
+        uptime, read_at = self._uptime
+        return uptime + time.monotonic() - read_at
+
+    async def _record_io_command(self, node_id: int, reacted: bool) -> None:
+        """Record the outcome of a move; act when the radio stack looks hung."""
+        now = time.monotonic()
+        self.io_health.record(now, reacted)
+        issue_id = f"io_homecontrol_{self.config_entry.entry_id}"
+        if reacted:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        _LOGGER.warning(
+            "io-homecontrol device %s did not react to a command",
+            node_label(self.home_nodes.get(node_id) or {"id": node_id}),
+        )
+        if not self.io_health.hung(now):
+            return
+        reboot = self.options.auto_reboot and may_auto_reboot(self.uptime)
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=(
+                "io_homecontrol_rebooted" if reboot else "io_homecontrol_unresponsive"
+            ),
+            translation_placeholders={"host": self._host},
+        )
+        if not reboot:
+            _LOGGER.warning(
+                "io-homecontrol of Freebox %s looks hung: reboot the box", self._host
+            )
+            return
+        _LOGGER.warning(
+            "io-homecontrol of Freebox %s looks hung: rebooting the box", self._host
+        )
+        self.io_health.reset()
+        try:
+            await self.reboot()
+        except FREEBOX_ERRORS as err:
+            _LOGGER.error("Automatic reboot of Freebox %s failed: %s", self._host, err)
 
     # ----------------------------------------------------------------- actions
 
