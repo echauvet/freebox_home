@@ -1,6 +1,6 @@
-"""Tests for the io-homecontrol health rules (health.py)."""
+"""Tests for the io-homecontrol health rules (logic/health.py)."""
 
-from freebox_home.health import (
+from freebox_home.logic.health import (
     IO_FAILURE_WINDOW,
     MIN_UPTIME_FOR_AUTO_REBOOT,
     IoHealth,

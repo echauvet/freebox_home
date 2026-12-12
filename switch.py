@@ -17,8 +17,8 @@ from .entity import (
     async_add_node_entities,
     command_error,
 )
-from .nodes import binary_state, find_endpoint_id
-from .pubsub import TOPIC_WIFI
+from .logic.nodes import binary_state, find_endpoint_id
+from .logic.pubsub import TOPIC_WIFI
 from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)

@@ -16,7 +16,7 @@ import homeassistant.util.dt as dt_util
 
 from .const import TRACKER_HOST_TYPES
 from .entity import FreeboxEntity
-from .pubsub import TOPIC_HOST_LIST, host_topic
+from .logic.pubsub import TOPIC_HOST_LIST, host_topic
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.

@@ -1,6 +1,6 @@
-"""Tests for nodes.py: interpretation of Freebox Home node data."""
+"""Tests for logic/nodes.py: interpretation of Freebox Home node data."""
 
-from freebox_home.nodes import (
+from freebox_home.logic.nodes import (
     alarm_state,
     binary_state,
     endpoint_value,
@@ -191,7 +191,7 @@ class TestDeviceRegistryText:
     """The device registry rejects non-string fields (HA 2026: 'must be a string')."""
 
     def test_as_text(self):
-        from freebox_home.nodes import as_text
+        from freebox_home.logic.nodes import as_text
 
         assert as_text(7) == "7"
         assert as_text(" 1.2 ") == "1.2"
@@ -225,7 +225,7 @@ def test_signature_follows_keyfob_history():
 
 
 def test_is_io_homecontrol():
-    from freebox_home.nodes import is_io_homecontrol
+    from freebox_home.logic.nodes import is_io_homecontrol
 
     assert is_io_homecontrol({"type": {"inherit": "node::ios"}})
     assert not is_io_homecontrol({"type": {"inherit": "node::rts"}})

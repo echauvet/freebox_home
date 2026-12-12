@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from custom_components.freebox_home.const import DOMAIN
-from custom_components.freebox_home.validation import CONF_ALARM_CODE
+from custom_components.freebox_home.logic.validation import CONF_ALARM_CODE
 from freebox_api.exceptions import HttpRequestError, InsufficientPermissionsError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry

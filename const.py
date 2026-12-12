@@ -1,6 +1,6 @@
 """Constants, enumerations and entity descriptions for the Freebox Home integration.
 
-Option keys, bounds and defaults live in :mod:`.validation`, which is kept free
+Option keys, bounds and defaults live in :mod:`.logic.validation`, which is kept free
 of Home Assistant imports so it can be unit tested.
 """
 
@@ -26,10 +26,15 @@ from homeassistant.const import (
     UnitOfDataRate,
 )
 
-from .nodes import KEYFOB_BUTTONS
-from .utilities import CONNECTION_STATES
+from .logic.nodes import KEYFOB_BUTTONS
+from .logic.utilities import CONNECTION_STATES
 
 DOMAIN = "freebox_home"
+
+# Config entry version. Minor versions below 4 are entries of 1.x, which this
+# version no longer migrates (see async_migrate_entry).
+CONFIG_ENTRY_VERSION = 1
+CONFIG_ENTRY_MINOR_VERSION = 4
 SERVICE_REBOOT = "reboot"
 
 # Fast polling started after a command stops once the device state has changed,

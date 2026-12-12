@@ -1,6 +1,6 @@
-"""Tests for the refresh policy (polling.py)."""
+"""Tests for the refresh policy (logic/polling.py)."""
 
-from freebox_home.polling import (
+from freebox_home.logic.polling import (
     HOME_INTERVAL_ALARM,
     HOME_INTERVAL_IDLE,
     HOME_INTERVAL_PUSHED,

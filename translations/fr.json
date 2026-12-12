@@ -253,6 +253,10 @@
         "io_homecontrol_rebooted": {
             "title": "Freebox redémarrée : io-homecontrol était bloqué",
             "description": "Deux appareils io-homecontrol de suite ont ignoré une commande envoyée par la Freebox {host} : Home Assistant l'a redémarrée, comme prévu dans les options de l'intégration. Internet, le téléphone et le lien avec l'alarme reviennent en quelques minutes. Ce message disparaît dès qu'un appareil réagit de nouveau."
+        },
+        "legacy_entry": {
+            "title": "Entrée Freebox de la version 1.x",
+            "description": "La Freebox {host} a été configurée avec la version 1.x de l'intégration, dont cette version ne convertit plus les entités. Soit installez la version 2.1 de Freebox Home, redémarrez Home Assistant une fois pour qu'elle les convertisse, puis mettez de nouveau à jour ; soit supprimez cette Freebox dans **Paramètres → Appareils et services** et ajoutez-la de nouveau (les identifiants d'entités et l'historique sont alors perdus)."
         }
     },
     "services": {

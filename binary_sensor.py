@@ -27,8 +27,8 @@ from .entity import (
     FreeboxLanPortEntity,
     async_add_node_entities,
 )
-from .nodes import binary_state
-from .pubsub import TOPIC_STORAGE
+from .logic.nodes import binary_state
+from .logic.pubsub import TOPIC_STORAGE
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.

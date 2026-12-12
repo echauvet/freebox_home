@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
-from .nodes import alarm_state as freebox_alarm_state, find_endpoint_id
+from .logic.nodes import alarm_state as freebox_alarm_state, find_endpoint_id
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.

@@ -26,7 +26,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import HOME_NODES_COVERS, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
-from .nodes import (
+from .logic.nodes import (
     binary_state,
     find_endpoint_id,
     freebox_to_ha_position,
@@ -124,7 +124,7 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
 
         # Follow the travel until the target is reached (or the max duration).
         # A cover not yet at its target must move: if it never does, its
-        # radio stack may be hung (see health.py).
+        # radio stack may be hung (see logic/health.py).
         await self.async_send_command(
             self._set_endpoint_id,
             ha_to_freebox_position(target),

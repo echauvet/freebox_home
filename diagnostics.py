@@ -17,9 +17,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .const import DOMAIN
-from .migration import node_device_identifier
+from .logic.utilities import node_device_identifier
+from .logic.validation import CONF_ALARM_CODE
 from .router import FreeboxConfigEntry
-from .validation import CONF_ALARM_CODE
 
 TO_REDACT = {
     CONF_HOST,

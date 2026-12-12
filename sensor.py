@@ -40,17 +40,16 @@ from .entity import (
     FreeboxLanPortEntity,
     async_add_node_entities,
 )
-from .migration import disk_device_identifier
-from .nodes import (
+from .logic.nodes import (
     as_text,
     find_endpoint,
     keyfob_last_action,
     partition_free_percent,
     rate_to_kilobytes,
 )
-from .pubsub import TOPIC_CALLS, TOPIC_DISK_LIST, TOPIC_STORAGE, TOPIC_SYSTEM
+from .logic.pubsub import TOPIC_CALLS, TOPIC_DISK_LIST, TOPIC_STORAGE, TOPIC_SYSTEM
+from .logic.utilities import connection_state, disk_device_identifier, lan_port_speed
 from .router import FreeboxConfigEntry, FreeboxRouter
-from .utilities import connection_state, lan_port_speed
 
 _LOGGER = logging.getLogger(__name__)
 

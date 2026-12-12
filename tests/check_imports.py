@@ -118,7 +118,10 @@ def main() -> int:
     version = ha_version()
     fbx_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     sources = Sources(version, fbx_dir)
-    missing = sum(check_file(path, sources) for path in sorted(Path().glob("*.py")))
+    missing = sum(
+        check_file(path, sources)
+        for path in sorted([*Path().glob("*.py"), *Path("logic").glob("*.py")])
+    )
     print(f"Home Assistant {version}: {missing} missing name(s)")
     return 1 if missing else 0
 

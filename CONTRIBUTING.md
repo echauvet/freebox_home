@@ -24,7 +24,7 @@ There are many ways to contribute:
 When reporting bugs, please include:
 
 - **Home Assistant version**: e.g., 2026.12.2
-- **Integration version**: e.g., 2.1.0
+- **Integration version**: e.g., 3.0.0
 - **Freebox model**: Ultra, Delta, Pop, Revolution
 - **Description**: Clear description of the issue
 - **Steps to reproduce**: How to trigger the bug
@@ -130,16 +130,15 @@ a new entity a translation key and an icon, and so on).
 
 | Module | Role | Needs HA |
 |---|---|---|
-| `validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
-| `nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
-| `fast_refresh.py` | Stop rule of the fast polling after a command | no |
-| `health.py` | io-homecontrol hang detection and when the box may be rebooted | no |
-| `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
-| `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
-| `migration.py` | Rewrite of older unique IDs and device identifiers to stable keys | no |
+| `logic/validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
+| `logic/nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
+| `logic/fast_refresh.py` | Stop rule of the fast polling after a command | no |
+| `logic/health.py` | io-homecontrol hang detection and when the box may be rebooted | no |
+| `logic/polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
+| `logic/pubsub.py` | Topic notifications router → entities, snapshot diff | no |
 | `open_helper.py` | Opens the API session without blocking the event loop | yes |
 | `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
-| `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
+| `logic/utilities.py` | Small helpers (`safe_get`, device identifiers, reboot schedule, model names) | no |
 | `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
 | `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
 | `diagnostics.py` | Redacted raw data for debugging | yes |
@@ -147,12 +146,13 @@ a new entity a translation key and an icon, and so on).
 Rule: put any logic that reads Freebox data in a pure module and test it;
 platforms should only map its result to Home Assistant properties.
 Unique IDs are built from description keys: never change a key (existing
-entities and history depend on it); a change needs a migration (see
-`migration.py`). Device identifiers embed the router MAC (`<mac>-node_<id>`,
-`<mac>-disk_<id>`). Entry migrations run at setup
-(`__init__.py`), keyed on the config entry minor version (`MINOR_VERSION` in
-`config_flow.py`). Entity names come from `translation_key` in
-`translations/*.json` (keep `strings.json` in sync with `en.json`).
+entities and history depend on it). Device identifiers embed the router MAC
+(`<mac>-node_<id>`, `<mac>-disk_<id>`, see `logic/utilities.py`). A change to either
+needs an entry migration in `async_migrate_entry` (`__init__.py`) and a new
+config entry minor version (`CONFIG_ENTRY_MINOR_VERSION` in `const.py`); entries
+of 1.x (minor version below 4) are refused, not migrated. Entity names come
+from `translation_key` in `translations/*.json` (keep `strings.json` in sync
+with `en.json`).
 
 ## 🧪 Testing
 
@@ -162,7 +162,7 @@ entities and history depend on it); a change needs a migration (see
 # Unit tests of the pure modules (no Home Assistant needed)
 cd tests && python -m pytest
 
-# Home Assistant tests: config flow, setup, migrations, every platform, router,
+# Home Assistant tests: config flow, setup, legacy entries, every platform, router,
 # WebSocket listener, diagnostics; the Freebox is mocked (tests/ha/conftest.py)
 cd tests/ha && python -m pytest
 

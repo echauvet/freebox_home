@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import aiohttp
 from custom_components.freebox_home import events as events_module
 from custom_components.freebox_home.events import FreeboxEventListener
-from custom_components.freebox_home.polling import (
+from custom_components.freebox_home.logic.polling import (
     HOME_EVENT_CANDIDATES,
     HOME_VALUE_EVENT,
     LAN_HOST_EVENTS,

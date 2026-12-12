@@ -2,10 +2,10 @@
 
 :meth:`FreeboxRouter.async_setup` reads everything from the box once, at
 startup. Entities read their state from :class:`FreeboxRouter` and subscribe
-to the topics they depend on (:mod:`.pubsub`): after each update the router
+to the topics they depend on (:mod:`.logic.pubsub`): after each update the router
 publishes only the topics whose data changed.
 
-After startup, nothing refreshes "everything" (see :mod:`.polling`):
+After startup, nothing refreshes "everything" (see :mod:`.logic.polling`):
 
 * the box pushes LAN host presence over its WebSocket (:mod:`.events`);
 * each data group is polled at its own rate (alarm sensors every few
@@ -56,11 +56,10 @@ from .const import (
     FreeboxHomeCategory,
 )
 from .events import FreeboxEventListener
-from .fast_refresh import FastRefreshTracker
-from .health import IoHealth, may_auto_reboot
-from .migration import disk_device_identifier, node_device_identifier
-from .nodes import as_text, is_io_homecontrol, node_label, node_signature
-from .polling import (
+from .logic.fast_refresh import FastRefreshTracker
+from .logic.health import IoHealth, may_auto_reboot
+from .logic.nodes import as_text, is_io_homecontrol, node_label, node_signature
+from .logic.polling import (
     ALARM_CATEGORIES,
     ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
@@ -69,7 +68,7 @@ from .polling import (
     host_mac,
     hosts_interval,
 )
-from .pubsub import (
+from .logic.pubsub import (
     TOPIC_AVAILABILITY,
     TOPIC_CALLS,
     TOPIC_DISK_LIST,
@@ -84,8 +83,15 @@ from .pubsub import (
     host_topic,
     node_topic,
 )
-from .utilities import api_error_code, freebox_model_name, is_token_refused, safe_get
-from .validation import FreeboxOptions
+from .logic.utilities import (
+    api_error_code,
+    disk_device_identifier,
+    freebox_model_name,
+    is_token_refused,
+    node_device_identifier,
+    safe_get,
+)
+from .logic.validation import FreeboxOptions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -909,12 +915,12 @@ class FreeboxRouter:
     ) -> None:
         """Poll one node every ``temp_refresh_interval`` seconds until done.
 
-        The stop rule is :class:`~.fast_refresh.FastRefreshTracker`;
+        The stop rule is :class:`~.logic.fast_refresh.FastRefreshTracker`;
         ``initial_signature`` is the node state before the command (default:
         the current one). Starting it again for the same node restarts it.
         Requests never overlap. With ``expect_change`` (a move was asked),
         an io-homecontrol device that never reacts counts against the health
-        of its radio stack (see :mod:`.health`).
+        of its radio stack (see :mod:`.logic.health`).
         """
         self.stop_fast_refresh(node_id)
         if initial_signature is None:

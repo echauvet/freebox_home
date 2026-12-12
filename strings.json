@@ -253,6 +253,10 @@
     "io_homecontrol_rebooted": {
       "title": "Freebox rebooted: io-homecontrol was hung",
       "description": "Two io-homecontrol devices in a row ignored a command sent through the Freebox at {host}, so Home Assistant rebooted it, as set in the integration options. Internet, phone and the alarm link come back within a few minutes. This message disappears once a device reacts again."
+    },
+    "legacy_entry": {
+      "title": "Freebox entry from version 1.x",
+      "description": "The Freebox at {host} was set up with version 1.x of the integration, whose entities this version no longer converts. Either install version 2.1 of Freebox Home, restart Home Assistant once so it converts them, then upgrade again; or delete this Freebox in **Settings → Devices & services** and add it again (entity IDs and history are then lost)."
     }
   },
   "services": {

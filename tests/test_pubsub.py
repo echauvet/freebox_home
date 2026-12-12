@@ -1,6 +1,6 @@
-"""Tests for the topic notifications (pubsub.py)."""
+"""Tests for the topic notifications (logic/pubsub.py)."""
 
-from freebox_home.pubsub import PubSub, changed_keys, host_topic, node_topic
+from freebox_home.logic.pubsub import PubSub, changed_keys, host_topic, node_topic
 
 
 class Entity:

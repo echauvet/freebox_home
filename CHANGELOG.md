@@ -4,6 +4,32 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-13
+
+A clean start: the conversion of 1.x entries is gone, and the code is split
+between Home Assistant adapters and pure logic. Nothing changes for an entry
+already running 2.x.
+
+### Before upgrading
+
+- **Still on 1.x?** Install 2.1.0 first and restart Home Assistant once, so it
+  converts the entry; this version refuses entries of 1.x (see below).
+
+### Removed
+
+- **Conversion of 1.x entries.** The rewrite of 1.x unique IDs and device
+  identifiers, run once at the first start of 2.x, is gone. An entry of 1.x
+  (config entry minor version below 4) is now refused: it stays in *Migration
+  error* with a repair issue, instead of loading with duplicated entities. To
+  keep entity IDs and history, go through 2.1.0 first; otherwise delete the
+  Freebox and add it again. Entries already converted by 2.x are not affected.
+
+### Changed
+
+- The pure modules (Freebox data, refresh policy, options, io-homecontrol
+  health...) moved to a `logic/` package, apart from the Home Assistant
+  adapters at the root. No change for users.
+
 ## [2.1.0] - 2026-12-13
 
 Much easier on the box, and able to recover from its most common failure: an
@@ -352,6 +378,7 @@ are rebuilt.
 - Complete integration setup
 - Translation support for 28+ languages
 
+[3.0.0]: https://github.com/echauvet/freebox_home/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/echauvet/freebox_home/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/echauvet/freebox_home/compare/1.4.0...v2.0.0
 [1.4.0]: https://github.com/echauvet/freebox_home/releases/tag/1.4.0

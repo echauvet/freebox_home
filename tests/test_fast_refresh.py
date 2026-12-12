@@ -1,6 +1,6 @@
-"""Tests for the fast refresh stop rule (fast_refresh.py)."""
+"""Tests for the fast refresh stop rule (logic/fast_refresh.py)."""
 
-from freebox_home.fast_refresh import (
+from freebox_home.logic.fast_refresh import (
     STOP_STABLE,
     STOP_TARGET,
     STOP_TIMEOUT,

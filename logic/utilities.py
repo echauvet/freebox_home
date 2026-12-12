@@ -8,6 +8,19 @@ import re
 from typing import Any
 
 
+def node_device_identifier(mac: str, node_id: object) -> str:
+    """Device registry identifier of a home node of the box ``mac``.
+
+    Scoped to the box: two boxes, or a node and a disk, may share an id.
+    """
+    return f"{mac}-node_{node_id}"
+
+
+def disk_device_identifier(mac: str, disk_id: object) -> str:
+    """Device registry identifier of a disk of the box ``mac``."""
+    return f"{mac}-disk_{disk_id}"
+
+
 def safe_get(dictionary: Any, *keys: str, default: Any = None) -> Any:
     """Walk nested dictionaries, returning ``default`` on any missing level.
 

@@ -1,15 +1,15 @@
 """Base entities shared by every Freebox platform.
 
 Entities never poll: they read their state from :class:`~.router.FreeboxRouter`
-and subscribe to the topics they depend on (:mod:`.pubsub`), so the state is
+and subscribe to the topics they depend on (:mod:`.logic.pubsub`), so the state is
 written only when their own data changed, or when the box becomes reachable
-or unreachable. Interpreting the node data is left to :mod:`.nodes` (pure,
+or unreachable. Interpreting the node data is left to :mod:`.logic.nodes` (pure,
 unit tested): entities stay thin.
 
 Entities are named the Home Assistant way (``has_entity_name``): the device
 name, followed by the translated entity name when the entity is not the main
-feature of its device. Unique IDs are built from stable keys (see
-:mod:`.migration` for those of version 1 entries).
+feature of its device. Unique IDs are built from stable keys, never from a
+display name.
 """
 
 from __future__ import annotations
@@ -28,17 +28,21 @@ from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .migration import node_device_identifier
-from .nodes import (
+from .logic.nodes import (
     endpoint_value,
     node_firmware,
     node_label,
     node_manufacturer_model,
     node_signature,
 )
-from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, TOPIC_NODE_LIST, node_topic
+from .logic.pubsub import (
+    TOPIC_AVAILABILITY,
+    TOPIC_LAN_PORTS,
+    TOPIC_NODE_LIST,
+    node_topic,
+)
+from .logic.utilities import lan_port_name, node_device_identifier
 from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
-from .utilities import lan_port_name
 
 _LOGGER = logging.getLogger(__name__)
 

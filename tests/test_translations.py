@@ -12,8 +12,8 @@ from pathlib import Path
 import re
 from typing import Any
 
-from freebox_home.nodes import KEYFOB_BUTTONS
-from freebox_home.validation import POLLING_OPTIONS
+from freebox_home.logic.nodes import KEYFOB_BUTTONS
+from freebox_home.logic.validation import POLLING_OPTIONS
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent

@@ -1,4 +1,4 @@
-"""Setup, unload, migration, scheduled reboot and removal of a config entry."""
+"""Setup, unload, legacy entries, scheduled reboot and removal of a config entry."""
 
 from __future__ import annotations
 
@@ -7,18 +7,13 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from custom_components.freebox_home import async_remove_config_entry_device
-from custom_components.freebox_home.const import (
-    DISK_PARTITION_SENSORS,
-    DOMAIN,
-    SERVICE_REBOOT,
-)
-from custom_components.freebox_home.migration import DISK_SENSOR_KEY
-from custom_components.freebox_home.open_helper import AppTokenMissingError
-from custom_components.freebox_home.router import token_path
-from custom_components.freebox_home.validation import (
+from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
+from custom_components.freebox_home.logic.validation import (
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
 )
+from custom_components.freebox_home.open_helper import AppTokenMissingError
+from custom_components.freebox_home.router import token_path
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 from freezegun.api import FrozenDateTimeFactory
 import pytest
@@ -31,14 +26,10 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import (
-    device_registry as dr,
-    entity_registry as er,
-    issue_registry as ir,
-)
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from .const import ALARM_ID, HOST, MAC, PIR_ID, PORT
+from .const import HOST, MAC, PORT
 
 REFUSED_TOKEN = AuthorizationError(
     'Starting session failed (APIResponse: {"success": false, '
@@ -123,109 +114,42 @@ async def test_setup_garbage_answer(
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_unique_id_migration(hass: HomeAssistant, mock_api: MagicMock) -> None:
-    """Version 1.1 unique IDs are rewritten, keeping each entity_id."""
+@pytest.mark.parametrize("minor_version", [1, 2, 3])
+async def test_legacy_entry_refused(
+    hass: HomeAssistant, mock_api: MagicMock, minor_version: int
+) -> None:
+    """An entry of 1.x is no longer migrated: refused, with a repair issue."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         version=1,
-        minor_version=1,
+        minor_version=minor_version,
     )
     entry.add_to_hass(hass)
-    registry = er.async_get(hass)
-    old = {
-        "sensor.down": ("sensor", f"{MAC} Freebox download speed {MAC}"),
-        "sensor.hdd": ("sensor", f"{MAC} Freebox Disque dur {MAC}"),
-        "switch.wifi": ("switch", f"{MAC} Freebox WiFi"),
-        "sensor.kept": ("sensor", f"{MAC} fan0_speed"),
-        # its new unique ID is already taken: left alone
-        "sensor.clash": ("sensor", f"{MAC} Freebox upload speed {MAC}"),
-        "sensor.taken": ("sensor", f"{MAC} rate_up"),
-    }
-    for entity_id, (domain, unique_id) in old.items():
-        registry.async_get_or_create(
-            domain,
-            DOMAIN,
-            unique_id,
-            config_entry=entry,
-            suggested_object_id=entity_id.split(".")[1],
-        )
-
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    def unique_id(entity_id: str) -> str | None:
-        entity = registry.async_get(entity_id)
-        return None if entity is None else entity.unique_id
-
-    assert unique_id("sensor.down") == f"{MAC} rate_down"
-    assert unique_id("sensor.hdd") == f"{MAC} temp_hdd"
-    assert unique_id("switch.wifi") == f"{MAC} wifi"
-    assert unique_id("sensor.kept") == f"{MAC} fan0_speed"
-    assert unique_id("sensor.clash") == f"{MAC} Freebox upload speed {MAC}"
-    assert entry.minor_version == 4
-    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+    assert entry.minor_version == minor_version
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"legacy_entry_{entry.entry_id}")
+    assert issue.translation_key == "legacy_entry"
+    assert issue.translation_placeholders == {"host": HOST}
+    mock_api.open_setup.assert_not_awaited()  # never logged in
 
 
-async def test_device_identifier_migration(
+async def test_newer_minor_version_accepted(
     hass: HomeAssistant, mock_api: MagicMock
 ) -> None:
-    """Node and disk devices get identifiers scoped to the box, keeping their entities."""
+    """A newer minor version (a later downgrade) loads as is."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         version=1,
-        minor_version=3,
+        minor_version=5,
     )
     entry.add_to_hass(hass)
-    devices = dr.async_get(hass)
-    entities = er.async_get(hass)
-
-    def device(ident: object) -> dr.DeviceEntry:
-        return devices.async_get_or_create(
-            config_entry_id=entry.entry_id, identifiers={(DOMAIN, ident)}
-        )
-
-    def entity(domain: str, unique_id: str, on: dr.DeviceEntry) -> None:
-        entities.async_get_or_create(
-            domain, DOMAIN, unique_id, config_entry=entry, device_id=on.id
-        )
-
-    # Disk devices are told apart by the key of their sensors
-    assert {d.key for d in DISK_PARTITION_SENSORS} == {DISK_SENSOR_KEY}
-    alarm = device(ALARM_ID)  # a number, as before 2.0
-    disk = device("1000")  # a string, as in the development step 3
-    entity("sensor", f"{MAC} partition_free_space 1000 2", disk)
-    # A node and a disk sharing an id: the node keeps the device
-    shared = device("42")
-    entity("sensor", f"{MAC} partition_free_space 42 1", shared)
-    entity("sensor", f"{MAC} battery 42 7", shared)
-    no_entity = device("999")
-    # The scoped identifier is already taken: left alone
-    clash = device(PIR_ID)
-    device(f"{MAC}-node_{PIR_ID}")
-
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-
-    def identifiers(dev: dr.DeviceEntry) -> set[tuple[str, object]]:
-        return devices.async_get(dev.id).identifiers
-
-    assert identifiers(alarm) == {(DOMAIN, f"{MAC}-node_{ALARM_ID}")}
-    assert identifiers(disk) == {(DOMAIN, f"{MAC}-disk_1000")}
-    assert identifiers(shared) == {(DOMAIN, f"{MAC}-node_42")}
-    assert identifiers(no_entity) == {(DOMAIN, f"{MAC}-node_999")}
-    assert identifiers(clash) == {(DOMAIN, PIR_ID)}
-    # The platforms found the migrated devices instead of creating new ones
-    alarm_entity = entities.async_get("alarm_control_panel.alarme")
-    assert alarm_entity.device_id == alarm.id
-    disk_entity = entities.async_get_entity_id(
-        "sensor", DOMAIN, f"{MAC} partition_free_space 1000 2"
-    )
-    assert entities.async_get(disk_entity).device_id == disk.id
-    assert entry.minor_version == 4
+    assert entry.state is ConfigEntryState.LOADED
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

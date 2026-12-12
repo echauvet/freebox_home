@@ -27,20 +27,15 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .const import CONF_REGISTRATION_NAME, DOMAIN, FreeboxHomeCategory
-from .open_helper import async_open_freebox
-from .router import (
-    FREEBOX_ERRORS,
-    FreeboxConfigEntry,
-    async_close_api,
-    async_copy_token,
-    async_remove_token,
-    async_secure_token,
-    get_api,
-    get_hosts_list_if_supported,
+from .const import (
+    CONF_REGISTRATION_NAME,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+    FreeboxHomeCategory,
 )
-from .utilities import is_token_refused
-from .validation import (
+from .logic.utilities import is_token_refused
+from .logic.validation import (
     CONF_ALARM_CODE,
     CONF_AUTO_REBOOT,
     CONF_REBOOT_INTERVAL_DAYS,
@@ -57,6 +52,17 @@ from .validation import (
     sanitize_options,
     validate_host,
     validate_reboot_time,
+)
+from .open_helper import async_open_freebox
+from .router import (
+    FREEBOX_ERRORS,
+    FreeboxConfigEntry,
+    async_close_api,
+    async_copy_token,
+    async_remove_token,
+    async_secure_token,
+    get_api,
+    get_hosts_list_if_supported,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -80,11 +86,8 @@ def _int_in(bounds: tuple[int, int]) -> probatio.All[int]:
 class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     """Set up a Freebox: host/port, then authorisation on the box, then permissions."""
 
-    VERSION = 1
-    # 2: unique IDs built from stable keys (see migration.py)
-    # 4: home node and disk devices identified with the router MAC (3 was a
-    # development step)
-    MINOR_VERSION = 4
+    VERSION = CONFIG_ENTRY_VERSION
+    MINOR_VERSION = CONFIG_ENTRY_MINOR_VERSION
 
     def __init__(self) -> None:
         """Initialise the flow."""

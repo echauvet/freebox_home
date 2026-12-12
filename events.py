@@ -27,7 +27,7 @@ import aiohttp
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
-from .polling import (
+from .logic.polling import (
     HOME_EVENT_CANDIDATES,
     LAN_HOST_EVENTS,
     MSG_HOME,

@@ -260,20 +260,18 @@ automation can be turned off.
 
 ## Upgrading from 1.x
 
-Version 2.0.0 migrates existing entries once, at the first start: entity IDs,
-history and customisations are kept. Before upgrading:
+This version no longer converts the entries of 1.x: a Freebox set up with 1.x
+stays in *Migration error*, with a repair issue explaining what to do. Either:
 
-- Home Assistant 2026.9 or newer is required.
-- The keyfob "last action" sensor now has the states `alarm_1_on`, `alarm_off`,
-  `alarm_2_on` and `not_used`, shown translated: automations comparing it with
-  "Alarm 1 ON", "Alarm OFF"... must use these keys.
-- The scheduled reboot is now off by default; entries that saved the old default
-  keep it: check the options.
-- The `freebox_home.reboot` action is deprecated: use `button.press` on the
-  *Reboot* button of the box. It will be removed with Home Assistant 2027.6.
-- Going back to 1.x after the upgrade would create duplicate entities.
+- **keep entity IDs and history**: install version
+  [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0), restart
+  Home Assistant once so it converts the entry, then upgrade to this version
+  (see the 2.0.0 notes in the [changelog](CHANGELOG.md) before doing so);
+- **or start afresh**: delete the Freebox in **Settings → Devices & services**
+  and add it again.
 
-See the [changelog](CHANGELOG.md) for everything that changed.
+The `freebox_home.reboot` action is deprecated: use `button.press` on the
+*Reboot* button of the box. It will be removed with Home Assistant 2027.6.
 
 ## Examples
 
@@ -374,6 +372,7 @@ cards:
 |---|---|
 | **"Reauthentication required"** | The Freebox refused the application token (revoked in Freebox OS, or the box was replaced). Open the notification, click **Submit** and accept the new request on the front panel. |
 | **"Unable to connect"** at setup or after a restart | The box did not answer. Check host and port; remote access must be enabled in Freebox OS to use the `fbxos.fr` domain. Home Assistant retries on its own. |
+| **"Migration error"** after an upgrade | The Freebox was set up with 1.x, whose entries are no longer converted: see [Upgrading from 1.x](#upgrading-from-1x). |
 | **Home automation devices missing** | Grant the *home* permission in Freebox OS (a repair issue says so when it is missing): the devices appear within a minute, no reload needed. |
 | **Repair: deprecated reboot action** | An automation or script uses `freebox_home.reboot`: replace it with `button.press` on the *Reboot* button of the box. |
 | **A device does not update** | Download its diagnostics (device page → ⋮ → *Download diagnostics*): they contain the raw data of the box, with credentials and addresses redacted. |

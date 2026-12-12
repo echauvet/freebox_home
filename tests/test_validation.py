@@ -1,6 +1,6 @@
 """Tests for the pure validation helpers (run: python -m pytest tests/)."""
 
-from freebox_home.validation import (
+from freebox_home.logic.validation import (
     validate_host,
     validate_port,
     validate_reboot_interval,
@@ -310,7 +310,7 @@ class TestErrorMessages:
 
 
 def test_validate_bool():
-    from freebox_home.validation import validate_bool
+    from freebox_home.logic.validation import validate_bool
 
     assert validate_bool(True) is True
     assert validate_bool(False) is False

@@ -12,19 +12,19 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home.const import DOMAIN
-from custom_components.freebox_home.nodes import node_signature
-from custom_components.freebox_home.polling import (
+from custom_components.freebox_home.logic.nodes import node_signature
+from custom_components.freebox_home.logic.polling import (
     ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
+)
+from custom_components.freebox_home.logic.validation import (
+    CONF_POLL_CALLS_INTERVAL,
+    CONF_POLL_HOSTS_INTERVAL,
 )
 from custom_components.freebox_home.router import (
     async_close_api,
     async_secure_token,
     get_api,
-)
-from custom_components.freebox_home.validation import (
-    CONF_POLL_CALLS_INTERVAL,
-    CONF_POLL_HOSTS_INTERVAL,
 )
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError

@@ -1,6 +1,6 @@
 """Tests for sanitize_options and option defaults."""
 
-from freebox_home.validation import (
+from freebox_home.logic.validation import (
     CONF_POLL_HOME_INTERVAL,
     CONF_POLL_STORAGE_INTERVAL,
     DEFAULT_REBOOT_INTERVAL_DAYS,

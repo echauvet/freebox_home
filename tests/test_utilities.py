@@ -1,8 +1,8 @@
-"""Tests for the pure helpers in utilities.py."""
+"""Tests for the pure helpers in logic/utilities.py."""
 
 from datetime import date
 
-from freebox_home.utilities import (
+from freebox_home.logic.utilities import (
     api_error_code,
     connection_state,
     freebox_model_name,
@@ -176,3 +176,15 @@ class TestApiErrorCode:
             f'Starting session failed (APIResponse: {{"error_code": "{code}"}})'
         )
         assert not is_token_refused(err)
+
+
+def test_device_identifiers():
+    """Scoped to the box: a node and a disk with the same id stay apart."""
+    from freebox_home.logic.utilities import (
+        disk_device_identifier,
+        node_device_identifier,
+    )
+
+    mac = "AA:BB:CC:DD:EE:FF"
+    assert node_device_identifier(mac, 42) == f"{mac}-node_42"
+    assert disk_device_identifier(mac, 42) == f"{mac}-disk_42"

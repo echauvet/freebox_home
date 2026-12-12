@@ -1,8 +1,8 @@
 """Freebox Home integration for Home Assistant.
 
 Follows a Freebox (router, connected hosts, storage, Freebox Home devices)
-through its WebSocket events and per-group polling, and optionally reboots it
-on a schedule.
+through its WebSocket events and per-group polling, and reboots it when its
+io-homecontrol stack hangs or, optionally, on a schedule.
 """
 
 from __future__ import annotations
@@ -14,26 +14,29 @@ from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
-from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.core import Event, HomeAssistant, ServiceCall
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
     HomeAssistantError,
 )
-from homeassistant.helpers import (
-    config_validation as cv,
-    device_registry as dr,
-    entity_registry as er,
-    issue_registry as ir,
-)
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_REGISTRATION_NAME, DOMAIN, PLATFORMS, SERVICE_REBOOT
-from .migration import is_disk_unique_id, new_device_identifier, new_unique_id
+from .const import (
+    CONF_REGISTRATION_NAME,
+    CONFIG_ENTRY_MINOR_VERSION,
+    CONFIG_ENTRY_VERSION,
+    DOMAIN,
+    PLATFORMS,
+    SERVICE_REBOOT,
+)
+from .logic.utilities import is_reboot_due, is_token_refused
+from .logic.validation import FreeboxOptions, sanitize_options
 from .open_helper import AppTokenMissingError, async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
@@ -47,8 +50,6 @@ from .router import (
     async_secure_token,
     get_api,
 )
-from .utilities import is_reboot_due, is_token_refused
-from .validation import FreeboxOptions, sanitize_options
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,11 +59,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 REBOOT_STORE_VERSION = 1
 # Home Assistant version from which the deprecated reboot action is removed
 REBOOT_SERVICE_REMOVAL = "2027.6.0"
-# Entries below this minor version still have the unique IDs of version 1
-STABLE_UNIQUE_IDS_MINOR_VERSION = 2
-# ... and below this one, home node and disk devices identified by their bare
-# id (3 was a development step: same rewrite)
-SCOPED_DEVICE_IDS_MINOR_VERSION = 4
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -96,6 +92,37 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(DOMAIN, SERVICE_REBOOT, async_reboot)
     return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> bool:
+    """Refuse an entry created by version 1.x; accept any newer minor version.
+
+    Entries of 1.x (minor version below 4) still have the unique IDs and device
+    identifiers of that version: 2.x up to 2.1 rewrote them, this version no
+    longer does. Loading one as is would duplicate every entity, so it is left
+    in "migration error" with a repair issue telling how to recover.
+    """
+    if (
+        entry.version == CONFIG_ENTRY_VERSION
+        and entry.minor_version >= CONFIG_ENTRY_MINOR_VERSION
+    ):
+        return True
+    _LOGGER.error(
+        "Freebox entry %s was created by version 1.x and can no longer be "
+        "migrated: install version 2.1, start Home Assistant once, then upgrade; "
+        "or delete the entry and add the Freebox again",
+        entry.title,
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        f"legacy_entry_{entry.entry_id}",
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="legacy_entry",
+        translation_placeholders={"host": str(entry.data.get(CONF_HOST, entry.title))},
+    )
+    return False
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> bool:
@@ -145,10 +172,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     )
     entry.runtime_data = router
     router.async_register_device()
-    if entry.minor_version < STABLE_UNIQUE_IDS_MINOR_VERSION:
-        _async_migrate_unique_ids(hass, entry, router)
-    if entry.minor_version < SCOPED_DEVICE_IDS_MINOR_VERSION:
-        _async_migrate_device_identifiers(hass, entry, router)
 
     await _async_setup_scheduled_reboot(hass, entry, router, options)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -163,84 +186,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     )
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
-
-
-@callback
-def _async_migrate_unique_ids(
-    hass: HomeAssistant, entry: FreeboxConfigEntry, router: FreeboxRouter
-) -> None:
-    """Rewrite the unique IDs of version 1 to stable keys (see :mod:`.migration`).
-
-    Runs once, before the platforms create their entities: the registry
-    keeps each entity_id, its history and customisations. It needs the
-    temperature sensors reported by the box, hence here rather than in
-    ``async_migrate_entry``.
-    """
-    registry = er.async_get(hass)
-    temperature_ids = {
-        name: sensor_id for sensor_id, name in router.temperature_names.items()
-    }
-    migrated = 0
-    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        new_id = new_unique_id(
-            entity.domain, entity.unique_id, router.mac, temperature_ids
-        )
-        if new_id is None:
-            continue
-        try:
-            registry.async_update_entity(entity.entity_id, new_unique_id=new_id)
-        except ValueError as err:  # an entity already has the new unique id
-            _LOGGER.warning("Could not migrate %s: %s", entity.entity_id, err)
-            continue
-        migrated += 1
-    _LOGGER.info("Migrated the unique IDs of %d entities to stable keys", migrated)
-    hass.config_entries.async_update_entry(
-        entry, minor_version=STABLE_UNIQUE_IDS_MINOR_VERSION
-    )
-
-
-@callback
-def _async_migrate_device_identifiers(
-    hass: HomeAssistant, entry: FreeboxConfigEntry, router: FreeboxRouter
-) -> None:
-    """Scope home node and disk devices to the box (see :mod:`.migration`).
-
-    Runs before the platforms create their entities, after the unique ID
-    rewrite: a device is a disk when all its entities are disk partition
-    sensors. A device that held both a node and a disk keeps the node; the
-    disk sensors then get a device of their own.
-    """
-    devices = dr.async_get(hass)
-    entities = er.async_get(hass)
-    migrated = 0
-    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
-        device_entities = er.async_entries_for_device(
-            entities, device.id, include_disabled_entities=True
-        )
-        is_disk = bool(device_entities) and all(
-            is_disk_unique_id(entity.unique_id, router.mac)
-            for entity in device_entities
-        )
-        identifiers = set()
-        for domain, ident in device.identifiers:
-            new_ident = (
-                new_device_identifier(ident, router.mac, is_disk)
-                if domain == DOMAIN
-                else None
-            )
-            identifiers.add((domain, ident if new_ident is None else new_ident))
-        if identifiers == device.identifiers:
-            continue
-        try:
-            devices.async_update_device(device.id, new_identifiers=identifiers)
-        except dr.DeviceIdentifierCollisionError as err:
-            _LOGGER.warning("Could not migrate device %s: %s", device.name, err)
-            continue
-        migrated += 1
-    _LOGGER.info("Migrated the identifiers of %d devices", migrated)
-    hass.config_entries.async_update_entry(
-        entry, minor_version=SCOPED_DEVICE_IDS_MINOR_VERSION
-    )
 
 
 async def _async_setup_scheduled_reboot(
