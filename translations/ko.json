@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "재부팅 간격(일)",
-                    "reboot_time": "예약된 재부팅 시간(HH:MM)",
-                    "temp_refresh_interval": "빠른 폴링 간격(초)",
-                    "temp_refresh_duration": "빠른 폴링 기간(초)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "재부팅 간 일수(0-30, 0 비활성화)",
-                    "reboot_time": "재부팅 로컬 시간(24h HH:MM)",
-                    "temp_refresh_interval": "커버 위치 변경과 같은 명령 후 폴링 빈도(1-5초, 기본값 2)",
-                    "temp_refresh_duration": "명령 후 빠른 폴링을 유지할 시간(30-120초, 기본값 120)"
-                },
                 "title": "Freebox 옵션",
-                "description": "Freebox 통합 옵션 구성"
+                "description": "Freebox 통합 옵션 구성",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "재부팅 간격(일)",
+                            "reboot_time": "예약된 재부팅 시간(HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "빠른 폴링 간격(초)",
+                            "temp_refresh_duration": "빠른 폴링 기간(초)"
+                        }
+                    }
+                }
             }
         }
     }

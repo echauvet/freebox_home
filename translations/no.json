@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Omstart hver (dag)",
-                    "reboot_time": "Planlagt omstartstid (HH:MM)",
-                    "temp_refresh_interval": "Rask pollingintervall (sekunder)",
-                    "temp_refresh_duration": "Rask pollingvarighet (sekunder)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Hvor mange dager mellom omstarter (0-30, 0 deaktiverer)",
-                    "reboot_time": "Lokal tid for omstart (24h HH:MM)",
-                    "temp_refresh_interval": "Pollingfrekvens etter kommandoer som posisjonsendringer for persienner (1-5 sekunder, standard 2)",
-                    "temp_refresh_duration": "Hvor lenge du skal opprettholde rask polling etter en kommando (30-120 sekunder, standard 120)"
-                },
                 "title": "Freebox-alternativer",
-                "description": "Konfigurer Freebox-integreringsalternativer"
+                "description": "Konfigurer Freebox-integreringsalternativer",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Omstart hver (dag)",
+                            "reboot_time": "Planlagt omstartstid (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Rask pollingintervall (sekunder)",
+                            "temp_refresh_duration": "Rask pollingvarighet (sekunder)"
+                        }
+                    }
+                }
             }
         }
     }

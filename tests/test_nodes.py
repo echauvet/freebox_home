@@ -160,9 +160,9 @@ class TestSensors:
         def ep(*values):
             return {"history": [{"value": v} for v in values]}
 
-        assert keyfob_last_action(ep(1, 2)) == "Alarm OFF"
-        assert keyfob_last_action(ep(3)) == "Alarm 2 ON"
-        assert keyfob_last_action(ep(0)) is None  # used to return "Not used"
+        assert keyfob_last_action(ep(1, 2)) == "alarm_off"
+        assert keyfob_last_action(ep(3)) == "alarm_2_on"
+        assert keyfob_last_action(ep(0)) is None  # used to return "not_used"
         assert keyfob_last_action(ep(9)) is None  # used to crash
         assert keyfob_last_action(ep("x")) is None
         assert keyfob_last_action({"history": []}) is None

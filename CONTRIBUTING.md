@@ -187,13 +187,37 @@ logs.
 
 ## 🌍 Translation
 
-To add or improve translations:
+Every text shown to users goes through the Home Assistant translations: entity
+and device names (`translation_key`), states of enum sensors, options and
+config flow forms, errors raised by actions, repair issues and services. The
+code never builds a user-visible sentence: it returns keys (for instance the
+keyfob buttons, `alarm_1_on`...) or `None` for unknown values, which Home
+Assistant shows in the user's language. Log messages stay in English.
 
-1. Navigate to `translations/`
-2. Copy `en.json` as a template
-3. Translate strings to your language
-4. Save as `{language_code}.json` (e.g., `fr.json`, `de.json`)
-5. Submit a pull request
+- `strings.json` is the source, in English. `translations/en.json` is what
+  Home Assistant loads for English: keep both in sync, with the texts written
+  out (custom integrations cannot use the `[%key:...%]` references of
+  `strings.json`).
+- English and French are complete. The other languages, inherited from the
+  core integration, are partial: Home Assistant shows English for a missing
+  text.
+- `tests/test_translations.py` checks that the complete languages have every
+  key of `strings.json`, that no language has a key `strings.json` lacks, and
+  that every text keeps the `{placeholders}` of its source text.
+
+To add or complete a language:
+
+1. Copy `translations/en.json` to `translations/<code>.json` (the Home
+   Assistant language code: `de`, `pt-BR`, `zh-Hant`...), or open the existing
+   file.
+2. Translate the texts; keep the keys and the `{placeholders}` unchanged.
+3. To maintain it as complete, add its code to `COMPLETE` in
+   `tests/test_translations.py`.
+4. Run `cd tests && python -m pytest test_translations.py`, then submit a pull
+   request.
+
+When you add a text to `strings.json`, add it to `en.json` and `fr.json` in the
+same change: the tests fail otherwise.
 
 ## 📤 Submitting Changes
 

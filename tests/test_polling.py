@@ -47,6 +47,18 @@ class TestIntervals:
         assert hosts_interval(False) == HOSTS_INTERVAL
         assert hosts_interval(True) == HOSTS_INTERVAL_PUSHED
 
+    def test_home_base_option(self):
+        # the option applies with alarm sensors; slower cases never go faster
+        assert home_interval(["pir"], False, 10) == 10
+        assert home_interval([], False, 10) == HOME_INTERVAL_IDLE
+        assert home_interval([], False, 120) == 120
+        assert home_interval(["pir"], True, 10) == HOME_INTERVAL_PUSHED
+        assert home_interval(["pir"], True, 300) == 300
+
+    def test_hosts_base_option(self):
+        assert hosts_interval(False, 15) == 15
+        assert hosts_interval(True, 15) == HOSTS_INTERVAL_PUSHED
+
     def test_order(self):
         assert HOME_INTERVAL_ALARM < HOME_INTERVAL_IDLE < HOME_INTERVAL_PUSHED
         assert HOSTS_INTERVAL < HOSTS_INTERVAL_PUSHED

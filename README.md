@@ -55,7 +55,10 @@ named it yourself in Home Assistant.
 
 Entities are named after their device, followed by the entity name when they
 are not its main feature: a shutter is simply "Kitchen", the download rate is
-"Freebox Server Download speed". Names are translated in English and French.
+"Freebox Server Download speed". Entity and device names, states, options,
+errors and repairs are translated in English and French, and follow the
+language of Home Assistant; other languages fall back to English for what is
+not translated yet (see CONTRIBUTING.md to add one).
 
 The traffic sensors of the LAN ports are disabled by default: each one costs
 a request per port, made only while it is enabled.
@@ -70,7 +73,7 @@ changes.
   integration checks at each connection).
 - **Polled per data group**, one request at a time so the box never gets a burst:
 
-  | Data | Interval |
+  | Data | Default interval |
   |---|---|
   | Alarm, motion and door sensors, keyfobs | 5 s (60 s without alarm devices), 5 min while pushed |
   | Connected devices (full list, safety net) | 30 s, 10 min while pushed |
@@ -78,6 +81,8 @@ changes.
   | LAN ports (link, speed, traffic of enabled sensors) | 60 s |
   | Missed calls, Wi-Fi | 5 min |
   | Disks | 30 min |
+
+  Each interval can be changed in the options (see below).
 
 - **After a command** (shutter, switch, alarm), the device is followed every
   2 s until it reaches its target or stops changing.
@@ -152,15 +157,29 @@ YAML configuration is not supported.
 
 ### Options
 
-**Settings → Devices & services → Freebox Home → Configure**:
+**Settings → Devices & services → Freebox Home → Configure**. The options are
+grouped in sections; changing them reloads the integration.
 
-| Option | Range | Default |
-|---|---|---|
-| Fast polling interval after a command | 1–5 s | 2 s |
-| Fast polling duration after a command | 30–120 s | 60 s |
-| Scheduled reboot every N days | 0–30 (0 disables) | 0 |
-| Scheduled reboot time (local) | HH:MM | 03:00 |
-| Alarm code (required to arm and disarm when set) | text | none |
+| Section | Option | Range | Default |
+|---|---|---|---|
+| — | Alarm code (required to arm and disarm when set) | text | none |
+| Polling | Home automation devices (while alarm sensors are present) | 2–300 s | 5 s |
+| Polling | Connected devices | 10–600 s | 30 s |
+| Polling | Box state (temperatures, fans, connection, reachability) | 15–600 s | 60 s |
+| Polling | LAN ports | 15–600 s | 60 s |
+| Polling | Calls | 60–3600 s | 300 s |
+| Polling | Wi-Fi | 60–3600 s | 300 s |
+| Polling | Disks | 300–86400 s | 1800 s |
+| Follow-up after a command | Interval | 1–5 s | 2 s |
+| Follow-up after a command | Maximum duration | 30–120 s | 60 s |
+| Scheduled reboot | Reboot every N days | 0–30 (0 disables) | 0 |
+| Scheduled reboot | Reboot time (local) | time | 03:00 |
+
+Shorter polling intervals react faster but send more requests to the box; the
+lower bounds keep it responsive. Home automation devices without alarm
+sensors are polled every 60 s at least, and the slower rates used while the
+box pushes changes (5 min for home automation, 10 min for connected devices)
+still apply when they are longer than the option.
 
 The scheduled reboot is opt-in: rebooting cuts internet, phone and the alarm
 link. The date of the last reboot survives Home Assistant restarts.

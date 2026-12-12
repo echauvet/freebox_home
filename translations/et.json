@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Taaskäivitus iga (päeva)",
-                    "reboot_time": "Plaanitud taaskäivitamise aeg (HH:MM)",
-                    "temp_refresh_interval": "Kiire küsitluse intervall (sekundid)",
-                    "temp_refresh_duration": "Kiire küsitluse kestus (sekundid)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Kui palju päevi taaskäivituste vahel (0-30, 0 keelama)",
-                    "reboot_time": "Kohalik taaskäivitamise aeg (24h HH:MM)",
-                    "temp_refresh_interval": "Küsitluse sagedus käskude järel, nagu katete asendi muutused (1-5 sekundit, vaikimisi 2)",
-                    "temp_refresh_duration": "Kui kaua säilitada kiiret küsitlust käsu järel (30-120 sekundit, vaikimisi 120)"
-                },
                 "title": "Freeboxi valikud",
-                "description": "Freeboxi integratsioonitasemate konfigureerimine"
+                "description": "Freeboxi integratsioonitasemate konfigureerimine",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Taaskäivitus iga (päeva)",
+                            "reboot_time": "Plaanitud taaskäivitamise aeg (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Kiire küsitluse intervall (sekundid)",
+                            "temp_refresh_duration": "Kiire küsitluse kestus (sekundid)"
+                        }
+                    }
+                }
             }
         }
     }

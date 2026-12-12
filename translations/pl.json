@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Restart co (dni)",
-                    "reboot_time": "Zaplanowany czas restartu (HH:MM)",
-                    "temp_refresh_interval": "Interwał szybkiego sondowania (sekundy)",
-                    "temp_refresh_duration": "Czas trwania szybkiego sondowania (sekundy)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Ile dni między restartami (0-30, 0 wyłącza)",
-                    "reboot_time": "Czas lokalny do restartu (24h HH:MM)",
-                    "temp_refresh_interval": "Częstotliwość sondowania po poleceniach, takich jak zmiany położenia żaluzji (1-5 sekund, domyślnie 2)",
-                    "temp_refresh_duration": "Jak długo utrzymywać szybkie sondowanie po poleceniu (30-120 sekund, domyślnie 120)"
-                },
                 "title": "Opcje Freebox",
-                "description": "Skonfiguruj opcje integracji Freebox"
+                "description": "Skonfiguruj opcje integracji Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Restart co (dni)",
+                            "reboot_time": "Zaplanowany czas restartu (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Interwał szybkiego sondowania (sekundy)",
+                            "temp_refresh_duration": "Czas trwania szybkiego sondowania (sekundy)"
+                        }
+                    }
+                }
             }
         }
     }

@@ -26,6 +26,7 @@ from homeassistant.const import (
     UnitOfDataRate,
 )
 
+from .nodes import KEYFOB_BUTTONS
 from .utilities import CONNECTION_STATES
 
 DOMAIN = "freebox_home"
@@ -75,8 +76,6 @@ class FreeboxHomeCategory(enum.StrEnum):
     PIR = "pir"
     SHUTTER = "shutter"
 
-
-DEFAULT_DEVICE_NAME = "Unknown device"
 
 # Storage folder (under .storage/) holding the application token files
 STORAGE_KEY = DOMAIN
@@ -217,7 +216,12 @@ HOME_NODES_SENSORS: dict[str, SensorEntityDescription] = {
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
     ),
-    "pushed": SensorEntityDescription(key="pushed", translation_key="last_action"),
+    "pushed": SensorEntityDescription(
+        key="pushed",
+        translation_key="last_action",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(KEYFOB_BUTTONS),
+    ),
 }
 
 # Home node binary sensors

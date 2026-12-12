@@ -11,10 +11,10 @@
             "home_permission": "Accordez la permission « Gestion de l'alarme et de la maison »",
             "camera_permission": "Accordez la permission « Caméras »",
             "settings_permission": "Accordez la permission « Modification des réglages »",
-            "cannot_connect": "Echec de connexion",
+            "cannot_connect": "Échec de connexion à la Freebox. Vérifiez l'hôte et le port, et que la box est joignable.",
             "invalid_token": "La Freebox a refusé la description de l'application. Consultez les journaux.",
-            "register_failed": "L'enregistrement a échoué, veuillez réessayer",
-            "unknown": "Erreur inattendue",
+            "register_failed": "L'enregistrement a échoué : réessayez et acceptez la demande sur l'écran de la Freebox.",
+            "unknown": "Erreur inattendue. Consultez les journaux pour plus de détails.",
             "invalid_host": "Nom d'hôte ou adresse IP invalide"
         },
         "step": {
@@ -34,7 +34,7 @@
                     "port": "Port"
                 },
                 "title": "Freebox",
-                "description": "Aller sur http://mafreebox.freebox.fr/api_version puis entrer la valeur de 'api_domain' dans Hôte et 'https_port' dans Port. Si https://votre_api_domain:port ne fonctionne pas, c'est que le certificat n'est pas valable, créez un domaine pour votre box depuis les interfaces de configuration et renseignez le."
+                "description": "Sur le réseau local : `mafreebox.freebox.fr` et le port `443`. À distance : le domaine d'accès distant et le port HTTPS de la box, indiqués sur http://mafreebox.freebox.fr/api_version (`api_domain` et `https_port`)."
             },
             "permissions": {
                 "title": "Autorisations de l'application Freebox",
@@ -57,26 +57,66 @@
     "options": {
         "step": {
             "init": {
+                "title": "Options Freebox",
+                "description": "Code d'alarme, interrogation de la box, suivi après une commande et redémarrage planifié.",
                 "data": {
-                    "reboot_interval_days": "Redémarrage tous les (jours)",
-                    "reboot_time": "Heure de redémarrage planifié (HH:MM)",
-                    "temp_refresh_interval": "Intervalle d'interrogation rapide (secondes)",
-                    "temp_refresh_duration": "Durée d'interrogation rapide (secondes)",
-                    "alarm_code": "Code d'alarme (facultatif)"
+                    "alarm_code": "Code d'alarme"
                 },
                 "data_description": {
-                    "reboot_interval_days": "Nombre de jours entre deux redémarrages (0-30, 0 désactive ; désactivé par défaut)",
-                    "reboot_time": "Heure locale du redémarrage planifié (24h HH:MM)",
-                    "temp_refresh_interval": "Fréquence d'interrogation après les commandes comme les changements de position des volets (1-5 secondes, défaut 2)",
-                    "temp_refresh_duration": "Durée de l'interrogation rapide après une commande (30-120 secondes, défaut 60)",
-                    "alarm_code": "Exigé pour armer et désarmer l'alarme depuis Home Assistant. Laisser vide pour le désactiver."
+                    "alarm_code": "Exigé pour armer et désarmer l'alarme depuis Home Assistant. Laisser vide pour armer et désarmer sans code."
                 },
-                "description": "Configurer les options d'intégration Freebox",
-                "title": "Options Freebox"
+                "sections": {
+                    "polling": {
+                        "name": "Interrogation",
+                        "description": "Fréquence à laquelle chaque type de données est demandé à la box. Un intervalle plus court réagit plus vite mais envoie plus de requêtes à la box.",
+                        "data": {
+                            "poll_home_interval": "Équipements domotiques",
+                            "poll_hosts_interval": "Appareils connectés",
+                            "poll_system_interval": "État de la box",
+                            "poll_lan_ports_interval": "Ports LAN",
+                            "poll_calls_interval": "Appels",
+                            "poll_wifi_interval": "Wi-Fi",
+                            "poll_storage_interval": "Disques"
+                        },
+                        "data_description": {
+                            "poll_home_interval": "Alarme, détecteurs, télécommandes, volets (2-300 s, défaut 5). Sans équipement d'alarme, ou quand la box pousse les événements domotiques, au plus toutes les 60 s ou 5 min.",
+                            "poll_hosts_interval": "Présence des appareils sur le réseau (10-600 s, défaut 30). Quand la box pousse la présence, au plus toutes les 10 min.",
+                            "poll_system_interval": "Températures, ventilateurs, connexion, et détection d'une box injoignable (15-600 s, défaut 60).",
+                            "poll_lan_ports_interval": "Lien, débit et trafic des ports LAN (15-600 s, défaut 60).",
+                            "poll_calls_interval": "Appels manqués (60-3600 s, défaut 300).",
+                            "poll_wifi_interval": "État du Wi-Fi (60-3600 s, défaut 300).",
+                            "poll_storage_interval": "Espace libre des disques et état RAID (300-86400 s, défaut 1800)."
+                        }
+                    },
+                    "fast_refresh": {
+                        "name": "Suivi après une commande",
+                        "description": "Après une commande (volet, interrupteur, alarme), l'équipement est interrogé rapidement jusqu'à ce qu'il atteigne sa cible ou ne change plus.",
+                        "data": {
+                            "temp_refresh_interval": "Intervalle",
+                            "temp_refresh_duration": "Durée maximale"
+                        },
+                        "data_description": {
+                            "temp_refresh_interval": "Temps entre deux requêtes (1-5 s, défaut 2).",
+                            "temp_refresh_duration": "Suivi le plus long d'une commande (30-120 s, défaut 60)."
+                        }
+                    },
+                    "scheduled_reboot": {
+                        "name": "Redémarrage planifié",
+                        "description": "Un redémarrage coupe internet, le téléphone et le lien avec l'alarme pendant quelques minutes.",
+                        "data": {
+                            "reboot_interval_days": "Redémarrer tous les",
+                            "reboot_time": "Heure du redémarrage"
+                        },
+                        "data_description": {
+                            "reboot_interval_days": "Jours entre deux redémarrages (0-30, 0 désactive ; désactivé par défaut).",
+                            "reboot_time": "Heure locale du redémarrage."
+                        }
+                    }
+                }
             }
         },
         "error": {
-            "invalid_time": "Heure invalide, utilisez HH:MM (24h)"
+            "invalid_time": "Heure de redémarrage invalide, utilisez HH:MM (24 h)."
         }
     },
     "entity": {
@@ -127,7 +167,13 @@
                 "name": "Batterie"
             },
             "last_action": {
-                "name": "Dernière action"
+                "name": "Dernière action",
+                "state": {
+                    "alarm_1_on": "Alarme 1 activée",
+                    "alarm_off": "Alarme désactivée",
+                    "alarm_2_on": "Alarme 2 activée",
+                    "not_used": "Non utilisé"
+                }
             },
             "fan": {
                 "name": "{name}"
@@ -156,6 +202,14 @@
             "wifi": {
                 "name": "Wi-Fi"
             }
+        }
+    },
+    "device": {
+        "disk": {
+            "name": "Disque {disk_id}"
+        },
+        "unknown_host": {
+            "name": "Appareil inconnu"
         }
     },
     "exceptions": {

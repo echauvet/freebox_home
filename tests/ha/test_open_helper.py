@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 from custom_components.freebox_home.const import APP_DESC
 from custom_components.freebox_home.open_helper import (
-    AppTokenMissing,
+    AppTokenMissingError,
     async_open_freebox,
 )
 from custom_components.freebox_home.router import async_close_api
@@ -47,7 +47,7 @@ async def test_no_usable_token(
     api = _api(tmp_path)
     if content is not None:
         Path(api.token_file).write_text(content)
-    with pytest.raises(AppTokenMissing):
+    with pytest.raises(AppTokenMissingError):
         await async_open_freebox(hass, api, "box.fbxos.fr", 443, request_token=False)
     assert getattr(api, "_session", None) is None
 
@@ -56,7 +56,7 @@ async def test_foreign_token(hass: HomeAssistant, tmp_path: Path) -> None:
     """A token saved for another application id is not used."""
     api = _api(tmp_path)
     api._writefile_app_token("secret", 42, {**APP, "app_id": "other"}, api.token_file)
-    with pytest.raises(AppTokenMissing):
+    with pytest.raises(AppTokenMissingError):
         await async_open_freebox(hass, api, "box.fbxos.fr", 443, request_token=False)
 
 

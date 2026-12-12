@@ -6,14 +6,21 @@ from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from custom_components.freebox_home.config_flow import (
+    SECTION_FAST_REFRESH,
+    SECTION_POLLING,
+    SECTION_SCHEDULED_REBOOT,
+)
 from custom_components.freebox_home.const import CONF_REGISTRATION_NAME, DOMAIN
 from custom_components.freebox_home.router import token_path
 from custom_components.freebox_home.validation import (
     CONF_ALARM_CODE,
+    CONF_POLL_HOME_INTERVAL,
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
     CONF_TEMP_REFRESH_DURATION,
     CONF_TEMP_REFRESH_INTERVAL,
+    POLLING_OPTIONS,
 )
 from freebox_api.exceptions import (
     AuthorizationError,
@@ -371,29 +378,42 @@ async def test_reconfigure_errors(
 async def test_options(
     hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
 ) -> None:
-    """Options are validated; the alarm code is stripped."""
+    """Options are grouped in sections, validated and stored flat."""
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
+    polling = {key: option.default for key, option in POLLING_OPTIONS.items()}
     user_input = {
-        CONF_REBOOT_INTERVAL_DAYS: 7,
-        CONF_REBOOT_TIME: "25:00",
-        CONF_TEMP_REFRESH_INTERVAL: 2,
-        CONF_TEMP_REFRESH_DURATION: 60,
         CONF_ALARM_CODE: " 1234 ",
+        SECTION_POLLING: {**polling, CONF_POLL_HOME_INTERVAL: 10.0},
+        SECTION_FAST_REFRESH: {
+            CONF_TEMP_REFRESH_INTERVAL: 2,
+            CONF_TEMP_REFRESH_DURATION: 60,
+        },
+        # accepted by the time selector, not by the stored HH:MM format
+        SECTION_SCHEDULED_REBOOT: {
+            CONF_REBOOT_INTERVAL_DAYS: 7,
+            CONF_REBOOT_TIME: "4:5",
+        },
     }
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], user_input
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_REBOOT_TIME: "invalid_time"}
+    assert result["errors"] == {"base": "invalid_time"}
 
+    user_input[SECTION_SCHEDULED_REBOOT][CONF_REBOOT_TIME] = "04:30:00"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {**user_input, CONF_REBOOT_TIME: " 4:30 "}
+        result["flow_id"], user_input
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options == {
-        **user_input,
-        CONF_REBOOT_TIME: "4:30",
+        **polling,
+        CONF_POLL_HOME_INTERVAL: 10,
+        CONF_TEMP_REFRESH_INTERVAL: 2,
+        CONF_TEMP_REFRESH_DURATION: 60,
+        CONF_REBOOT_INTERVAL_DAYS: 7,
+        CONF_REBOOT_TIME: "04:30",
         CONF_ALARM_CODE: "1234",
     }
+    assert type(config_entry.options[CONF_POLL_HOME_INTERVAL]) is int

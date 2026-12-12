@@ -12,8 +12,18 @@ from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import probatio
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST, CONF_PORT, UnitOfTime
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+    TimeSelector,
+)
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import CONF_REGISTRATION_NAME, DOMAIN, FreeboxHomeCategory
@@ -36,16 +46,23 @@ from .validation import (
     CONF_TEMP_REFRESH_DURATION,
     CONF_TEMP_REFRESH_INTERVAL,
     DEFAULT_PORT,
+    POLLING_OPTIONS,
     PORT_RANGE,
     REBOOT_INTERVAL_RANGE,
     TEMP_REFRESH_DURATION_RANGE,
     TEMP_REFRESH_INTERVAL_RANGE,
+    FreeboxOptions,
     sanitize_options,
     validate_host,
     validate_reboot_time,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Sections of the options form
+SECTION_POLLING = "polling"
+SECTION_FAST_REFRESH = "fast_refresh"
+SECTION_SCHEDULED_REBOOT = "scheduled_reboot"
 
 
 def _int_in(bounds: tuple[int, int]) -> probatio.All[int]:
@@ -332,8 +349,88 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _number(bounds: tuple[int, int], unit: str) -> NumberSelector:
+    """Box for a whole number within inclusive ``(min, max)`` bounds."""
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=bounds[0],
+            max=bounds[1],
+            step=1,
+            mode=NumberSelectorMode.BOX,
+            unit_of_measurement=unit,
+        )
+    )
+
+
+def _flatten(user_input: Mapping[str, Any]) -> dict[str, Any]:
+    """Options as stored (flat), from the form values grouped by section."""
+    options: dict[str, Any] = {}
+    for key, value in user_input.items():
+        if isinstance(value, Mapping):
+            options.update(value)
+        else:
+            options[key] = value
+    return options
+
+
+# Options entered with a number selector
+_INTEGER_OPTIONS = (
+    CONF_REBOOT_INTERVAL_DAYS,
+    CONF_TEMP_REFRESH_INTERVAL,
+    CONF_TEMP_REFRESH_DURATION,
+    *POLLING_OPTIONS,
+)
+
+
+def _options_schema(current: FreeboxOptions) -> probatio.Schema:
+    """Options form, filled with the current values."""
+    polling = {
+        probatio.Required(key, default=getattr(current, key)): _number(
+            option.bounds, UnitOfTime.SECONDS
+        )
+        for key, option in POLLING_OPTIONS.items()
+    }
+    fast_refresh = {
+        probatio.Required(
+            CONF_TEMP_REFRESH_INTERVAL, default=current.temp_refresh_interval
+        ): _number(TEMP_REFRESH_INTERVAL_RANGE, UnitOfTime.SECONDS),
+        probatio.Required(
+            CONF_TEMP_REFRESH_DURATION, default=current.temp_refresh_duration
+        ): _number(TEMP_REFRESH_DURATION_RANGE, UnitOfTime.SECONDS),
+    }
+    reboot = {
+        probatio.Required(
+            CONF_REBOOT_INTERVAL_DAYS, default=current.reboot_interval_days
+        ): _number(REBOOT_INTERVAL_RANGE, UnitOfTime.DAYS),
+        probatio.Required(
+            CONF_REBOOT_TIME, default=current.reboot_time
+        ): TimeSelector(),
+    }
+    return probatio.Schema(
+        {
+            probatio.Optional(
+                CONF_ALARM_CODE,
+                description={"suggested_value": current.alarm_code or ""},
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            probatio.Required(SECTION_POLLING): section(
+                probatio.Schema(polling), {"collapsed": True}
+            ),
+            probatio.Required(SECTION_FAST_REFRESH): section(
+                probatio.Schema(fast_refresh), {"collapsed": True}
+            ),
+            probatio.Required(SECTION_SCHEDULED_REBOOT): section(
+                probatio.Schema(reboot), {"collapsed": True}
+            ),
+        }
+    )
+
+
 class FreeboxOptionsFlowHandler(OptionsFlow):
-    """Polling, scheduled reboot and alarm code options."""
+    """Polling, fast refresh, scheduled reboot and alarm code options.
+
+    The form groups them in sections; they are stored flat, as before
+    sections existed.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -341,34 +438,24 @@ class FreeboxOptionsFlowHandler(OptionsFlow):
         """Show and validate the options form."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            options = _flatten(user_input)
             try:
-                user_input[CONF_REBOOT_TIME] = validate_reboot_time(
-                    user_input.get(CONF_REBOOT_TIME, "")
+                options[CONF_REBOOT_TIME] = validate_reboot_time(
+                    options.get(CONF_REBOOT_TIME, "")
                 )
             except ValueError:
-                errors[CONF_REBOOT_TIME] = "invalid_time"
+                errors["base"] = "invalid_time"
             else:
-                code = str(user_input.get(CONF_ALARM_CODE) or "").strip()
-                user_input[CONF_ALARM_CODE] = code
-                return self.async_create_entry(data=user_input)
+                # The number selectors return floats
+                for key in _INTEGER_OPTIONS:
+                    options[key] = int(options[key])
+                options[CONF_ALARM_CODE] = str(
+                    options.get(CONF_ALARM_CODE) or ""
+                ).strip()
+                return self.async_create_entry(data=options)
 
-        current = sanitize_options(self.config_entry.options)
-        schema = probatio.Schema(
-            {
-                probatio.Required(
-                    CONF_REBOOT_INTERVAL_DAYS, default=current.reboot_interval_days
-                ): _int_in(REBOOT_INTERVAL_RANGE),
-                probatio.Required(CONF_REBOOT_TIME, default=current.reboot_time): str,
-                probatio.Required(
-                    CONF_TEMP_REFRESH_INTERVAL, default=current.temp_refresh_interval
-                ): _int_in(TEMP_REFRESH_INTERVAL_RANGE),
-                probatio.Required(
-                    CONF_TEMP_REFRESH_DURATION, default=current.temp_refresh_duration
-                ): _int_in(TEMP_REFRESH_DURATION_RANGE),
-                probatio.Optional(
-                    CONF_ALARM_CODE,
-                    description={"suggested_value": current.alarm_code or ""},
-                ): str,
-            }
+        return self.async_show_form(
+            step_id="init",
+            data_schema=_options_schema(sanitize_options(self.config_entry.options)),
+            errors=errors,
         )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

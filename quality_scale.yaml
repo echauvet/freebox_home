@@ -11,7 +11,9 @@ rules:
     comment: |
       No global interval: each data group is polled at its own rate (alarm
       sensors every 5 s, disks every 30 min), slower while the box pushes the
-      same data over its WebSocket.
+      same data over its WebSocket. The rates are options with lower bounds
+      that protect the box (core integrations may not offer this; a custom
+      integration may).
   brands:
     status: todo
     comment: |

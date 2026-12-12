@@ -1,11 +1,15 @@
 """Tests for sanitize_options and option defaults."""
 
 from freebox_home.validation import (
+    CONF_POLL_HOME_INTERVAL,
+    CONF_POLL_STORAGE_INTERVAL,
     DEFAULT_REBOOT_INTERVAL_DAYS,
     DEFAULT_TEMP_REFRESH_INTERVAL,
+    POLLING_OPTIONS,
     FreeboxOptions,
     parse_time,
     sanitize_options,
+    validate_reboot_time,
 )
 import pytest
 
@@ -55,3 +59,42 @@ def test_parse_time():
     assert parse_time("7:05") == (7, 5)
     with pytest.raises(ValueError):
         parse_time("7h05")
+
+
+def test_polling_defaults():
+    options = sanitize_options({})
+    for key, option in POLLING_OPTIONS.items():
+        assert getattr(options, key) == option.default
+        low, high = option.bounds
+        assert low <= option.default <= high
+
+
+def test_polling_option_kept():
+    options = sanitize_options(
+        {CONF_POLL_HOME_INTERVAL: 10, CONF_POLL_STORAGE_INTERVAL: "3600"}
+    )
+    assert options.poll_home_interval == 10
+    assert options.poll_storage_interval == 3600
+
+
+@pytest.mark.parametrize("bad", [0, 1, 301, "abc"])
+def test_invalid_polling_option_falls_back(bad):
+    # Below its minimum a group would flood the box with requests.
+    assert sanitize_options({CONF_POLL_HOME_INTERVAL: bad}).poll_home_interval == (
+        POLLING_OPTIONS[CONF_POLL_HOME_INTERVAL].default
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "stored"),
+    [("4:30", "04:30"), (" 04:30 ", "04:30"), ("23:59:00", "23:59")],
+)
+def test_reboot_time_normalised(value, stored):
+    # The time selector returns HH:MM:SS; options are stored as HH:MM.
+    assert validate_reboot_time(value) == stored
+
+
+@pytest.mark.parametrize("bad", ["24:00", "4:5", "7h05", 430, None])
+def test_invalid_reboot_time(bad):
+    with pytest.raises(ValueError):
+        validate_reboot_time(bad)

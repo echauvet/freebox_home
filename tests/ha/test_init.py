@@ -13,7 +13,7 @@ from custom_components.freebox_home.const import (
     SERVICE_REBOOT,
 )
 from custom_components.freebox_home.migration import DISK_SENSOR_KEY
-from custom_components.freebox_home.open_helper import AppTokenMissing
+from custom_components.freebox_home.open_helper import AppTokenMissingError
 from custom_components.freebox_home.router import token_path
 from custom_components.freebox_home.validation import (
     CONF_REBOOT_INTERVAL_DAYS,
@@ -72,7 +72,7 @@ async def test_setup_unload(
 @pytest.mark.parametrize(
     ("open_error", "config_error", "state"),
     [
-        (AppTokenMissing("no token"), None, ConfigEntryState.SETUP_ERROR),
+        (AppTokenMissingError("no token"), None, ConfigEntryState.SETUP_ERROR),
         (REFUSED_TOKEN, None, ConfigEntryState.SETUP_ERROR),
         (None, REFUSED_TOKEN, ConfigEntryState.SETUP_ERROR),
         (RATE_LIMITED, None, ConfigEntryState.SETUP_RETRY),

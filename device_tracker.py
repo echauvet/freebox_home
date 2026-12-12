@@ -14,7 +14,7 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, Device
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
-from .const import DEFAULT_DEVICE_NAME, TRACKER_HOST_TYPES
+from .const import TRACKER_HOST_TYPES
 from .entity import FreeboxEntity
 from .pubsub import TOPIC_HOST_LIST, host_topic
 from .router import FreeboxConfigEntry, FreeboxRouter
@@ -61,9 +61,7 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
         self._mac = mac
         self._topics = (host_topic(mac),)
         device = router.devices[mac]
-        self._host_name = (
-            device.get("primary_name") or ""
-        ).strip() or DEFAULT_DEVICE_NAME
+        self._host_name = (device.get("primary_name") or "").strip() or None
         self._attr_name = None  # the tracker is named after its device
         self._attr_translation_key = tracker_translation_key(device)
 
@@ -84,6 +82,12 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
         connections = {(CONNECTION_NETWORK_MAC, self._mac)}
         if self._mac == self._router.mac:
             return DeviceInfo(connections=connections)
+        if self._host_name is None:  # no name: translated "Unknown device"
+            return DeviceInfo(
+                connections=connections,
+                translation_key="unknown_host",
+                via_device_id=self._router.device_id,
+            )
         return DeviceInfo(
             connections=connections,
             name=self._host_name,

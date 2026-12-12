@@ -300,6 +300,7 @@ async def test_device_trackers(
     router = hass.states.get("device_tracker.freebox_delta")
     assert router.state == STATE_HOME
     assert router.attributes["connection_type"] == "ftth"
+    assert router.attributes["serial"] == "123456789"
 
     mock_api.lan.get_hosts_list.return_value = [
         *mock_api.lan.get_hosts_list.return_value,

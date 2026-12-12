@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.0.0] - 2026-12-08
 
 ### Added
+- Polling intervals in the options: home automation devices, connected devices, box
+  state, LAN ports, calls, Wi-Fi and disks, each with bounds that protect the box. The
+  options form is grouped in sections (polling, follow-up after a command, scheduled
+  reboot) with number boxes, a time picker and a hidden alarm code; options are stored
+  as before.
+- Translations: keyfob last action states, disk and unnamed host device names, options
+  sections; connection error messages rewritten. `tests/test_translations.py` checks
+  every language against `strings.json`.
 - Entity names follow Home Assistant conventions and are translated (English, French):
   the device name, followed by the entity name when the entity is not the main feature of
   its device ("Kitchen" for a shutter, "Freebox Server Download speed"). Names you set in
@@ -117,8 +125,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python versions Home Assistant requires.
 
 ### Changed
+- **Breaking**: the keyfob "last action" sensor is an enum sensor whose states are keys
+  (`alarm_1_on`, `alarm_off`, `alarm_2_on`, `not_used`), shown translated. Automations
+  comparing it with "Alarm 1 ON", "Alarm OFF"... must use the keys.
+- Router tracker attributes the box does not return (IPv4, IPv6, connection type,
+  serial) and its hardware version are empty instead of "N/A" or "Unknown".
 - The "Update interval" option is removed (stored values are ignored): each data group
-  has its own rate.
+  has its own rate, now set in the polling options.
 - Code linted and formatted with the Ruff rules of Home Assistant core (`ruff.toml`, CI).
 - README rewritten for 2.0.0.
 - Entities become unavailable when the box is unreachable (detected by the system poll)

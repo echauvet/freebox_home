@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Her (gün) yeniden başlat",
-                    "reboot_time": "Zamanlanmış yeniden başlatma saati (HH:MM)",
-                    "temp_refresh_interval": "Hızlı yoklama aralığı (saniye)",
-                    "temp_refresh_duration": "Hızlı yoklama süresi (saniye)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Yeniden başlatmalar arasında kaç gün (0-30, 0 devre dışı bırakır)",
-                    "reboot_time": "Yeniden başlatma için yerel saat (24h HH:MM)",
-                    "temp_refresh_interval": "Perde konumu değişiklikleri gibi komutlardan sonra yoklama sıklığı (1-5 saniye, varsayılan 2)",
-                    "temp_refresh_duration": "Bir komuttan sonra hızlı yoklama işleminin ne kadar süreceği (30-120 saniye, varsayılan 120)"
-                },
                 "title": "Freebox Seçenekleri",
-                "description": "Freebox entegrasyon seçeneklerini yapılandırın"
+                "description": "Freebox entegrasyon seçeneklerini yapılandırın",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Her (gün) yeniden başlat",
+                            "reboot_time": "Zamanlanmış yeniden başlatma saati (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Hızlı yoklama aralığı (saniye)",
+                            "temp_refresh_duration": "Hızlı yoklama süresi (saniye)"
+                        }
+                    }
+                }
             }
         }
     }

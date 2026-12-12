@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Reiniciar cada (días)",
-                    "reboot_time": "Hora de reinicio programada (HH:MM)",
-                    "temp_refresh_interval": "Intervalo de sondeo rápido (segundos)",
-                    "temp_refresh_duration": "Duración del sondeo rápido (segundos)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Cuántos días entre reinicios (0-30, 0 desactiva)",
-                    "reboot_time": "Hora local para realizar el reinicio (24h HH:MM)",
-                    "temp_refresh_interval": "Frecuencia de sondeo después de comandos como cambios de posición de persianas (1-5 segundos, predeterminado 2)",
-                    "temp_refresh_duration": "Cuánto tiempo mantener el sondeo rápido después de un comando (30-120 segundos, predeterminado 120)"
-                },
                 "title": "Opciones Freebox",
-                "description": "Configurar opciones de integración de Freebox"
+                "description": "Configurar opciones de integración de Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Reiniciar cada (días)",
+                            "reboot_time": "Hora de reinicio programada (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Intervalo de sondeo rápido (segundos)",
+                            "temp_refresh_duration": "Duración del sondeo rápido (segundos)"
+                        }
+                    }
+                }
             }
         }
     }

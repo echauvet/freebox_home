@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from datetime import timedelta
 import logging
@@ -60,12 +60,7 @@ from .fast_refresh import FastRefreshTracker
 from .migration import disk_device_identifier, node_device_identifier
 from .nodes import as_text, node_signature
 from .polling import (
-    CALLS_INTERVAL,
     HOME_VALUE_EVENT,
-    LAN_PORTS_INTERVAL,
-    STORAGE_INTERVAL,
-    SYSTEM_INTERVAL,
-    WIFI_INTERVAL,
     event_node_id,
     home_interval,
     host_mac,
@@ -109,11 +104,11 @@ Snapshot = dict[str, Any]
 LOGOUT_TIMEOUT = 5
 
 
-class FreeboxUnreachable(HomeAssistantError):
+class FreeboxUnreachableError(HomeAssistantError):
     """The box does not answer (or the session is closed)."""
 
 
-class FreeboxAuthFailed(FreeboxUnreachable):
+class FreeboxAuthError(FreeboxUnreachableError):
     """The box refuses the application token (revoked in Freebox OS)."""
 
 
@@ -121,25 +116,29 @@ async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
     """System configuration of the box, checked to identify it (``mac``).
 
     Raises:
-        FreeboxAuthFailed: the application token is refused.
-        FreeboxUnreachable: the box does not answer, refuses the login for
+        FreeboxAuthError: the application token is refused.
+        FreeboxUnreachableError: the box does not answer, refuses the login for
             another reason (rate limit...), or answers garbage.
     """
     try:
         config = await api.system.get_config()
     except AuthorizationError as err:
         if is_token_refused(err):
-            raise FreeboxAuthFailed(
+            raise FreeboxAuthError(
                 f"Freebox refused the application token: {err}"
             ) from err
-        raise FreeboxUnreachable(f"Freebox login failed: {err}") from err
+        raise FreeboxUnreachableError(f"Freebox login failed: {err}") from err
     except FREEBOX_ERRORS as err:
-        raise FreeboxUnreachable(f"Error communicating with Freebox: {err}") from err
+        raise FreeboxUnreachableError(
+            f"Error communicating with Freebox: {err}"
+        ) from err
     except (KeyError, ValueError) as err:
         # Malformed JSON, or a reply without "success"
-        raise FreeboxUnreachable(f"Unexpected answer from Freebox: {err!r}") from err
+        raise FreeboxUnreachableError(
+            f"Unexpected answer from Freebox: {err!r}"
+        ) from err
     if not isinstance(config, Mapping) or not config.get("mac"):
-        raise FreeboxUnreachable("Unexpected answer from Freebox (no system data)")
+        raise FreeboxUnreachableError("Unexpected answer from Freebox (no system data)")
     return config
 
 
@@ -272,7 +271,7 @@ class FreeboxRouter:
         self.has_home_automation: bool = (
             model_info.get("has_home_automation") is not False
         )
-        self.hw_version: str = as_text(freebox_config.get("board_name")) or "Unknown"
+        self.hw_version: str | None = as_text(freebox_config.get("board_name"))
         self._sw_v: str | None = as_text(freebox_config.get("firmware_version"))
         self._attrs: dict[str, Any] = {}
 
@@ -370,49 +369,23 @@ class FreeboxRouter:
 
     def start_background_updates(self) -> None:
         """Start the event listener and one polling loop per data group."""
-        groups: dict[
-            str, tuple[Callable[[], Any], Callable[[], Snapshot], Callable[[], float]]
-        ] = {
-            "home": (
-                self._update_home_nodes,
-                self._snapshot_home,
-                lambda: home_interval(
-                    (node.get("category") for node in self.home_nodes.values()),
-                    self.home_pushed,
-                ),
-            ),
-            "hosts": (
-                self._update_device_trackers,
-                self._snapshot_hosts,
-                lambda: hosts_interval(self.events.lan_pushed),
-            ),
-            "system": (
-                self._poll_system,
-                self._snapshot_system,
-                lambda: SYSTEM_INTERVAL,
-            ),
-            "calls": (self._update_calls, self._snapshot_calls, lambda: CALLS_INTERVAL),
-            "wifi": (self._update_wifi, self._snapshot_wifi, lambda: WIFI_INTERVAL),
-            "lan_ports": (
-                self._update_lan_ports,
-                self._snapshot_lan_ports,
-                lambda: LAN_PORTS_INTERVAL,
-            ),
-            "storage": (
-                self._update_storage,
-                self._snapshot_storage,
-                lambda: STORAGE_INTERVAL,
-            ),
+        groups: dict[str, tuple[Callable[[], Awaitable[None]], Callable[[], Snapshot]]]
+        groups = {
+            "home": (self._update_home_nodes, self._snapshot_home),
+            "hosts": (self._update_device_trackers, self._snapshot_hosts),
+            "system": (self._poll_system, self._snapshot_system),
+            "calls": (self._update_calls, self._snapshot_calls),
+            "wifi": (self._update_wifi, self._snapshot_wifi),
+            "lan_ports": (self._update_lan_ports, self._snapshot_lan_ports),
+            "storage": (self._update_storage, self._snapshot_storage),
         }
-        if not self.has_home_automation:
-            del groups["home"]
-        if not self.supports_lan_ports:
-            del groups["lan_ports"]
-        for name, (update, snapshot, interval) in groups.items():
+        for name, (update, snapshot) in groups.items():
+            if name not in self.poll_intervals:
+                continue  # not supported by this box
             self._background_tasks.append(
                 self.config_entry.async_create_background_task(
                     self.hass,
-                    self._poll_loop(name, update, snapshot, interval),
+                    self._poll_loop(name, update, snapshot),
                     f"{DOMAIN} poll {name}",
                 )
             )
@@ -424,40 +397,50 @@ class FreeboxRouter:
 
     @property
     def poll_intervals(self) -> dict[str, float]:
-        """Current interval of each polling group (diagnostics)."""
+        """Current interval of each polled data group, in seconds.
+
+        The base intervals are options; home nodes and LAN hosts are polled
+        more slowly while the box pushes their changes. Groups the box does
+        not support are left out.
+        """
+        options = self.options
         intervals: dict[str, float] = {}
         if self.has_home_automation:
             intervals["home"] = home_interval(
                 (node.get("category") for node in self.home_nodes.values()),
                 self.home_pushed,
+                options.poll_home_interval,
             )
         intervals |= {
-            "hosts": hosts_interval(self.events.lan_pushed),
-            "system": SYSTEM_INTERVAL,
-            "calls": CALLS_INTERVAL,
-            "wifi": WIFI_INTERVAL,
-            "storage": STORAGE_INTERVAL,
+            "hosts": hosts_interval(
+                self.events.lan_pushed, options.poll_hosts_interval
+            ),
+            "system": options.poll_system_interval,
+            "calls": options.poll_calls_interval,
+            "wifi": options.poll_wifi_interval,
+            "storage": options.poll_storage_interval,
         }
         if self.supports_lan_ports:
-            intervals["lan_ports"] = LAN_PORTS_INTERVAL
+            intervals["lan_ports"] = options.poll_lan_ports_interval
         return intervals
 
     async def _poll_loop(
         self,
         name: str,
-        update: Callable[[], Any],
+        update: Callable[[], Awaitable[None]],
         snapshot: Callable[[], Snapshot],
-        interval: Callable[[], float],
     ) -> None:
-        """Run ``update`` every ``interval()`` seconds, or sooner when woken.
+        """Run ``update`` at the group's interval, or sooner when woken.
 
-        Only the topics whose snapshot changed are published.
+        The interval is read again before each wait: it follows what the box
+        pushes. Only the topics whose snapshot changed are published.
         """
         # Already set if the group was woken before its loop started
         wake = self._wake.setdefault(name, asyncio.Event())
         while True:
             with suppress(TimeoutError):
-                async with asyncio.timeout(interval()):
+                # A group the box stopped supporting waits for the next reload
+                async with asyncio.timeout(self.poll_intervals.get(name)):
                     await wake.wait()
             wake.clear()
             if not self.available and name != "system":
@@ -557,13 +540,13 @@ class FreeboxRouter:
         """System data; also tells whether the box is reachable at all."""
         try:
             syst_datas = await async_get_system_config(self._api)
-        except FreeboxAuthFailed as err:
+        except FreeboxAuthError as err:
             if self.available:
                 _LOGGER.error("%s: reauthentication needed", err)
             self._set_available(False)
             self.config_entry.async_start_reauth(self.hass)
             return
-        except FreeboxUnreachable as err:
+        except FreeboxUnreachableError as err:
             if self.available:
                 _LOGGER.warning("%s", err)
             self._set_available(False)
@@ -698,16 +681,17 @@ class FreeboxRouter:
                 self.sensors_connection[key] = connection_datas.get(key)
             uptime = syst_datas.get("uptime_val") or 0
             self._attrs = {
-                "IPv4": connection_datas.get("ipv4", "N/A"),
-                "IPv6": connection_datas.get("ipv6", "N/A"),
-                "connection_type": connection_datas.get("media", "Unknown"),
+                # None when unknown: shown as such in the user's language
+                "IPv4": connection_datas.get("ipv4"),
+                "IPv6": connection_datas.get("ipv6"),
+                "connection_type": connection_datas.get("media"),
                 # Boot time, to the minute: read a few milliseconds apart at
                 # each poll, it must not look like a change.
                 "uptime": (dt_util.utcnow() - timedelta(seconds=uptime)).replace(
                     second=0, microsecond=0
                 ),
                 "firmware_version": self._sw_v,
-                "serial": syst_datas.get("serial", "Unknown"),
+                "serial": syst_datas.get("serial"),
             }
             if self.mac in self.devices:
                 self.devices[self.mac]["attrs"] = self._attrs

@@ -56,7 +56,7 @@ CERTIFICATES = Path(aiofreepybox.__file__).parent / "freebox_certificates.pem"
 AUTHORIZATION_POLL_INTERVAL = 1  # seconds between authorisation status checks
 
 
-class AppTokenMissing(AuthorizationError):
+class AppTokenMissingError(AuthorizationError):
     """No usable application token, and requesting one was not allowed."""
 
 
@@ -158,14 +158,14 @@ async def async_open_freebox(
     Without a usable token and when ``request_token`` is True, the box shows
     an authorisation request (see :func:`_async_request_token`). Only flows
     where the user is present (config flow, reauthentication) may do that: at
-    startup, ``request_token=False`` raises :class:`AppTokenMissing` instead.
+    startup, ``request_token=False`` raises :class:`AppTokenMissingError` instead.
 
     A saved token stays valid when only the descriptive fields of the
     application (device name, version) changed: it is bound to ``app_id``.
 
     Raises:
         InvalidTokenError: the application descriptor is invalid.
-        AppTokenMissing: no usable token and ``request_token`` is False.
+        AppTokenMissingError: no usable token and ``request_token`` is False.
         AuthorizationError: the request was denied or timed out on the box.
         HttpRequestError, aiohttp.ClientError: the box could not be reached.
 
@@ -191,7 +191,7 @@ async def async_open_freebox(
         and (file_app_desc or {}).get("app_id") == api.app_desc["app_id"]
     )
     if not token_usable and not request_token:
-        raise AppTokenMissing(f"No valid application token for {host}")
+        raise AppTokenMissingError(f"No valid application token for {host}")
 
     session = ClientSession(connector=TCPConnector(ssl=ssl_ctx))
     api._session = session  # noqa: SLF001 - read by Freepybox.close()

@@ -304,7 +304,8 @@ class FreeboxDiskSensor(FreeboxEntity, SensorEntity):
                 (DOMAIN, disk_device_identifier(self._router.mac, self._disk_id))
             },
             model=as_text(self._disk.get("model")),
-            name=f"Disk {self._disk_id}",
+            translation_key="disk",
+            translation_placeholders={"disk_id": str(self._disk_id)},
             sw_version=as_text(self._disk.get("firmware")),
             via_device_id=self._router.device_id,
             manufacturer="Freebox SAS",

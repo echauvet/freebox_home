@@ -14,6 +14,16 @@ import logging
 import re
 from typing import Any, TypeVar
 
+from .polling import (
+    CALLS_INTERVAL,
+    HOME_INTERVAL_ALARM,
+    HOSTS_INTERVAL,
+    LAN_PORTS_INTERVAL,
+    STORAGE_INTERVAL,
+    SYSTEM_INTERVAL,
+    WIFI_INTERVAL,
+)
+
 _LOGGER = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
@@ -23,6 +33,13 @@ CONF_REBOOT_TIME = "reboot_time"
 CONF_TEMP_REFRESH_INTERVAL = "temp_refresh_interval"
 CONF_TEMP_REFRESH_DURATION = "temp_refresh_duration"
 CONF_ALARM_CODE = "alarm_code"
+CONF_POLL_HOME_INTERVAL = "poll_home_interval"
+CONF_POLL_HOSTS_INTERVAL = "poll_hosts_interval"
+CONF_POLL_SYSTEM_INTERVAL = "poll_system_interval"
+CONF_POLL_LAN_PORTS_INTERVAL = "poll_lan_ports_interval"
+CONF_POLL_CALLS_INTERVAL = "poll_calls_interval"
+CONF_POLL_WIFI_INTERVAL = "poll_wifi_interval"
+CONF_POLL_STORAGE_INTERVAL = "poll_storage_interval"
 
 # (min, max) inclusive bounds
 REBOOT_INTERVAL_RANGE = (0, 30)
@@ -38,7 +55,31 @@ DEFAULT_TEMP_REFRESH_INTERVAL = 2
 DEFAULT_TEMP_REFRESH_DURATION = 60
 DEFAULT_PORT = 443
 
-_TIME_RE = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])$")
+
+@dataclass(frozen=True)
+class PollingOption:
+    """Polling interval option of one data group, in seconds."""
+
+    default: int
+    bounds: tuple[int, int]  # (min, max) inclusive
+
+
+# Lower bounds protect the box: every poll is a request it must answer.
+POLLING_OPTIONS: dict[str, PollingOption] = {
+    # home nodes while alarm sensors are present (slower otherwise)
+    CONF_POLL_HOME_INTERVAL: PollingOption(HOME_INTERVAL_ALARM, (2, 300)),
+    # connected devices, while their presence is not pushed
+    CONF_POLL_HOSTS_INTERVAL: PollingOption(HOSTS_INTERVAL, (10, 600)),
+    # temperatures, fans, connection, reachability of the box
+    CONF_POLL_SYSTEM_INTERVAL: PollingOption(SYSTEM_INTERVAL, (15, 600)),
+    CONF_POLL_LAN_PORTS_INTERVAL: PollingOption(LAN_PORTS_INTERVAL, (15, 600)),
+    CONF_POLL_CALLS_INTERVAL: PollingOption(CALLS_INTERVAL, (60, 3600)),
+    CONF_POLL_WIFI_INTERVAL: PollingOption(WIFI_INTERVAL, (60, 3600)),
+    CONF_POLL_STORAGE_INTERVAL: PollingOption(STORAGE_INTERVAL, (300, 86400)),
+}
+
+# HH:MM, or HH:MM:SS as returned by the time selector (seconds ignored)
+_TIME_RE = re.compile(r"^([01]?[0-9]|2[0-3]):([0-5][0-9])(?::[0-5][0-9])?$")
 _HOST_RE = re.compile(r"^[a-zA-Z0-9_:.\-\[\]]+$")
 
 
@@ -77,32 +118,42 @@ def validate_temp_refresh_duration(value: Any) -> int:
     )
 
 
+def validate_polling_interval(key: str, value: Any) -> int:
+    """Validate the polling interval option ``key``, in seconds."""
+    return _validate_int_range(value, POLLING_OPTIONS[key].bounds, key)
+
+
 def validate_port(value: Any) -> int:
     """Validate a TCP port number."""
     return _validate_int_range(value, PORT_RANGE, "port number")
 
 
-def validate_reboot_time(value: Any) -> str:
-    """Validate a 24-hour ``HH:MM`` time and return it stripped.
+def parse_time(value: Any) -> tuple[int, int]:
+    """Return ``(hour, minute)`` of a 24-hour ``HH:MM`` (or ``HH:MM:SS``) time.
 
     Raises:
-        ValueError: if the value is not a string in ``HH:MM`` format.
+        ValueError: if the value is not a string in that format.
     """
     if not isinstance(value, str):
         raise ValueError(  # noqa: TRY004 - callers handle one error type
             f"Reboot time must be a string, got {type(value).__name__}"
         )
-    text = value.strip()
-    if not _TIME_RE.match(text):
-        raise ValueError(f"Reboot time must be in HH:MM format (24-hour), got '{text}'")
-    return text
-
-
-def parse_time(value: str) -> tuple[int, int]:
-    """Return ``(hour, minute)`` from a time already checked by validate_reboot_time."""
-    match = _TIME_RE.match(validate_reboot_time(value))
-    assert match is not None  # guaranteed by validate_reboot_time
+    match = _TIME_RE.match(value.strip())
+    if match is None:
+        raise ValueError(
+            f"Reboot time must be in HH:MM format (24-hour), got '{value}'"
+        )
     return int(match.group(1)), int(match.group(2))
+
+
+def validate_reboot_time(value: Any) -> str:
+    """Validate a 24-hour time and return it as ``HH:MM``.
+
+    Raises:
+        ValueError: if the value is not a string in ``HH:MM`` format.
+    """
+    hour, minute = parse_time(value)
+    return f"{hour:02d}:{minute:02d}"
 
 
 def validate_host(value: Any) -> str:
@@ -134,6 +185,13 @@ class FreeboxOptions:
     temp_refresh_interval: int = DEFAULT_TEMP_REFRESH_INTERVAL
     temp_refresh_duration: int = DEFAULT_TEMP_REFRESH_DURATION
     alarm_code: str | None = None
+    poll_home_interval: int = HOME_INTERVAL_ALARM
+    poll_hosts_interval: int = HOSTS_INTERVAL
+    poll_system_interval: int = SYSTEM_INTERVAL
+    poll_lan_ports_interval: int = LAN_PORTS_INTERVAL
+    poll_calls_interval: int = CALLS_INTERVAL
+    poll_wifi_interval: int = WIFI_INTERVAL
+    poll_storage_interval: int = STORAGE_INTERVAL
 
     @property
     def reboot_hour_minute(self) -> tuple[int, int]:
@@ -158,6 +216,14 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
             _LOGGER.warning("Ignoring option %s (%s); using %s", key, err, default)
             return default
 
+    def _polling(key: str) -> int:
+        """Validated polling interval ``key``, or its default."""
+        return _pick(
+            key,
+            lambda value: validate_polling_interval(key, value),
+            POLLING_OPTIONS[key].default,
+        )
+
     alarm_code = options.get(CONF_ALARM_CODE)
     if alarm_code is not None:
         alarm_code = str(alarm_code).strip() or None
@@ -180,4 +246,11 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
             DEFAULT_TEMP_REFRESH_DURATION,
         ),
         alarm_code=alarm_code,
+        poll_home_interval=_polling(CONF_POLL_HOME_INTERVAL),
+        poll_hosts_interval=_polling(CONF_POLL_HOSTS_INTERVAL),
+        poll_system_interval=_polling(CONF_POLL_SYSTEM_INTERVAL),
+        poll_lan_ports_interval=_polling(CONF_POLL_LAN_PORTS_INTERVAL),
+        poll_calls_interval=_polling(CONF_POLL_CALLS_INTERVAL),
+        poll_wifi_interval=_polling(CONF_POLL_WIFI_INTERVAL),
+        poll_storage_interval=_polling(CONF_POLL_STORAGE_INTERVAL),
     )

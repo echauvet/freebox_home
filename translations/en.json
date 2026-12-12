@@ -8,9 +8,9 @@
             "reconfigure_successful": "Re-configuration was successful"
         },
         "error": {
-            "cannot_connect": "Failed to connect",
-            "register_failed": "Failed to register, please try again",
-            "unknown": "Unexpected error",
+            "cannot_connect": "Unable to connect to the Freebox. Check the host and port, and that the box is reachable.",
+            "register_failed": "Registration failed: try again and accept the request on the Freebox front panel.",
+            "unknown": "Unexpected error. Check the logs for details.",
             "home_permission": "Allow permission for Home and Alarm",
             "camera_permission": "Allow permission for Camera",
             "settings_permission": "Allow permission for Settings",
@@ -33,7 +33,8 @@
                     "host": "Host",
                     "port": "Port"
                 },
-                "title": "Freebox"
+                "title": "Freebox",
+                "description": "On the local network: `mafreebox.freebox.fr` and port `443`. Remotely: the remote access domain and HTTPS port of the box, shown at http://mafreebox.freebox.fr/api_version (`api_domain` and `https_port`)."
             },
             "permissions": {
                 "title": "Freebox Application permissions",
@@ -56,26 +57,66 @@
     "options": {
         "step": {
             "init": {
+                "title": "Freebox options",
+                "description": "Alarm code, polling of the box, follow-up after a command and scheduled reboot.",
                 "data": {
-                    "reboot_interval_days": "Reboot every (days)",
-                    "reboot_time": "Scheduled reboot time (HH:MM)",
-                    "temp_refresh_interval": "Fast polling interval (seconds)",
-                    "temp_refresh_duration": "Fast polling duration (seconds)",
-                    "alarm_code": "Alarm code (optional)"
+                    "alarm_code": "Alarm code"
                 },
                 "data_description": {
-                    "reboot_interval_days": "How many days between reboots (0-30, 0 disables; disabled by default)",
-                    "reboot_time": "Local time of the scheduled reboot (24h HH:MM)",
-                    "temp_refresh_interval": "Polling frequency after commands like cover position changes (1-5 seconds, default 2)",
-                    "temp_refresh_duration": "How long to maintain fast polling after a command (30-120 seconds, default 60)",
-                    "alarm_code": "Required to arm and disarm the alarm from Home Assistant. Leave empty to disable."
+                    "alarm_code": "Required to arm and disarm the alarm from Home Assistant. Leave empty to arm and disarm without a code."
                 },
-                "description": "Configure Freebox integration options",
-                "title": "Freebox Options"
+                "sections": {
+                    "polling": {
+                        "name": "Polling",
+                        "description": "How often each kind of data is requested from the box. Shorter intervals react faster but send more requests to the box.",
+                        "data": {
+                            "poll_home_interval": "Home automation devices",
+                            "poll_hosts_interval": "Connected devices",
+                            "poll_system_interval": "Box state",
+                            "poll_lan_ports_interval": "LAN ports",
+                            "poll_calls_interval": "Calls",
+                            "poll_wifi_interval": "Wi-Fi",
+                            "poll_storage_interval": "Disks"
+                        },
+                        "data_description": {
+                            "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 5). Without alarm devices, or while the box pushes home events, polled every 60 s or 5 min at least.",
+                            "poll_hosts_interval": "Presence of the devices on the network (10-600 s, default 30). While the box pushes presence, every 10 min at least.",
+                            "poll_system_interval": "Temperatures, fans, connection, and detection of an unreachable box (15-600 s, default 60).",
+                            "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 60).",
+                            "poll_calls_interval": "Missed calls (60-3600 s, default 300).",
+                            "poll_wifi_interval": "Wi-Fi state (60-3600 s, default 300).",
+                            "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800)."
+                        }
+                    },
+                    "fast_refresh": {
+                        "name": "Follow-up after a command",
+                        "description": "After a command (shutter, switch, alarm), the device is polled quickly until it reaches its target or stops changing.",
+                        "data": {
+                            "temp_refresh_interval": "Interval",
+                            "temp_refresh_duration": "Maximum duration"
+                        },
+                        "data_description": {
+                            "temp_refresh_interval": "Time between two requests (1-5 s, default 2).",
+                            "temp_refresh_duration": "Longest follow-up of one command (30-120 s, default 60)."
+                        }
+                    },
+                    "scheduled_reboot": {
+                        "name": "Scheduled reboot",
+                        "description": "Rebooting cuts internet, phone and the alarm link for a few minutes.",
+                        "data": {
+                            "reboot_interval_days": "Reboot every",
+                            "reboot_time": "Reboot time"
+                        },
+                        "data_description": {
+                            "reboot_interval_days": "Days between two reboots (0-30, 0 disables; disabled by default).",
+                            "reboot_time": "Local time of the reboot."
+                        }
+                    }
+                }
             }
         },
         "error": {
-            "invalid_time": "Invalid time, use HH:MM (24h)"
+            "invalid_time": "Invalid reboot time, use HH:MM (24 h)."
         }
     },
     "entity": {
@@ -126,7 +167,13 @@
                 "name": "Battery"
             },
             "last_action": {
-                "name": "Last action"
+                "name": "Last action",
+                "state": {
+                    "alarm_1_on": "Alarm 1 on",
+                    "alarm_off": "Alarm off",
+                    "alarm_2_on": "Alarm 2 on",
+                    "not_used": "Not used"
+                }
             },
             "fan": {
                 "name": "{name}"
@@ -155,6 +202,14 @@
             "wifi": {
                 "name": "Wi-Fi"
             }
+        }
+    },
+    "device": {
+        "disk": {
+            "name": "Disk {disk_id}"
+        },
+        "unknown_host": {
+            "name": "Unknown device"
         }
     },
     "exceptions": {

@@ -33,20 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "reboot_interval_days": "Перезагрузка каждые (дни)",
-                    "reboot_time": "Запланированное время перезагрузки (HH:MM)",
-                    "temp_refresh_interval": "Интервал быстрого опроса (секунды)",
-                    "temp_refresh_duration": "Продолжительность быстрого опроса (секунды)"
-                },
-                "data_description": {
-                    "reboot_interval_days": "Сколько дней между перезагрузками (0-30, 0 отключает)",
-                    "reboot_time": "Местное время для перезагрузки (24h HH:MM)",
-                    "temp_refresh_interval": "Частота опроса после команд, таких как изменения положения жалюзи (1-5 секунд, по умолчанию 2)",
-                    "temp_refresh_duration": "Как долго поддерживать быстрый опрос после команды (30-120 секунд, по умолчанию 120)"
-                },
                 "title": "Параметры Freebox",
-                "description": "Настройка параметров интеграции Freebox"
+                "description": "Настройка параметров интеграции Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Перезагрузка каждые (дни)",
+                            "reboot_time": "Запланированное время перезагрузки (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Интервал быстрого опроса (секунды)",
+                            "temp_refresh_duration": "Продолжительность быстрого опроса (секунды)"
+                        }
+                    }
+                }
             }
         }
     }

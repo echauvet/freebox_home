@@ -36,7 +36,7 @@ async def test_router_sensors(
         "sensor.freebox_delta_salon_speed": STATE_UNKNOWN,
         "sensor.detecteur_battery": "90",
         "sensor.porte_battery": "70",
-        "sensor.telecommande_last_action": "Alarm OFF",
+        "sensor.telecommande_last_action": "alarm_off",
     }
     for entity_id, state in states.items():
         assert hass.states.get(entity_id).state == state, entity_id

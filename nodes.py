@@ -54,7 +54,9 @@ ALARM_STATES: dict[str, str] = {
 }
 
 # Keyfob buttons, indexed by (value - 1) of the "pushed" endpoint
-KEYFOB_BUTTONS: tuple[str, ...] = ("Alarm 1 ON", "Alarm OFF", "Alarm 2 ON", "Not used")
+# Keyfob buttons, in the order of their endpoint values (1 to 4). These are
+# the states of the "last action" sensor, translated in translations/*.json.
+KEYFOB_BUTTONS: tuple[str, ...] = ("alarm_1_on", "alarm_off", "alarm_2_on", "not_used")
 
 
 def as_text(value: Any) -> str | None:
@@ -171,7 +173,7 @@ def alarm_state(value: Any) -> str | None:
 
 
 def keyfob_last_action(endpoint: Mapping[str, Any] | None) -> str | None:
-    """Label of the last keyfob button pressed.
+    """Return the key of the last keyfob button pressed (see KEYFOB_BUTTONS).
 
     The endpoint value itself is unreliable when polling: the latest entry of
     its history is used instead.

@@ -34,6 +34,7 @@ HOME_EVENT_CANDIDATES: tuple[str, ...] = (
 )
 
 # ------------------------------------------------------- polling intervals (s)
+# Defaults of the polling options (see validation.py for their bounds).
 
 # Home nodes: one request for the whole list (plus the alarm detail).
 HOME_INTERVAL_ALARM = 5  # alarm sensors present: short events (motion, door)
@@ -57,18 +58,29 @@ RECONNECT_INITIAL = 5
 RECONNECT_MAX = 300
 
 
-def home_interval(categories: Iterable[Any], home_pushed: bool) -> int:
-    """Polling interval of the home nodes list."""
+def home_interval(
+    categories: Iterable[Any], home_pushed: bool, base: int = HOME_INTERVAL_ALARM
+) -> int:
+    """Return the polling interval of the home nodes list.
+
+    ``base`` (the user option) applies while alarm sensors are present. The
+    list is polled more slowly without them, or when the box pushes home
+    events, but never faster than ``base``.
+    """
     if home_pushed:
-        return HOME_INTERVAL_PUSHED
+        return max(base, HOME_INTERVAL_PUSHED)
     if any(category in ALARM_CATEGORIES for category in categories):
-        return HOME_INTERVAL_ALARM
-    return HOME_INTERVAL_IDLE
+        return base
+    return max(base, HOME_INTERVAL_IDLE)
 
 
-def hosts_interval(lan_pushed: bool) -> int:
-    """Polling interval of the LAN hosts list."""
-    return HOSTS_INTERVAL_PUSHED if lan_pushed else HOSTS_INTERVAL
+def hosts_interval(lan_pushed: bool, base: int = HOSTS_INTERVAL) -> int:
+    """Return the polling interval of the LAN hosts list.
+
+    ``base`` (the user option) applies unless presence is pushed: the full
+    list is then only a safety net, never polled faster than ``base``.
+    """
+    return max(base, HOSTS_INTERVAL_PUSHED) if lan_pushed else base
 
 
 @dataclass

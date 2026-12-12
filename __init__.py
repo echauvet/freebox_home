@@ -34,13 +34,13 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_REGISTRATION_NAME, DOMAIN, PLATFORMS, SERVICE_REBOOT
 from .migration import is_disk_unique_id, new_device_identifier, new_unique_id
-from .open_helper import AppTokenMissing, async_open_freebox
+from .open_helper import AppTokenMissingError, async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
-    FreeboxAuthFailed,
+    FreeboxAuthError,
     FreeboxConfigEntry,
     FreeboxRouter,
-    FreeboxUnreachable,
+    FreeboxUnreachableError,
     async_close_api,
     async_get_system_config,
     async_remove_token,
@@ -118,7 +118,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
         await async_close_api(api)
         # Only a missing or refused token needs the user: a login refused
         # for another reason (rate limit...) is retried.
-        if isinstance(err, (AppTokenMissing, FreeboxAuthFailed)) or (
+        if isinstance(err, (AppTokenMissingError, FreeboxAuthError)) or (
             isinstance(err, AuthorizationError) and is_token_refused(err)
         ):
             raise ConfigEntryAuthFailed(
@@ -126,7 +126,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
                 translation_key="auth_failed",
                 translation_placeholders={"host": host, "error": str(err)},
             ) from err
-        if isinstance(err, (InvalidTokenError, FreeboxUnreachable, *FREEBOX_ERRORS)):
+        if isinstance(
+            err, (InvalidTokenError, FreeboxUnreachableError, *FREEBOX_ERRORS)
+        ):
             raise ConfigEntryNotReady(
                 translation_domain=DOMAIN,
                 translation_key="cannot_connect",

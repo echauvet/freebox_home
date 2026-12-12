@@ -16,6 +16,10 @@ from custom_components.freebox_home.router import (
     async_secure_token,
     get_api,
 )
+from custom_components.freebox_home.validation import (
+    CONF_POLL_CALLS_INTERVAL,
+    CONF_POLL_HOSTS_INTERVAL,
+)
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 import pytest
@@ -25,13 +29,13 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from homeassistant.config_entries import SOURCE_REAUTH
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import CONF_HOST, CONF_PORT, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
 from .conftest import async_poll
-from .const import HOST, HOST_MAC, MAC, PIR_ID, SHUTTER_ID, SYSTEM_CONFIG
+from .const import HOST, HOST_MAC, MAC, PIR_ID, PORT, SHUTTER_ID, SYSTEM_CONFIG
 
 NODEV = HttpRequestError(
     'Request failed (APIResponse: {"success": false, "error_code": "nodev"})'
@@ -218,6 +222,32 @@ async def test_poll_loop_errors(
     assert "Polling wifi works again" in caplog.text
 
 
+async def test_poll_intervals_from_options(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """The polling options set the interval of each group."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=HOST,
+        data={CONF_HOST: HOST, CONF_PORT: PORT},
+        options={CONF_POLL_CALLS_INTERVAL: 60, CONF_POLL_HOSTS_INTERVAL: 15},
+        minor_version=4,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    intervals = entry.runtime_data.poll_intervals
+    assert intervals["calls"] == 60
+    assert intervals["hosts"] == 15
+    assert intervals["storage"] == 1800  # default
+
+    mock_api.call.get_calls_log.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await async_poll(hass, entry)
+    mock_api.call.get_calls_log.assert_awaited()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_poll_intervals(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
@@ -393,3 +423,27 @@ async def test_fast_refresh(
     router.stop_fast_refresh(PIR_ID)
     await asyncio.sleep(0)
     assert router.fast_refresh_node_ids == []
+
+
+async def test_unknown_router_data_left_empty(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Data the box does not return is None, not an English placeholder."""
+    mock_api.connection.get_status.return_value = {"state": "up"}
+    await async_poll(hass, init_integration, "system")
+    attributes = hass.states.get("device_tracker.freebox_delta").attributes
+    assert attributes["IPv4"] is None
+    assert attributes["connection_type"] is None
+
+
+async def test_translated_device_names(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Disks and unnamed hosts get a device name from the translations."""
+    registry = dr.async_get(hass)
+    disk = registry.async_get_device(identifiers={(DOMAIN, f"{MAC}-disk_1000")})
+    assert disk.name == "Disk 1000"
+    host = registry.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, "aa:00:00:00:00:02")}
+    )
+    assert host.name == "Unknown device"
