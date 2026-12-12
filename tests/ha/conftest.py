@@ -137,7 +137,7 @@ def config_entry(hass: HomeAssistant) -> MockConfigEntry:
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         version=1,
-        minor_version=3,
+        minor_version=4,
     )
     entry.add_to_hass(hass)
     return entry

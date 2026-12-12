@@ -13,7 +13,7 @@ from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
-from .const import ALARM_ID, CAMERA_ID
+from .const import ALARM_ID, CAMERA_ID, MAC
 
 
 async def test_entry_diagnostics(
@@ -37,7 +37,9 @@ async def test_device_diagnostics(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """The raw data of the device's home node."""
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, str(ALARM_ID))})
+    device = dr.async_get(hass).async_get_device(
+        identifiers={(DOMAIN, f"{MAC}-node_{ALARM_ID}")}
+    )
     data = await async_get_device_diagnostics(hass, init_integration, device)
     assert data["device_identifiers"] == [ALARM_ID]
     assert data["home_nodes"][0]["label"] == "Alarme"

@@ -135,7 +135,7 @@ a new entity a translation key and an icon, and so on).
 | `fast_refresh.py` | Stop rule of the fast polling after a command | no |
 | `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
 | `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
-| `migration.py` | Rewrite of version 1 unique IDs to stable keys | no |
+| `migration.py` | Rewrite of older unique IDs and device identifiers to stable keys | no |
 | `open_helper.py` | Opens the API session without blocking the event loop | yes |
 | `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
 | `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
@@ -147,7 +147,8 @@ Rule: put any logic that reads Freebox data in a pure module and test it;
 platforms should only map its result to Home Assistant properties.
 Unique IDs are built from description keys: never change a key (existing
 entities and history depend on it); a change needs a migration (see
-`migration.py`). Device identifiers are strings. Entry migrations run at setup
+`migration.py`). Device identifiers embed the router MAC (`<mac>-node_<id>`,
+`<mac>-disk_<id>`). Entry migrations run at setup
 (`__init__.py`), keyed on the config entry minor version (`MINOR_VERSION` in
 `config_flow.py`). Entity names come from `translation_key` in
 `translations/*.json` (keep `strings.json` in sync with `en.json`).

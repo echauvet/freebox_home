@@ -7,7 +7,12 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from custom_components.freebox_home import async_remove_config_entry_device
-from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
+from custom_components.freebox_home.const import (
+    DISK_PARTITION_SENSORS,
+    DOMAIN,
+    SERVICE_REBOOT,
+)
+from custom_components.freebox_home.migration import DISK_SENSOR_KEY
 from custom_components.freebox_home.open_helper import AppTokenMissing
 from custom_components.freebox_home.router import token_path
 from custom_components.freebox_home.validation import (
@@ -157,46 +162,68 @@ async def test_unique_id_migration(hass: HomeAssistant, mock_api: MagicMock) -> 
     assert unique_id("switch.wifi") == f"{MAC} wifi"
     assert unique_id("sensor.kept") == f"{MAC} fan0_speed"
     assert unique_id("sensor.clash") == f"{MAC} Freebox upload speed {MAC}"
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_device_identifier_migration(
     hass: HomeAssistant, mock_api: MagicMock
 ) -> None:
-    """Devices registered with a number keep their entities under a string id."""
+    """Node and disk devices get identifiers scoped to the box, keeping their entities."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         version=1,
-        minor_version=2,
+        minor_version=3,
     )
     entry.add_to_hass(hass)
     devices = dr.async_get(hass)
-    alarm = devices.async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ALARM_ID)}
-    )
-    disk = devices.async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={(DOMAIN, 1000)}
-    )
-    # Both forms already exist for this one: left alone
-    clash = devices.async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={(DOMAIN, PIR_ID)}
-    )
-    devices.async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={(DOMAIN, str(PIR_ID))}
-    )
+    entities = er.async_get(hass)
+
+    def device(ident: object) -> dr.DeviceEntry:
+        return devices.async_get_or_create(
+            config_entry_id=entry.entry_id, identifiers={(DOMAIN, ident)}
+        )
+
+    def entity(domain: str, unique_id: str, on: dr.DeviceEntry) -> None:
+        entities.async_get_or_create(
+            domain, DOMAIN, unique_id, config_entry=entry, device_id=on.id
+        )
+
+    # Disk devices are told apart by the key of their sensors
+    assert {d.key for d in DISK_PARTITION_SENSORS} == {DISK_SENSOR_KEY}
+    alarm = device(ALARM_ID)  # a number, as before 2.0
+    disk = device("1000")  # a string, as in the development step 3
+    entity("sensor", f"{MAC} partition_free_space 1000 2", disk)
+    # A node and a disk sharing an id: the node keeps the device
+    shared = device("42")
+    entity("sensor", f"{MAC} partition_free_space 42 1", shared)
+    entity("sensor", f"{MAC} battery 42 7", shared)
+    no_entity = device("999")
+    # The scoped identifier is already taken: left alone
+    clash = device(PIR_ID)
+    device(f"{MAC}-node_{PIR_ID}")
 
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert devices.async_get(alarm.id).identifiers == {(DOMAIN, str(ALARM_ID))}
-    assert devices.async_get(disk.id).identifiers == {(DOMAIN, "1000")}
-    assert devices.async_get(clash.id).identifiers == {(DOMAIN, PIR_ID)}
-    entity = er.async_get(hass).async_get("alarm_control_panel.alarme")
-    assert entity.device_id == alarm.id
-    assert entry.minor_version == 3
+    def identifiers(dev: dr.DeviceEntry) -> set[tuple[str, object]]:
+        return devices.async_get(dev.id).identifiers
+
+    assert identifiers(alarm) == {(DOMAIN, f"{MAC}-node_{ALARM_ID}")}
+    assert identifiers(disk) == {(DOMAIN, f"{MAC}-disk_1000")}
+    assert identifiers(shared) == {(DOMAIN, f"{MAC}-node_42")}
+    assert identifiers(no_entity) == {(DOMAIN, f"{MAC}-node_999")}
+    assert identifiers(clash) == {(DOMAIN, PIR_ID)}
+    # The platforms found the migrated devices instead of creating new ones
+    alarm_entity = entities.async_get("alarm_control_panel.alarme")
+    assert alarm_entity.device_id == alarm.id
+    disk_entity = entities.async_get_entity_id(
+        "sensor", DOMAIN, f"{MAC} partition_free_space 1000 2"
+    )
+    assert entities.async_get(disk_entity).device_id == disk.id
+    assert entry.minor_version == 4
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -206,7 +233,7 @@ def _reboot_entry(hass: HomeAssistant, days: int) -> MockConfigEntry:
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         options={CONF_REBOOT_INTERVAL_DAYS: days, CONF_REBOOT_TIME: "03:00"},
-        minor_version=3,
+        minor_version=4,
     )
     entry.add_to_hass(hass)
     return entry
@@ -309,15 +336,17 @@ async def test_stale_devices(
         return registry.async_get_or_create(config_entry_id=entry_id, **kwargs)
 
     router = registry.async_get_device(identifiers={(DOMAIN, MAC)})
-    node = device(identifiers={(DOMAIN, "3")})
-    disk = device(identifiers={(DOMAIN, "1000")})
+    node = device(identifiers={(DOMAIN, f"{MAC}-node_3")})
+    disk = device(identifiers={(DOMAIN, f"{MAC}-disk_1000")})
     host = device(connections={(dr.CONNECTION_NETWORK_MAC, "11:22:33:44:55:66")})
-    gone_node = device(identifiers={(DOMAIN, "999")})
+    gone_node = device(identifiers={(DOMAIN, f"{MAC}-node_999")})
+    # an id the box reports, but of another kind: a node, not a disk
+    wrong_kind = device(identifiers={(DOMAIN, f"{MAC}-disk_3")})
     gone_host = device(connections={(dr.CONNECTION_NETWORK_MAC, "de:ad:00:00:00:00")})
 
     for kept in (router, node, disk, host):
         assert not await async_remove_config_entry_device(hass, init_integration, kept)
-    for stale in (gone_node, gone_host):
+    for stale in (gone_node, wrong_kind, gone_host):
         assert await async_remove_config_entry_device(hass, init_integration, stale)
 
 

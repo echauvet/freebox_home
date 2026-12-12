@@ -28,6 +28,7 @@ from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
+from .migration import node_device_identifier
 from .nodes import (
     endpoint_value,
     node_firmware,
@@ -170,7 +171,9 @@ class FreeboxHomeEntity(FreeboxEntity):
         node = self.node
         manufacturer, model = node_manufacturer_model(node)
         return DeviceInfo(
-            identifiers={(DOMAIN, str(self._node_id))},
+            identifiers={
+                (DOMAIN, node_device_identifier(self._router.mac, self._node_id))
+            },
             manufacturer=manufacturer,
             model=model,
             name=node_label(node),

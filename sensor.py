@@ -40,6 +40,7 @@ from .entity import (
     FreeboxLanPortEntity,
     async_add_node_entities,
 )
+from .migration import disk_device_identifier
 from .nodes import (
     as_text,
     find_endpoint,
@@ -299,7 +300,9 @@ class FreeboxDiskSensor(FreeboxEntity, SensorEntity):
     def device_info(self) -> DeviceInfo:
         """One device per disk, linked to the router."""
         return DeviceInfo(
-            identifiers={(DOMAIN, str(self._disk_id))},
+            identifiers={
+                (DOMAIN, disk_device_identifier(self._router.mac, self._disk_id))
+            },
             model=as_text(self._disk.get("model")),
             name=f"Disk {self._disk_id}",
             sw_version=as_text(self._disk.get("firmware")),

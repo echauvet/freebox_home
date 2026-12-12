@@ -60,8 +60,9 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     # 2: unique IDs built from stable keys (see migration.py)
-    # 3: home node and disk devices identified by a string
-    MINOR_VERSION = 3
+    # 4: home node and disk devices identified with the router MAC (3 was a
+    # development step)
+    MINOR_VERSION = 4
 
     def __init__(self) -> None:
         """Initialise the flow."""

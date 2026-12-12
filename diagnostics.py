@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .const import DOMAIN
+from .migration import node_device_identifier
 from .router import FreeboxConfigEntry
 from .validation import CONF_ALARM_CODE
 
@@ -97,9 +98,10 @@ async def async_get_device_diagnostics(
 ) -> dict[str, Any]:
     """Diagnostics of one device: the raw data of its home node, if any."""
     router = entry.runtime_data
-    # Identifiers may come back from the registry as strings: compare as text.
-    wanted = {str(ident) for domain, ident in device.identifiers if domain == DOMAIN}
-    node_ids = sorted(i for i in router.home_nodes if str(i) in wanted)
+    wanted = {ident for domain, ident in device.identifiers if domain == DOMAIN}
+    node_ids = sorted(
+        i for i in router.home_nodes if node_device_identifier(router.mac, i) in wanted
+    )
     nodes = [router.home_nodes[i] for i in node_ids]
     return {
         "router": _router_summary(entry),

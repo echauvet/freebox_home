@@ -226,7 +226,7 @@ async def test_alarm_with_code(
         unique_id=HOST,
         data={CONF_HOST: HOST, CONF_PORT: PORT},
         options={CONF_ALARM_CODE: code},
-        minor_version=3,
+        minor_version=4,
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)

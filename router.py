@@ -57,6 +57,7 @@ from .const import (
 )
 from .events import FreeboxEventListener
 from .fast_refresh import FastRefreshTracker
+from .migration import disk_device_identifier, node_device_identifier
 from .nodes import as_text, node_signature
 from .polling import (
     CALLS_INTERVAL,
@@ -1011,9 +1012,13 @@ class FreeboxRouter:
         Used to tell stale devices (deletable by the user) from live ones.
         """
         identifiers = {
-            str(ident) for domain, ident in device.identifiers if domain == DOMAIN
+            ident for domain, ident in device.identifiers if domain == DOMAIN
         }
-        live = {self.mac, *map(str, self.present_node_ids), *map(str, self.disks)}
+        live = {
+            self.mac,
+            *(node_device_identifier(self.mac, i) for i in self.present_node_ids),
+            *(disk_device_identifier(self.mac, i) for i in self.disks),
+        }
         if identifiers & live:
             return True
         hosts = {mac.lower() for mac in self.devices}

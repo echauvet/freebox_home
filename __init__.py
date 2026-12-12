@@ -33,7 +33,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_REGISTRATION_NAME, DOMAIN, PLATFORMS, SERVICE_REBOOT
-from .migration import new_unique_id
+from .migration import is_disk_unique_id, new_device_identifier, new_unique_id
 from .open_helper import AppTokenMissing, async_open_freebox
 from .router import (
     FREEBOX_ERRORS,
@@ -60,8 +60,9 @@ REBOOT_STORE_VERSION = 1
 REBOOT_SERVICE_REMOVAL = "2027.6.0"
 # Entries below this minor version still have the unique IDs of version 1
 STABLE_UNIQUE_IDS_MINOR_VERSION = 2
-# ... and below this one, devices identified by a number instead of a string
-TEXT_DEVICE_IDS_MINOR_VERSION = 3
+# ... and below this one, home node and disk devices identified by their bare
+# id (3 was a development step: same rewrite)
+SCOPED_DEVICE_IDS_MINOR_VERSION = 4
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -144,8 +145,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
     router.async_register_device()
     if entry.minor_version < STABLE_UNIQUE_IDS_MINOR_VERSION:
         _async_migrate_unique_ids(hass, entry, router)
-    if entry.minor_version < TEXT_DEVICE_IDS_MINOR_VERSION:
-        _async_migrate_device_identifiers(hass, entry)
+    if entry.minor_version < SCOPED_DEVICE_IDS_MINOR_VERSION:
+        _async_migrate_device_identifiers(hass, entry, router)
 
     await _async_setup_scheduled_reboot(hass, entry, router, options)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -198,27 +199,45 @@ def _async_migrate_unique_ids(
 
 @callback
 def _async_migrate_device_identifiers(
-    hass: HomeAssistant, entry: FreeboxConfigEntry
+    hass: HomeAssistant, entry: FreeboxConfigEntry, router: FreeboxRouter
 ) -> None:
-    """Identify home node and disk devices by a string, as the registry expects.
+    """Scope home node and disk devices to the box (see :mod:`.migration`).
 
-    Earlier versions registered the node or disk id as a number: without this
-    rewrite, each device would be created again next to the old one.
+    Runs before the platforms create their entities, after the unique ID
+    rewrite: a device is a disk when all its entities are disk partition
+    sensors. A device that held both a node and a disk keeps the node; the
+    disk sensors then get a device of their own.
     """
-    registry = dr.async_get(hass)
-    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
-        identifiers = {
-            (domain, str(ident) if domain == DOMAIN else ident)
-            for domain, ident in device.identifiers
-        }
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    migrated = 0
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        device_entities = er.async_entries_for_device(
+            entities, device.id, include_disabled_entities=True
+        )
+        is_disk = bool(device_entities) and all(
+            is_disk_unique_id(entity.unique_id, router.mac)
+            for entity in device_entities
+        )
+        identifiers = set()
+        for domain, ident in device.identifiers:
+            new_ident = (
+                new_device_identifier(ident, router.mac, is_disk)
+                if domain == DOMAIN
+                else None
+            )
+            identifiers.add((domain, ident if new_ident is None else new_ident))
         if identifiers == device.identifiers:
             continue
         try:
-            registry.async_update_device(device.id, new_identifiers=identifiers)
+            devices.async_update_device(device.id, new_identifiers=identifiers)
         except dr.DeviceIdentifierCollisionError as err:
             _LOGGER.warning("Could not migrate device %s: %s", device.name, err)
+            continue
+        migrated += 1
+    _LOGGER.info("Migrated the identifiers of %d devices", migrated)
     hass.config_entries.async_update_entry(
-        entry, minor_version=TEXT_DEVICE_IDS_MINOR_VERSION
+        entry, minor_version=SCOPED_DEVICE_IDS_MINOR_VERSION
     )
 
 

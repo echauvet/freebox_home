@@ -357,7 +357,7 @@ async def test_nodes_appear_disappear_renamed(
     mock_api.nodes.append({"label": "no id"})
     await async_poll(hass, init_integration, "home")
     device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, str(SHUTTER_ID))}
+        identifiers={(DOMAIN, f"{MAC}-node_{SHUTTER_ID}")}
     )
     assert device.name == "Cuisine Est"
 

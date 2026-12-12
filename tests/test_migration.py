@@ -1,6 +1,10 @@
 """Tests for the unique ID rewrite of version 1 entries (migration.py)."""
 
-from freebox_home.migration import new_unique_id
+from freebox_home.migration import (
+    is_disk_unique_id,
+    new_device_identifier,
+    new_unique_id,
+)
 import pytest
 
 MAC = "AA:BB:CC:DD:EE:FF"
@@ -68,3 +72,27 @@ def test_names_with_spaces_keep_all_ids():
     assert migrate("sensor", f"{MAC} Free space 1000 2") == (
         f"{MAC} partition_free_space 1000 2"
     )
+
+
+@pytest.mark.parametrize(
+    ("identifier", "is_disk", "new"),
+    [
+        (290, False, f"{MAC}-node_290"),
+        ("290", False, f"{MAC}-node_290"),
+        (1000, True, f"{MAC}-disk_1000"),
+        ("1000", True, f"{MAC}-disk_1000"),
+        (0, False, f"{MAC}-node_0"),
+        # the router, and identifiers already scoped
+        (MAC, False, None),
+        (f"{MAC}-node_290", False, None),
+        (f"{MAC}-disk_1000", True, None),
+    ],
+)
+def test_device_identifier(identifier, is_disk, new):
+    assert new_device_identifier(identifier, MAC, is_disk) == new
+
+
+def test_disk_unique_id():
+    assert is_disk_unique_id(f"{MAC} partition_free_space 1000 2", MAC)
+    assert not is_disk_unique_id(f"{MAC} battery 12 5", MAC)
+    assert not is_disk_unique_id("00:11:22:33:44:55 partition_free_space 1 2", MAC)

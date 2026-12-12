@@ -137,8 +137,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Home Assistant / freebox-api name against their sources.
 - Minimum Home Assistant version: 2026.9 (`DeviceInfo.via_device_id`; forms use
   `probatio`, the schema library of Home Assistant since 2026.9).
-- Home node and disk devices are identified by a string, as the device registry
-  expects. Existing devices are migrated once at startup, keeping their entities.
+- Home node and disk devices are identified by the router MAC address and their kind
+  (`<mac>-node_<id>`, `<mac>-disk_<id>`) instead of their bare id: a node and a disk
+  with the same id, or the same node id on two boxes, no longer share one device.
+  Existing devices are migrated once at startup, keeping their entities.
 - Configuration from YAML is no longer supported: a `freebox_home:` block in
   `configuration.yaml` is reported. Configure the box from the UI.
 - The `freebox_home.reboot` action is deprecated (repair issue at each use) and will be
