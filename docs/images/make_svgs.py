@@ -48,7 +48,15 @@ STYLE = f"""
 """
 
 
-def text(x, y, s, cls="ink", size=13, anchor="start", weight="normal"):
+def text(
+    x: float,
+    y: float,
+    s: str,
+    cls: str = "ink",
+    size: float = 13,
+    anchor: str = "start",
+    weight: str = "normal",
+) -> str:
     """One SVG text element."""
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" class="{cls}" font-size="{size}" '
@@ -118,7 +126,7 @@ for i, (label, values) in enumerate(ROWS):
     parts.append(
         text(x0 - 12, y + bar_h / 2 + 5, label, size=14, anchor="end", weight="600")
     )
-    x = x0
+    x: float = x0
     total = sum(values)
     for j, value in enumerate(values):
         w = value * scale
@@ -169,7 +177,15 @@ parts.append("</svg>")
 W2, H2 = 760, 640
 
 
-def node(x, y, w, h, lines, cls="box", rx=8):
+def node(
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    lines: list[str],
+    cls: str = "box",
+    rx: float = 8,
+) -> list[str]:
     """A rounded box with centred lines, the first one bold."""
     out = [
         f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" '
@@ -183,7 +199,7 @@ def node(x, y, w, h, lines, cls="box", rx=8):
     return out
 
 
-def diamond(cx, cy, w, h, lines):
+def diamond(cx: float, cy: float, w: float, h: float, lines: list[str]) -> list[str]:
     """A decision diamond with centred lines."""
     pts = f"{cx},{cy - h / 2} {cx + w / 2},{cy} {cx},{cy + h / 2} {cx - w / 2},{cy}"
     out = [f'<polygon points="{pts}" class="box" stroke-width="1.5"/>']
@@ -194,7 +210,9 @@ def diamond(cx, cy, w, h, lines):
     return out
 
 
-def arrow(x1, y1, x2, y2, label=None):
+def arrow(
+    x1: float, y1: float, x2: float, y2: float, label: str | None = None
+) -> list[str]:
     """A straight arrow, vertical or horizontal, with an optional label."""
     out = [
         f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" class="edge" stroke-width="1.5"/>'

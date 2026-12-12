@@ -26,7 +26,8 @@
 - **The router itself**: connection state and rates, line bandwidth, public
   addresses, temperatures, fans, LAN ports, disks, Wi-Fi, calls and reboot.
 - **Gentle on the box**: each kind of data is polled at its own rate, one request
-  at a time, and entities are only updated when their data changes. Every
+  at a time, and entities are only updated when their data changes: about 600
+  requests an hour with an alarm ([Box endurance](#box-endurance)). Every
   interval can be changed in the options.
 - **Self-healing**: reboots the box when its io-homecontrol radio stops moving
   the shutters, a known failure after a day or two of uptime (can be turned off).
@@ -54,8 +55,11 @@
 |---|:---:|:---:|
 | Ultra (v9) | ✅ | ✅ |
 | Delta (v7) | ✅ | ✅ |
-| Pop (v8) | ✅ | — no home automation on this model |
-| Revolution (v6) | ✅ | — no home automation on this model |
+| Pop (v8) | ✅ | — |
+| Revolution (v6) | ✅ | — |
+
+Pop and Revolution have no home automation: only the router, network and storage
+entities exist on them.
 
 Freebox Home devices: alarm (F-MSEC07A), motion sensors (F-HAPIR01A), door and
 window sensors (F-HADWS01A), keyfobs (F-HAKFB01A), cameras (F-HACAM01A),
@@ -217,7 +221,6 @@ a reboot brings it back. The integration is built to ask as little as possible:
   hosts in bridge mode, home events) are not asked again.
 - **One session, one WebSocket**: the session is reused until it expires, closed
   on unload, and an event the box refuses is not offered again.
-
 - **Defaults chosen for endurance**: home automation every 10 s, box state and
   LAN ports every 2 min, and a device followed every 3 s after a command.
 
@@ -233,10 +236,10 @@ quicker but about doubles the load. Lowering any interval below its default is
 the first thing to undo if the box becomes unstable.
 
 **When io-homecontrol hangs anyway**, the integration notices it: a shutter is
-told to move, followed for the fast refresh duration, and never moves. After two
+told to move, followed for the follow-up duration, and never moves. After two
 such commands in a row within an hour, with none that worked in between, the box
 is rebooted and a repair issue tells you. With **Reboot → Reboot when
-io-homecontrol hangs** turned off, the issue only advises to reboot.
+io-homecontrol hangs** turned off, the issue only advises a reboot.
 
 <p align="center">
   <img src="docs/images/io-homecontrol-watchdog.svg" width="760"
@@ -251,8 +254,9 @@ Safeguards:
   help cannot loop.
 - The issue goes away as soon as a device reacts again.
 
-A scheduled reboot (**Reboot → Reboot every N days**) remains available, but is
-no longer needed: a daily reboot automation can be turned off.
+A scheduled reboot (**Reboot → Reboot every N days**) and the **Reboot** button
+of the box remain available, but a daily reboot is no longer needed: such an
+automation can be turned off.
 
 ## Upgrading from 1.x
 

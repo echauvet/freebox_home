@@ -7,6 +7,12 @@
       "rate_up": {
         "default": "mdi:upload-network"
       },
+      "bandwidth_down": {
+        "default": "mdi:download-multiple"
+      },
+      "bandwidth_up": {
+        "default": "mdi:upload-multiple"
+      },
       "connection_state": {
         "default": "mdi:wan",
         "state": {
@@ -20,6 +26,15 @@
       },
       "ipv6": {
         "default": "mdi:ip-network"
+      },
+      "port_link_speed": {
+        "default": "mdi:speedometer"
+      },
+      "port_rx_rate": {
+        "default": "mdi:download"
+      },
+      "port_tx_rate": {
+        "default": "mdi:upload"
       },
       "fan": {
         "default": "mdi:fan"
@@ -101,6 +116,20 @@
       },
       "other": {
         "default": "mdi:help-network"
+      }
+    },
+    "binary_sensor": {
+      "port_link": {
+        "default": "mdi:ethernet",
+        "state": {
+          "off": "mdi:ethernet-off"
+        }
+      },
+      "cover": {
+        "default": "mdi:shield-check",
+        "state": {
+          "on": "mdi:shield-alert"
+        }
       }
     }
   },
