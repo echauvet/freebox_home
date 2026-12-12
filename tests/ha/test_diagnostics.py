@@ -37,8 +37,8 @@ async def test_device_diagnostics(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """The raw data of the device's home node."""
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, f"{MAC}-node_{ALARM_ID}")}
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{MAC}-node_{ALARM_ID}"), init_integration.entry_id
     )
     data = await async_get_device_diagnostics(hass, init_integration, device)
     assert data["device_identifiers"] == [ALARM_ID]

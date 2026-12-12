@@ -57,7 +57,9 @@ async def test_setup_unload(
     assert init_integration.state is ConfigEntryState.LOADED
     mock_api.open_setup.assert_awaited_once()
     assert mock_api.open_setup.await_args.kwargs == {"request_token": False}
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, MAC)})
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, MAC), init_integration.entry_id
+    )
     assert device is not None
     assert device.name == "Freebox Delta"
     assert device.model == "Freebox Delta"
@@ -335,7 +337,7 @@ async def test_stale_devices(
     def device(**kwargs: Any) -> dr.DeviceEntry:
         return registry.async_get_or_create(config_entry_id=entry_id, **kwargs)
 
-    router = registry.async_get_device(identifiers={(DOMAIN, MAC)})
+    router = registry.async_get_device_by_identifier((DOMAIN, MAC), entry_id)
     node = device(identifiers={(DOMAIN, f"{MAC}-node_3")})
     disk = device(identifiers={(DOMAIN, f"{MAC}-disk_1000")})
     host = device(connections={(dr.CONNECTION_NETWORK_MAC, "11:22:33:44:55:66")})

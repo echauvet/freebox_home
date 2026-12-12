@@ -386,8 +386,8 @@ async def test_nodes_appear_disappear_renamed(
     shutter["label"] = "Cuisine Est"
     mock_api.nodes.append({"label": "no id"})
     await async_poll(hass, init_integration, "home")
-    device = dr.async_get(hass).async_get_device(
-        identifiers={(DOMAIN, f"{MAC}-node_{SHUTTER_ID}")}
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{MAC}-node_{SHUTTER_ID}"), init_integration.entry_id
     )
     assert device.name == "Cuisine Est"
 
@@ -441,9 +441,11 @@ async def test_translated_device_names(
 ) -> None:
     """Disks and unnamed hosts get a device name from the translations."""
     registry = dr.async_get(hass)
-    disk = registry.async_get_device(identifiers={(DOMAIN, f"{MAC}-disk_1000")})
+    disk = registry.async_get_device_by_identifier(
+        (DOMAIN, f"{MAC}-disk_1000"), init_integration.entry_id
+    )
     assert disk.name == "Disk 1000"
-    host = registry.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, "aa:00:00:00:00:02")}
+    host = registry.async_get_device_by_connection(
+        (dr.CONNECTION_NETWORK_MAC, "aa:00:00:00:00:02"), init_integration.entry_id
     )
     assert host.name == "Unknown device"
