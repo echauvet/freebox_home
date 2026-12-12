@@ -9,7 +9,6 @@
             "unknown": "Error inesperat",
             "home_permission": "Permís per a domòtica i sistema d'alarma",
             "camera_permission": "Permís per a accés a càmeres",
-            "provisioning_permission": "Permís per a aprovisionament de dispositius",
             "settings_permission": "Permís per a modificar configuració de Freebox",
             "invalid_token": "Heu suprimit el testimoni de Home Assistant, netegeu la vostra configuració"
         },
@@ -34,22 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "scan_interval": "Interval de actualització (segons)",
-                    "reboot_interval_days": "Reiniciar cada (dies)",
-                    "reboot_time": "Hora de reinici programada (HH:MM)",
-                    "temp_refresh_interval": "Interval de sondeig ràpid (segons)",
-                    "temp_refresh_duration": "Durada del sondeig ràpid (segons)"
-                },
-                "data_description": {
-                    "scan_interval": "Freqüència d'actualització de dades Freebox (10-300 segons)",
-                    "reboot_interval_days": "Dies entre reicis (0-30, 0 deshabilita)",
-                    "reboot_time": "Hora local per reiniciar (24h HH:MM)",
-                    "temp_refresh_interval": "Freqüència de sondeig després de comandaments com canvis de posició de persianes (1-5 segons, per defecte 2)",
-                    "temp_refresh_duration": "Quant de temps mantenir el sondeig ràpid després d'una ordre (30-120 segons, per defecte 120)"
-                },
                 "title": "Opcions Freebox",
-                "description": "Configureu les opcions d'integració de Freebox"
+                "description": "Configureu les opcions d'integració de Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Reiniciar cada (dies)",
+                            "reboot_time": "Hora de reinici programada (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Interval de sondeig ràpid (segons)",
+                            "temp_refresh_duration": "Durada del sondeig ràpid (segons)"
+                        }
+                    }
+                }
             }
         }
     }

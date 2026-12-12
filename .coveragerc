@@ -1,0 +1,10 @@
+# Coverage of the integration by both test suites (see CONTRIBUTING.md)
+[run]
+source = .
+omit =
+    */tests/*
+    conftest.py
+
+[report]
+show_missing = true
+skip_covered = true

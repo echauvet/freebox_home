@@ -9,7 +9,6 @@
             "unknown": "Onerwaarte Feeler",
             "home_permission": "Haiser- a Beléierungsrechter erlaaben",
             "camera_permission": "Kamera-Rechter erlaaben",
-            "provisioning_permission": "Provisioning-Rechter erlaaben",
             "settings_permission": "Astellungen-Rechter erlaaben",
             "invalid_token": "Dir hutt de Home Assistant Token geläscht, léischt Är Konfiguratioun"
         },
@@ -34,22 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "scan_interval": "Aktualisierungs-Intervall (Sekonnen)",
-                    "reboot_interval_days": "Restart all (Deeg)",
-                    "reboot_time": "Geplangte Restart-Zäit (HH:MM)",
-                    "temp_refresh_interval": "Schnell Oofraag Intervall (Sekonnen)",
-                    "temp_refresh_duration": "Schnell Oofraag Dauer (Sekonnen)"
-                },
-                "data_description": {
-                    "scan_interval": "Wéi oft de Freebox fir Aktualiséierungen oofraagt gëtt (10-300 Sekonnen)",
-                    "reboot_interval_days": "Wéi vill Deeg tëschent Restarts (0-30, 0 deaktivéiert)",
-                    "reboot_time": "Lokal Zäit fir Restart (24h HH:MM)",
-                    "temp_refresh_interval": "Oofraag Frequenz no Beféhl wéi Positiounsännerungen vun Rollodën (1-5 Sekonnen, Standard 2)",
-                    "temp_refresh_duration": "Wéi laang d'schnell Oofraag no engem Beféhl gehandhaaft gëtt (30-120 Sekonnen, Standard 120)"
-                },
                 "title": "Freebox Optiounen",
-                "description": "Freebox Integratiouns-Optiounen konfigurieren"
+                "description": "Freebox Integratiouns-Optiounen konfigurieren",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Restart all (Deeg)",
+                            "reboot_time": "Geplangte Restart-Zäit (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Schnell Oofraag Intervall (Sekonnen)",
+                            "temp_refresh_duration": "Schnell Oofraag Dauer (Sekonnen)"
+                        }
+                    }
+                }
             }
         }
     }

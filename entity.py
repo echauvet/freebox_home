@@ -1,409 +1,254 @@
-"""Think of this as a "template" or "parent class" that all specific Freebox
-devices (covers, switches, alarms, etc.) inherit from. It handles all the
-common tasks so individual device types don't have to repeat the same code.
+"""Base entities shared by every Freebox platform.
 
-Utility Features:
-- Safe string truncation for long device names
-- Timestamp formatting for sensor displays
+Entities never poll: they read their state from :class:`~.router.FreeboxRouter`
+and subscribe to the topics they depend on (:mod:`.pubsub`), so the state is
+written only when their own data changed, or when the box becomes reachable
+or unreachable. Interpreting the node data is left to :mod:`.nodes` (pure,
+unit tested): entities stay thin.
+
+Entities are named the Home Assistant way (``has_entity_name``): the device
+name, followed by the translated entity name when the entity is not the main
+feature of its device. Unique IDs are built from stable keys (see
+:mod:`.migration` for those of version 1 entries).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import timedelta
+from collections.abc import Callable, Iterable, Mapping
 import logging
-from typing import Any
+from typing import Any, override
 
-from homeassistant.core import HomeAssistant
+from freebox_api.exceptions import InsufficientPermissionsError
+
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.util import dt as dt_util
+from homeassistant.helpers.entity import Entity, EntityDescription
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import (
-    CATEGORY_TO_MODEL,
-    CONF_TEMP_REFRESH_INTERVAL,
-    DEFAULT_TEMP_REFRESH_INTERVAL,
-    DOMAIN,
-    FreeboxHomeCategory,
-    TEMP_REFRESH_DURATION,
-    TEMP_REFRESH_INTERVAL,
+from .const import DOMAIN
+from .migration import node_device_identifier
+from .nodes import (
+    endpoint_value,
+    node_firmware,
+    node_label,
+    node_manufacturer_model,
+    node_signature,
 )
-from .router import FreeboxRouter
-from .utilities import truncate_string, format_timestamp
+from .pubsub import TOPIC_AVAILABILITY, TOPIC_LAN_PORTS, TOPIC_NODE_LIST, node_topic
+from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
+from .utilities import lan_port_name
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class FreeboxHomeEntity(Entity):
-    """ Base representation of a Freebox Home entity.
-    
-    This class provides common functionality for all Freebox Home entities,
-    including device information, state management, and API communication.
+def command_error(err: Exception) -> HomeAssistantError:
+    """Translated error for a command the box refused or did not answer."""
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=(
+            "missing_permission"
+            if isinstance(err, InsufficientPermissionsError)
+            else "command_failed"
+        ),
+        translation_placeholders={"error": str(err)},
+    )
+
+
+@callback
+def async_add_node_entities(
+    entry: FreeboxConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    build: Callable[[FreeboxRouter, Mapping[str, Any]], Iterable[Entity]],
+) -> None:
+    """Create the entities of each home node: now, then for each new node.
+
+    ``build`` returns the entities of one node for the calling platform.
     """
+    router = entry.runtime_data
+    known: set[int] = set()
+
+    @callback
+    def _add_new_nodes() -> None:
+        entities: list[Entity] = []
+        for node_id, node in list(router.home_nodes.items()):
+            if node_id not in known:
+                known.add(node_id)
+                entities.extend(build(router, node))
+        if entities:
+            async_add_entities(entities)
+
+    entry.async_on_unload(router.signals.subscribe(TOPIC_NODE_LIST, _add_new_nodes))
+    _add_new_nodes()
+
+
+class FreeboxEntity(Entity):
+    """Entity attached to the router device."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    # Topics this entity reads, besides availability (set by subclasses)
+    _topics: tuple[str, ...] = ()
+
+    def __init__(self, router: FreeboxRouter) -> None:
+        """Bind the entity to the router."""
+        self._router = router
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Write the state whenever one of the entity's topics is published."""
+        await super().async_added_to_hass()
+        for topic in (TOPIC_AVAILABILITY, *self._topics):
+            self.async_on_remove(
+                self._router.signals.subscribe(topic, self.async_write_ha_state)
+            )
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Unavailable while the box does not answer."""
+        return self._router.available
+
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """Router device."""
+        return self._router.device_info
+
+
+class FreeboxLanPortEntity(FreeboxEntity):
+    """Entity of one LAN switch port of the router."""
+
+    _topics = (TOPIC_LAN_PORTS,)
 
     def __init__(
-        self,
-        hass: HomeAssistant,
-        router: FreeboxRouter,
-        node: dict[str, Any],
-        sub_node: dict[str, Any] | None = None,
+        self, router: FreeboxRouter, port_id: int, description: EntityDescription
     ) -> None:
-        """ Initialize a Freebox Home entity.
-        
-        Sets up the entity with device information, manufacturer details,
-        and configures the device registry entry.
-        Args:
-            hass: The Home Assistant instance
-        Args:
-            router: The FreeboxRouter instance
-        Args:
-            node: The main node data from the Freebox API
-        Args:
-            sub_node: Optional sub-node data for multi-endpoint devices
-        Returns:
-            None
-        """
-        # Store references to Home Assistant and the router
-        self._hass = hass
-        self._router = router
-        
-        # Store the device node data (contains all device info from Freebox)
-        self._node = node
-        self._sub_node = sub_node
-        
-        # Extract basic device information
-        self._id = node["id"]  # Unique ID from Freebox
-        self._attr_name = truncate_string(node["label"].strip(), max_length=100)  # Device name (safe truncation)
-        self._device_name = self._attr_name
-        
-        # Create a unique ID for Home Assistant (combines router MAC + device ID)
-        self._attr_unique_id = f"{self._router.mac}-node_{self._id}"
+        """Name the entity after the port (``Port 1 link``...)."""
+        super().__init__(router)
+        self.entity_description = description
+        self._port_id = port_id
+        self._attr_unique_id = f"{router.mac} lan_port {port_id} {description.key}"
+        self._attr_translation_placeholders = {
+            "port": lan_port_name(router.lan_ports[port_id])
+        }
 
-        # If this is a sub-device (e.g., button on a multi-button remote),
-        # append the sub-device name to make it unique
-        if sub_node is not None:
-            self._attr_name += " " + truncate_string(sub_node["label"].strip(), max_length=50)
-            self._attr_unique_id += "-" + sub_node["name"].strip()
+    @property
+    def port(self) -> dict[str, Any] | None:
+        """Latest status of the port."""
+        return self._router.lan_ports.get(self._port_id)
 
-        # Set entity availability and firmware version
-        self._available = True
-        self._firmware = node["props"].get("FwVersion")
-        
-        # This will hold the cleanup function for update signals
-        self._remove_signal_update: Callable[[], None] | None = None
 
-        # Determine manufacturer and model based on device category
-        # Most devices are made by Freebox, but some (like Somfy shutters)
-        # are third-party devices that work with Freebox
-        self._model = CATEGORY_TO_MODEL.get(node["category"])
-        node_inherit = node["type"].get("inherit")
-        
-        # Check if this is a Somfy RTS (Radio Technology Somfy) device
-        if node_inherit == "node::rts":
-            self._manufacturer = "Somfy"
-            self._model = CATEGORY_TO_MODEL[FreeboxHomeCategory.RTS]
-        # Check if this is a Somfy IO-homecontrol device
-        elif node_inherit == "node::ios":
-            self._manufacturer = "Somfy"
-            self._model = CATEGORY_TO_MODEL[FreeboxHomeCategory.IOHOME]
-        # Default to Freebox for all other devices
-        else:
-            self._manufacturer = "Freebox SAS"
+class FreeboxHomeEntity(FreeboxEntity):
+    """Entity backed by a Freebox Home node (alarm, sensor, shutter, camera...)."""
 
-        # Create device information for Home Assistant's device registry
-        # This groups all entities from the same physical device together in the UI
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, self._id)},  # Unique identifier for this device
-            manufacturer=self._manufacturer,     # Who made it (Freebox, Somfy, etc.)
-            model=self._model,                   # What type of device it is
-            name=self._device_name,              # Human-readable name
-            sw_version=self._firmware,           # Firmware version
-            via_device=(                         # Connected through the Freebox router
-                DOMAIN,
-                router.mac,
-            ),
+    def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:
+        """Remember the node; its live data is read from the router."""
+        super().__init__(router)
+        self._node_id: int = node["id"]
+        self._initial_node = node
+        self._topics = (node_topic(self._node_id),)
+
+    @property
+    def node(self) -> Mapping[str, Any]:
+        """Latest data of the node."""
+        return self._router.home_nodes.get(self._node_id, self._initial_node)
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Unavailable when the box is unreachable or no longer reports the node."""
+        return super().available and (
+            not self._router.present_node_ids
+            or self._node_id in self._router.present_node_ids
         )
 
-    async def async_update_signal(self) -> None:
-        """ Update entity state from router signal.
-
-        Called when the router dispatches an update signal to refresh
-        entity state and attributes from the latest node data. Updates
-        the node reference, adjusts the human-readable name (including
-        sub-node label when present), and pushes the new state to Home Assistant.
-        
-        This is called automatically when the Freebox sends us new data about
-        this device (push notification), so we don't have to constantly ask
-        for updates (polling).
-        Returns:
-            None
-        See Also:
-            FreeboxRouter.signal_home_device_update
-        """
-        # Get the latest device data from the router's cache
-        self._node = self._router.home_nodes[self._id]
-        
-        # Update the display name (user might have renamed it in Freebox app)
-        if self._sub_node is None:
-            self._attr_name = self._node["label"].strip()
-        else:
-            self._attr_name = (
-                self._node["label"].strip() + " " + self._sub_node["label"].strip()
-            )
-        
-        # Tell Home Assistant to update the UI with the new state
-        self.async_write_ha_state()
-
-    async def get_home_endpoint_tileset_value(self, command_id: Any) -> Any | None:
-        """ Get the tileset for a Home endpoint via the Freebox API.
-        """
-        # Validate that we have a valid command ID
-        if command_id is None:
-            _LOGGER.error("Cannot get endpoint value: command_id is None")
-            return None
-
-        # Get complete node data (all endpoints) in one API call
-        # Send the command to the Freebox
-        node = await self._router.home.get_home_tile(self._id)
-        _LOGGER.debug("Tileset data for node %s: %s", self._id, node)
-        value = next(
-            (item["value"]
-             for bloc in node
-             for item in bloc["data"]
-             if item.get("ep_id") == command_id),
-            None
-        )
-        return value
-
-    async def set_home_endpoint_value(
-        self, command_id: int | None, value: bool | None = None
-    ) -> bool:
-        """ Set a Home endpoint value via the Freebox API.
-
-        Sends a command to the Freebox Home API to set a value for
-        a specific endpoint on this device. Used for operations such as
-        arming alarms or toggling actuators.
-        
-        Example: To turn on a switch, we send a command to its "on" endpoint.
-        Example: To set an alarm to "armed away", we send a command to its "arm_away" endpoint.
-        Args:
-            command_id: Endpoint command identifier to execute
-        Args:
-            value: Optional payload value to send (defaults to None)
-        Returns:
-            True on success, False when command_id is missing
-        Raises:
-            freebox_api.exceptions.FreepyboxError Derivatives on API failure
-        See Also:
-            get_home_endpoint_value
-        """
-        # Validate that we have a valid command ID
-        if command_id is None:
-            _LOGGER.error("Cannot set endpoint value: command_id is None")
-            return False
-
-        # Send the command to the Freebox
-        await self._router.home.set_home_endpoint_value(
-            self._id, command_id, {"value": value}
-        )
-        return True
-
-    async def get_home_endpoint_value(self, command_id: Any) -> Any | None:
-        """ Get a Home endpoint value via the Freebox API.
-
-        Retrieves the current value for a specific endpoint on this device
-        by fetching the complete node data (more efficient than single endpoint call).
-        
-        Example: To check if a switch is on, we read its "state" endpoint.
-        Example: To check alarm status, we read its "status" endpoint.
-        Args:
-            command_id: Endpoint command identifier to read
-        Returns:
-            Endpoint value when available, None if command_id is invalid
-        Raises:
-            freebox_api.exceptions.FreepyboxError Derivatives on API failure
-        See Also:
-            set_home_endpoint_value
-        """
-        # Validate that we have a valid command ID
-        if command_id is None:
-            _LOGGER.error("Cannot get endpoint value: command_id is None")
-            return None
-
-        # Get complete node data (all endpoints) in one API call
-        node_data = await self._router.get_node_data(self._id)
-        if node_data and "show_endpoints" in node_data:
-            # Find the requested endpoint in the node data
-            for endpoint in node_data["show_endpoints"]:
-                if endpoint["id"] == command_id:
-                    return endpoint.get("value")
-        return None
-
-    async def _start_temp_refresh(self) -> None:
-        """ Start temporary high-frequency refresh after state change.
-        
-        Initiates a temporary polling period with high frequency (configurable interval)
-        for 120 seconds after a state-changing command using the global timer system.
-        
-        WHY WE NEED THIS:
-        When you close a shutter, it takes time to physically close. We want to
-        show the real-time progress in Home Assistant, so we poll more frequently
-        for a short period. After 120 seconds, we return to normal update frequency.
-        Returns:
-            None
-        """
-        # Get the configured refresh interval (default to 2 seconds if not set)
-        refresh_interval = self._router.config_entry.options.get(
-            CONF_TEMP_REFRESH_INTERVAL, DEFAULT_TEMP_REFRESH_INTERVAL
-        )
-        
-        # Create refresh callback
-        async def _refresh() -> None:
-            await self.async_update()
-            self.async_write_ha_state()
-        
-        # Use global timer system
-        self._router.start_entity_refresh_timer(
-            entity_id=self.entity_id,
-            refresh_callback=_refresh,
-            interval_seconds=refresh_interval,
-            duration_seconds=TEMP_REFRESH_DURATION,
+    @property
+    @override
+    def device_info(self) -> DeviceInfo:
+        """One device per node, linked to the router."""
+        node = self.node
+        manufacturer, model = node_manufacturer_model(node)
+        return DeviceInfo(
+            identifiers={
+                (DOMAIN, node_device_identifier(self._router.mac, self._node_id))
+            },
+            manufacturer=manufacturer,
+            model=model,
+            name=node_label(node),
+            sw_version=node_firmware(node),
+            via_device_id=self._router.device_id,
         )
 
-    def get_command_id(self, nodes: list[dict[str, Any]], ep_type: str, name: str) -> int | None:
-        """ Get the command ID for a specific endpoint.
-
-        Searches through the node's endpoints to find the command identifier
-        matching the requested endpoint type and name.
-        
-        WHAT ARE ENDPOINTS?
-        Each Freebox device has multiple "endpoints" - think of them as buttons
-        or sensors on the device. For example, a shutter has endpoints for:
-        - "position_set" (to set the position)
-        - "stop" (to stop movement)
-        - "state" (to read current position)
-        
-        This function finds the numeric ID for a specific endpoint by name.
-        Args:
-            nodes: Iterable of endpoint node definitions
-        Args:
-            ep_type: Endpoint type discriminator (for example "slot" or "signal")
-        Args:
-            name: Endpoint name to search for
-        Returns:
-            Matching command identifier or None when not found
-        @warning Logs a warning when the mapping cannot be resolved
-        """
-        # Search through all endpoints to find the one we want
-        # This uses a "generator expression" - an efficient way to search a list
-        endpoint = next(
-            (
-                node
-                for node in nodes
-                if node["name"] == name and node["ep_type"] == ep_type
-            ),
-            None,  # Return None if not found
-        )
-        
-        # If we didn't find it, log a warning
-        if endpoint is None:
-            _LOGGER.warning(
-                "Freebox Home device has no command for %s/%s", name, ep_type
-            )
-            return None
-        
-        # Return the numeric ID of this endpoint
-        return endpoint["id"]
-
+    @override
     async def async_added_to_hass(self) -> None:
-        """ Register state update callback when entity is added to Home Assistant.
-        
-        Connects to the router's device update signal to receive notifications
-        when the device state changes.
-        
-        LIFECYCLE METHOD:
-        Home Assistant calls this automatically when the entity is first loaded.
-        We use it to "subscribe" to updates from the Freebox - like subscribing
-        to a newsletter so we get notifications when something changes.
-        Returns:
-            None
-        """
-        # Connect to the router's update signal so we get notified of changes
-        # The remove_signal_update() stores the cleanup function for later
-        self.remove_signal_update(
-            async_dispatcher_connect(
-                self._hass,
-                self._router.signal_home_device_update,
-                self.async_update_signal,  # Call this function when updates arrive
+        """Also follow renames of the node in the Freebox app."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._router.signals.subscribe(
+                node_topic(self._node_id), self._async_sync_device_name
             )
         )
+        self._async_sync_device_name()
 
+    @callback
+    def _async_sync_device_name(self) -> None:
+        """Give the device the node's current label.
+
+        Only the default name changes: a name set by the user in Home
+        Assistant (``name_by_user``) is kept.
+        """
+        if (device := self.device_entry) is None:
+            return
+        label = node_label(self.node)
+        if device.name != label:
+            dr.async_get(self.hass).async_update_device(device.id, name=label)
+
+    def endpoint_value(self, endpoint_id: int | None) -> Any:
+        """Current value of one of the node's endpoints, or None."""
+        return endpoint_value(self.node, endpoint_id)
+
+    async def async_send_command(
+        self,
+        endpoint_id: int | None,
+        value: Any = None,
+        *,
+        stop_when_stable: bool = True,
+        is_done: Callable[[], bool] | None = None,
+    ) -> None:
+        """Send a value to an endpoint, then follow the device with fast polling.
+
+        See :meth:`FreeboxRouter.start_fast_refresh` for ``stop_when_stable``
+        and ``is_done``.
+
+        Raises:
+            HomeAssistantError: if the endpoint is unknown, the application
+                lacks permission, or the box does not answer.
+        """
+        if endpoint_id is None:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_not_supported",
+                translation_placeholders={"entity_id": self.entity_id},
+            )
+        # The fast refresh compares with the state *before* the command: the
+        # box may report the requested value right away.
+        before = node_signature(self.node)
+        try:
+            await self._router.async_set_endpoint(self._node_id, endpoint_id, value)
+        except FREEBOX_ERRORS as err:
+            raise command_error(err) from err
+
+        await self._router.async_refresh_node(self._node_id)
+        # Always follow the device: what the box reports right after a
+        # command may be the requested value, not the real one.
+        self._router.start_fast_refresh(
+            self._node_id, stop_when_stable, is_done, initial_signature=before
+        )
+
+    @override
     async def async_will_remove_from_hass(self) -> None:
-        """ Clean up when entity is removed from Home Assistant.
-        
-        Disconnects from the router's device update signal and stops any active refresh timer.
-        
-        LIFECYCLE METHOD:
-        Home Assistant calls this when the entity is being removed (e.g., integration
-        is unloaded or disabled). We need to clean up our timers and subscriptions
-        to avoid memory leaks and prevent errors from trying to update a deleted entity.
-        Returns:
-            None
-        """
-        # Stop any active refresh timer using global system
-        self._router.stop_entity_refresh_timer(self.entity_id)
-        
-        # Disconnect from the router's update signal
-        if self._remove_signal_update is not None:
-            self._remove_signal_update()  # Unsubscribe from updates
-
-    def remove_signal_update(self, dispatcher: Callable[[], None]) -> None:
-        """ Register state update callback dispatcher.
-        
-        Stores the dispatcher callback for later cleanup.
-        
-        This is a helper that stores the "unsubscribe" function so we can
-        call it later when cleaning up.
-        Args:
-            dispatcher: The dispatcher callback function
-        Returns:
-            None
-        """
-        self._remove_signal_update = dispatcher
-
-    def get_value(self, ep_type: str, name: str) -> Any:
-        """ Get a value from the node's show_endpoints.
-        
-        Searches through the node's visible endpoints to find and return
-        the value matching the specified endpoint type and name.
-        
-        DIFFERENCE FROM get_home_endpoint_value():
-        This method reads from cached data (no API call), while
-        get_home_endpoint_value() makes a fresh API request to the Freebox.
-        Use this when you just need the last known value quickly.
-        Args:
-            ep_type: The endpoint type
-        Args:
-            name: The endpoint name
-        Returns:
-            The endpoint value if found, None otherwise
-        """
-        # Search through the cached endpoint data
-        endpoint = next(
-            (
-                ep
-                for ep in self._node["show_endpoints"]
-                if ep["name"] == name and ep["ep_type"] == ep_type
-            ),
-            None,
-        )
-        
-        if endpoint is None:
-            _LOGGER.warning(
-                "Freebox Home device has no value for %s/%s", ep_type, name
-            )
-            return None
-        
-        return endpoint.get("value")
+        """Stop the fast refresh of this node."""
+        self._router.stop_fast_refresh(self._node_id)
+        await super().async_will_remove_from_hass()

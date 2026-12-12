@@ -16,16 +16,16 @@ There are many ways to contribute:
 
 1. **Check existing issues** - Someone might already be working on it
 2. **Discuss major changes** - Open an issue first for significant modifications
-3. **Follow code standards** - PEP 8 for style, PEP 257 for docstrings
+3. **Follow code standards** - `ruff check` and `ruff format` must pass
 4. **Test your changes** - Ensure everything works as expected
 
 ## 🐛 Reporting Bugs
 
 When reporting bugs, please include:
 
-- **Home Assistant version**: e.g., 2024.1.0
-- **Integration version**: e.g., 1.3.1
-- **Freebox model**: Delta, Revolution, etc.
+- **Home Assistant version**: e.g., 2026.12.2
+- **Integration version**: e.g., 2.0.0
+- **Freebox model**: Ultra, Delta, Pop, Revolution
 - **Description**: Clear description of the issue
 - **Steps to reproduce**: How to trigger the bug
 - **Expected behavior**: What should happen
@@ -58,9 +58,11 @@ cd freebox_home
 python3 -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Install development dependencies
-pip install -e ".[dev]"
-pip install homeassistant pytest pytest-asyncio black flake8 mypy
+# Pure-module tests and linting only (Home Assistant not needed)
+pip install pytest ruff
+
+# Full checks: Home Assistant test harness (Python 3.14), coverage, mypy
+pip install pytest-homeassistant-custom-component pytest-timeout PyTurboJPEG mypy
 ```
 
 ### 3. Create a Branch
@@ -77,10 +79,10 @@ git checkout -b fix/bug-description
 
 ### Python Style Guide
 
-- **PEP 8**: Follow Python style guide
-- **PEP 257**: Use proper docstrings
-- **Type hints**: Use where applicable
-- **Line length**: Maximum 88 characters (Black formatter)
+- **Ruff**: the rules of Home Assistant core (`ruff.toml`), formatted with `ruff format`
+- **Docstrings**: every module, class and public function (Google style, below)
+- **Type hints**: on every function signature
+- **Comments**: say *why*, not *what*; no commented-out code
 
 ### Docstring Format
 
@@ -107,52 +109,115 @@ def example_function(param1: str, param2: int) -> bool:
 ### Code Quality Checks
 
 ```bash
-# Format code with Black
-black .
+# Lint and format with the Ruff rules of Home Assistant core (ruff.toml)
+ruff check .
+ruff format .
 
-# Check style with flake8
-flake8 . --max-line-length=88
-
-# Type check with mypy (optional)
-mypy . --ignore-missing-imports
-
-# Run tests
-python test_changes.py
-pytest  # If pytest is installed
+# Strict typing, with the settings of Home Assistant core (mypy.ini). mypy
+# needs the package path: run it from a folder holding
+# custom_components/freebox_home (a symlink to this repository will do).
+mypy --config-file custom_components/freebox_home/mypy.ini \
+    --exclude 'freebox_home/tests/' -p custom_components.freebox_home
 ```
+
+The integration follows the Home Assistant
+[quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/)
+up to platinum: `quality_scale.yaml` gives the status of each rule. Keep it
+true when you change something (a new action needs an exception translation,
+a new entity a translation key and an icon, and so on).
+
+## 🏗️ Architecture
+
+| Module | Role | Needs HA |
+|---|---|---|
+| `validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
+| `nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
+| `fast_refresh.py` | Stop rule of the fast polling after a command | no |
+| `polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
+| `pubsub.py` | Topic notifications router → entities, snapshot diff | no |
+| `migration.py` | Rewrite of older unique IDs and device identifiers to stable keys | no |
+| `open_helper.py` | Opens the API session without blocking the event loop | yes |
+| `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
+| `utilities.py` | Small helpers (`safe_get`, reboot schedule, model names) | no |
+| `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
+| `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
+| `diagnostics.py` | Redacted raw data for debugging | yes |
+
+Rule: put any logic that reads Freebox data in a pure module and test it;
+platforms should only map its result to Home Assistant properties.
+Unique IDs are built from description keys: never change a key (existing
+entities and history depend on it); a change needs a migration (see
+`migration.py`). Device identifiers embed the router MAC (`<mac>-node_<id>`,
+`<mac>-disk_<id>`). Entry migrations run at setup
+(`__init__.py`), keyed on the config entry minor version (`MINOR_VERSION` in
+`config_flow.py`). Entity names come from `translation_key` in
+`translations/*.json` (keep `strings.json` in sync with `en.json`).
 
 ## 🧪 Testing
 
 ### Run Existing Tests
 
 ```bash
-# Syntax validation
-python test_changes.py
+# Unit tests of the pure modules (no Home Assistant needed)
+cd tests && python -m pytest
 
-# Unit tests (if available)
-pytest tests/
+# Home Assistant tests: config flow, setup, migrations, every platform, router,
+# WebSocket listener, diagnostics; the Freebox is mocked (tests/ha/conftest.py)
+cd tests/ha && python -m pytest
 
-# Test in Home Assistant
-# Copy integration to config/custom_components/freebox_home
-# Restart Home Assistant
-# Check logs for errors
+# Both suites with coverage; fails below 95 % (run from the repository root)
+tests/coverage.sh
+
+# Check that every imported Home Assistant / freebox-api name exists in a given
+# Home Assistant version (run from the repository root)
+python3 tests/check_imports.py 2026.12.2 /path/to/unpacked/freebox_api_wheel
 ```
+
+hassfest (the manifest, translations, icons and services validator of Home
+Assistant) runs in the CI. Then test on a real box: copy the integration to
+`config/custom_components/freebox_home`, restart Home Assistant and check the
+logs.
 
 ### Write Tests
 
-- Add tests for new features
-- Ensure existing tests still pass
-- Test edge cases and error conditions
+- Pure logic (anything reading Freebox data): a test in `tests/`.
+- Behaviour in Home Assistant: a test in `tests/ha/`, using the `mock_api` and
+  `init_integration` fixtures; `async_poll` runs polling groups on demand.
+- The config flow stays at 100 % coverage, the whole at 95 % or more.
 
 ## 🌍 Translation
 
-To add or improve translations:
+Every text shown to users goes through the Home Assistant translations: entity
+and device names (`translation_key`), states of enum sensors, options and
+config flow forms, errors raised by actions, repair issues and services. The
+code never builds a user-visible sentence: it returns keys (for instance the
+keyfob buttons, `alarm_1_on`...) or `None` for unknown values, which Home
+Assistant shows in the user's language. Log messages stay in English.
 
-1. Navigate to `translations/`
-2. Copy `en.json` as a template
-3. Translate strings to your language
-4. Save as `{language_code}.json` (e.g., `fr.json`, `de.json`)
-5. Submit a pull request
+- `strings.json` is the source, in English. `translations/en.json` is what
+  Home Assistant loads for English: keep both in sync, with the texts written
+  out (custom integrations cannot use the `[%key:...%]` references of
+  `strings.json`).
+- English and French are complete. The other languages, inherited from the
+  core integration, are partial: Home Assistant shows English for a missing
+  text.
+- `tests/test_translations.py` checks that the complete languages have every
+  key of `strings.json`, that no language has a key `strings.json` lacks, and
+  that every text keeps the `{placeholders}` of its source text.
+
+To add or complete a language:
+
+1. Copy `translations/en.json` to `translations/<code>.json` (the Home
+   Assistant language code: `de`, `pt-BR`, `zh-Hant`...), or open the existing
+   file.
+2. Translate the texts; keep the keys and the `{placeholders}` unchanged.
+3. To maintain it as complete, add its code to `COMPLETE` in
+   `tests/test_translations.py`.
+4. Run `cd tests && python -m pytest test_translations.py`, then submit a pull
+   request.
+
+When you add a text to `strings.json`, add it to `en.json` and `fr.json` in the
+same change: the tests fail otherwise.
 
 ## 📤 Submitting Changes
 
@@ -192,8 +257,10 @@ git commit -m "Update French translations"
 
 Before submitting, ensure:
 
-- [ ] Code follows PEP 8 and PEP 257
-- [ ] All tests pass
+- [ ] `ruff check .` and `ruff format --check .` pass
+- [ ] mypy passes (strict)
+- [ ] `tests/coverage.sh` passes (coverage 95 % or more)
+- [ ] `quality_scale.yaml` is still true
 - [ ] New features have tests
 - [ ] Documentation updated (README, docstrings)
 - [ ] Commit messages are clear

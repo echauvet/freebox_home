@@ -9,7 +9,6 @@
             "unknown": "Neznana napaka: poskusite pozneje",
             "home_permission": "Dovolite dovoljenja za Dom in Alarm",
             "camera_permission": "Dovolite dovoljenja za Kamero",
-            "provisioning_permission": "Dovolite dovoljenja za Zagotavljanje",
             "settings_permission": "Dovolite dovoljenja za Nastavitve",
             "invalid_token": "Izbrisali ste žeton Home Assistant, počistite svojo konfiguracijo"
         },
@@ -34,22 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "scan_interval": "Interval osvežitve (sekunde)",
-                    "reboot_interval_days": "Ponovni zagon vsakih (dni)",
-                    "reboot_time": "Načrtovani čas ponovnega zagona (HH:MM)",
-                    "temp_refresh_interval": "Interval hitrega spraševanja (sekunde)",
-                    "temp_refresh_duration": "Trajanje hitrega spraševanja (sekunde)"
-                },
-                "data_description": {
-                    "scan_interval": "Kako pogosto spraševati Freebox za posodobitve (10-300 sekund)",
-                    "reboot_interval_days": "Koliko dni med ponovnimi zagoni (0-30, 0 onemogodi)",
-                    "reboot_time": "Lokalni čas za ponovni zagon (24h HH:MM)",
-                    "temp_refresh_interval": "Pogostost spraševanja po ukazih, kot so spremembe položaja rolet (1-5 sekund, privzeto 2)",
-                    "temp_refresh_duration": "Kako dolgo ohraniti hitro spraševanje po ukazu (30-120 sekund, privzeto 120)"
-                },
                 "title": "Možnosti Freebox",
-                "description": "Konfiguracija možnosti integracije Freebox"
+                "description": "Konfiguracija možnosti integracije Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Ponovni zagon vsakih (dni)",
+                            "reboot_time": "Načrtovani čas ponovnega zagona (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Interval hitrega spraševanja (sekunde)",
+                            "temp_refresh_duration": "Trajanje hitrega spraševanja (sekunde)"
+                        }
+                    }
+                }
             }
         }
     }

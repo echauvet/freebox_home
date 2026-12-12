@@ -9,7 +9,6 @@
             "unknown": "Neočekávaná chyba",
             "home_permission": "Oprávnění pro domácí automatizaci a systém alarmu",
             "camera_permission": "Oprávnění pro přístup ke kamerám",
-            "provisioning_permission": "Oprávnění pro zřizování zařízení",
             "settings_permission": "Oprávnění pro změnu nastavení Freebox",
             "invalid_token": "Smazali jste token Home Assistant, vymažte svou konfiguraci"
         },
@@ -34,22 +33,22 @@
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "scan_interval": "Interval aktualizace (sekund)",
-                    "reboot_interval_days": "Restartovat každých (dní)",
-                    "reboot_time": "Naplánovaný čas restartování (HH:MM)",
-                    "temp_refresh_interval": "Interval rychlého skenování (sekundy)",
-                    "temp_refresh_duration": "Doba trvání rychlého skenování (sekundy)"
-                },
-                "data_description": {
-                    "scan_interval": "Frekvence aktualizace dat Freebox (10-300 sekund)",
-                    "reboot_interval_days": "Počet dní mezi restarty (0-30, 0 zakáže)",
-                    "reboot_time": "Místní čas restartování (24h HH:MM)",
-                    "temp_refresh_interval": "Frekvence skenování po příkazech, jako jsou změny polohy zásuvek (1-5 sekund, výchozí 2)",
-                    "temp_refresh_duration": "Jak dlouho udržovat rychlé skenování po příkazu (30-120 sekund, výchozí 120)"
-                },
                 "title": "Možnosti Freebox",
-                "description": "Nakonfigurujte možnosti integrace Freebox"
+                "description": "Nakonfigurujte možnosti integrace Freebox",
+                "sections": {
+                    "scheduled_reboot": {
+                        "data": {
+                            "reboot_interval_days": "Restartovat každých (dní)",
+                            "reboot_time": "Naplánovaný čas restartování (HH:MM)"
+                        }
+                    },
+                    "fast_refresh": {
+                        "data": {
+                            "temp_refresh_interval": "Interval rychlého skenování (sekundy)",
+                            "temp_refresh_duration": "Doba trvání rychlého skenování (sekundy)"
+                        }
+                    }
+                }
             }
         }
     }

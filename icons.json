@@ -1,0 +1,112 @@
+{
+  "entity": {
+    "sensor": {
+      "rate_down": {
+        "default": "mdi:download-network"
+      },
+      "rate_up": {
+        "default": "mdi:upload-network"
+      },
+      "connection_state": {
+        "default": "mdi:wan",
+        "state": {
+          "down": "mdi:lan-disconnect",
+          "going_down": "mdi:lan-pending",
+          "going_up": "mdi:lan-pending"
+        }
+      },
+      "ipv4": {
+        "default": "mdi:ip-network"
+      },
+      "ipv6": {
+        "default": "mdi:ip-network"
+      },
+      "fan": {
+        "default": "mdi:fan"
+      },
+      "missed": {
+        "default": "mdi:phone-missed"
+      },
+      "partition_free_space": {
+        "default": "mdi:harddisk"
+      },
+      "last_action": {
+        "default": "mdi:remote"
+      }
+    },
+    "button": {
+      "mark_calls_as_read": {
+        "default": "mdi:phone-check"
+      }
+    },
+    "switch": {
+      "wifi": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-off"
+        }
+      }
+    },
+    "device_tracker": {
+      "freebox_delta": {
+        "default": "mdi:television-guide"
+      },
+      "freebox_hd": {
+        "default": "mdi:television-guide"
+      },
+      "freebox_mini": {
+        "default": "mdi:television-guide"
+      },
+      "freebox_player": {
+        "default": "mdi:television-guide"
+      },
+      "ip_camera": {
+        "default": "mdi:cctv"
+      },
+      "ip_phone": {
+        "default": "mdi:phone-voip"
+      },
+      "laptop": {
+        "default": "mdi:laptop"
+      },
+      "multimedia_device": {
+        "default": "mdi:play-network"
+      },
+      "nas": {
+        "default": "mdi:nas"
+      },
+      "networking_device": {
+        "default": "mdi:network"
+      },
+      "printer": {
+        "default": "mdi:printer"
+      },
+      "router": {
+        "default": "mdi:router-wireless"
+      },
+      "smartphone": {
+        "default": "mdi:cellphone"
+      },
+      "tablet": {
+        "default": "mdi:tablet"
+      },
+      "television": {
+        "default": "mdi:television"
+      },
+      "vg_console": {
+        "default": "mdi:gamepad-variant"
+      },
+      "workstation": {
+        "default": "mdi:desktop-tower-monitor"
+      },
+      "other": {
+        "default": "mdi:help-network"
+      }
+    }
+  },
+  "services": {
+    "reboot": {
+      "service": "mdi:restart"
+    }
+  }
+}

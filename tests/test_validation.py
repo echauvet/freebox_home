@@ -1,17 +1,14 @@
-"""  python -m pytest test_validation.py -k "port" -v
-"""
+"""Tests for the pure validation helpers (run: python -m pytest tests/)."""
 
-import pytest
-from .validation import (
+from freebox_home.validation import (
+    validate_host,
     validate_port,
-    validate_scan_interval,
     validate_reboot_interval,
     validate_reboot_time,
-    validate_temp_refresh_interval,
     validate_temp_refresh_duration,
-    validate_host,
-    get_validation_bounds,
+    validate_temp_refresh_interval,
 )
+import pytest
 
 
 class TestValidatePort:
@@ -52,46 +49,6 @@ class TestValidatePort:
         """Test non-numeric string port."""
         with pytest.raises(ValueError):
             validate_port("abc")
-
-
-class TestValidateScanInterval:
-    """Test suite for validate_scan_interval function."""
-
-    def test_valid_interval_minimum(self):
-        """Test minimum valid interval (10s)."""
-        assert validate_scan_interval(10) == 10
-
-    def test_valid_interval_maximum(self):
-        """Test maximum valid interval (300s)."""
-        assert validate_scan_interval(300) == 300
-
-    def test_valid_interval_default(self):
-        """Test default interval (30s)."""
-        assert validate_scan_interval(30) == 30
-
-    def test_valid_interval_string(self):
-        """Test string conversion."""
-        assert validate_scan_interval("60") == 60
-
-    def test_invalid_interval_too_low(self):
-        """Test interval below 10s."""
-        with pytest.raises(ValueError):
-            validate_scan_interval(9)
-
-    def test_invalid_interval_too_high(self):
-        """Test interval above 300s."""
-        with pytest.raises(ValueError):
-            validate_scan_interval(301)
-
-    def test_invalid_interval_negative(self):
-        """Test negative interval."""
-        with pytest.raises(ValueError):
-            validate_scan_interval(-30)
-
-    def test_invalid_interval_zero(self):
-        """Test zero interval."""
-        with pytest.raises(ValueError):
-            validate_scan_interval(0)
 
 
 class TestValidateRebootInterval:
@@ -288,54 +245,6 @@ class TestValidateHost:
             validate_host(long_host)
 
 
-class TestGetValidationBounds:
-    """Test suite for get_validation_bounds function."""
-
-    def test_bounds_structure(self):
-        """Test that bounds dict has correct structure."""
-        bounds = get_validation_bounds()
-        assert isinstance(bounds, dict)
-        assert len(bounds) > 0
-
-    def test_bounds_keys(self):
-        """Test that all expected keys are present."""
-        bounds = get_validation_bounds()
-        expected_keys = [
-            "port",
-            "scan_interval",
-            "reboot_interval",
-            "reboot_time",
-            "temp_refresh_interval",
-            "temp_refresh_duration",
-        ]
-        for key in expected_keys:
-            assert key in bounds
-
-    def test_bounds_port_values(self):
-        """Test port bounds values."""
-        bounds = get_validation_bounds()
-        port_bounds = bounds["port"]
-        assert port_bounds["min"] == 1
-        assert port_bounds["max"] == 65535
-        assert port_bounds["unit"] == "port"
-
-    def test_bounds_scan_interval_values(self):
-        """Test scan interval bounds values."""
-        bounds = get_validation_bounds()
-        interval_bounds = bounds["scan_interval"]
-        assert interval_bounds["min"] == 10
-        assert interval_bounds["max"] == 300
-        assert interval_bounds["unit"] == "seconds"
-
-    def test_bounds_reboot_interval_values(self):
-        """Test reboot interval bounds values."""
-        bounds = get_validation_bounds()
-        reboot_bounds = bounds["reboot_interval"]
-        assert reboot_bounds["min"] == 0
-        assert reboot_bounds["max"] == 30
-        assert reboot_bounds["unit"] == "days"
-
-
 class TestEdgeCases:
     """Test suite for edge cases and boundary conditions."""
 
@@ -378,7 +287,6 @@ class TestEdgeCases:
     def test_type_conversion_strings(self):
         """Test automatic type conversion from strings."""
         assert validate_port("443") == 443
-        assert validate_scan_interval("30") == 30
         assert validate_reboot_interval("7") == 7
 
 
@@ -386,31 +294,16 @@ class TestErrorMessages:
     """Test suite for validation error messages."""
 
     def test_port_error_message(self):
-        """Test port validation error message."""
-        try:
+        """The message names the value and its range."""
+        with pytest.raises(ValueError, match=r"(?i)port.*1-65535"):
             validate_port(99999)
-            pytest.fail("Should have raised ValueError")
-        except ValueError as e:
-            assert "port" in str(e).lower()
-            assert "1" in str(e)
-            assert "65535" in str(e)
 
     def test_interval_error_message(self):
-        """Test interval validation error message."""
-        try:
-            validate_scan_interval(500)
-            pytest.fail("Should have raised ValueError")
-        except ValueError as e:
-            assert "scan" in str(e).lower() or "interval" in str(e).lower()
+        """The message names the option."""
+        with pytest.raises(ValueError, match=r"(?i)reboot interval"):
+            validate_reboot_interval(500)
 
     def test_time_error_message(self):
-        """Test time validation error message."""
-        try:
+        """The message gives the expected format."""
+        with pytest.raises(ValueError, match=r"HH:MM"):
             validate_reboot_time("25:00")
-            pytest.fail("Should have raised ValueError")
-        except ValueError as e:
-            assert "time" in str(e).lower() or "format" in str(e).lower()
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

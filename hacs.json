@@ -1,8 +1,5 @@
 {
   "name": "Freebox Home",
-  "homeassistant": "2024.1",
-  "domains": ["alarm_control_panel", "binary_sensor", "button", "camera", "cover", "device_tracker", "sensor", "switch"],
-  "iot_class": "local_polling",
-  "requirements": ["freebox-api>=1.2.2"],
+  "homeassistant": "2026.9.0",
   "content_in_root": true
 }

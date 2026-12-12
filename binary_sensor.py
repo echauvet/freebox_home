@@ -1,253 +1,144 @@
-"""Freebox binary sensor platform for motion, door/window, and cover sensors.
+"""Freebox binary sensors.
 
-Supports home automation device binary sensors like motion detection and openings.
+Home nodes (motion, opening, tamper), LAN port links and degraded RAID arrays.
 """
+
 from __future__ import annotations
 
-import logging
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
-    DOMAIN,
     HOME_NODES_BINARY_SENSORS,
-    CATEGORY_TO_MODEL,
+    LAN_PORT_LINK_SENSOR,
+    RAID_DEGRADED_SENSOR,
     FreeboxHomeCategory,
 )
-from .router import FreeboxRouter
+from .entity import (
+    FreeboxEntity,
+    FreeboxHomeEntity,
+    FreeboxLanPortEntity,
+    async_add_node_entities,
+)
+from .nodes import binary_state
+from .pubsub import TOPIC_STORAGE
+from .router import FreeboxConfigEntry, FreeboxRouter
 
-_LOGGER = logging.getLogger(__name__)
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the Freebox binary sensors from a config entry.
-    
-    Discovers and creates binary sensor entities from Freebox Home nodes,
-    including motion sensors (PIR) and door/window sensors (DWS).
-        Args:
-            hass: Home Assistant instance coordinating the integration
-        Args:
-            entry: Config entry providing router runtime data
-        Args:
-            async_add_entities: Callback used to register entities with HA
-        Returns:
-            None
-        See Also:
-            FreeboxHomeNodeBinarySensor
-    """
-    router: FreeboxRouter = entry.runtime_data
-    entities = []
+    """Create the router, LAN port and home node binary sensors.
 
-    _LOGGER.debug(
-        "%s - %s - %s home node(s)", router.name, router.mac, len(router.home_nodes)
+    Home nodes, from their signal endpoints:
+
+    * ``cover`` signal (any node): tamper detection of the case.
+    * ``trigger`` signal: motion for PIR sensors, opening for door/window sensors.
+    """
+    router = entry.runtime_data
+    entities: list[BinarySensorEntity] = [
+        FreeboxLanPortLinkSensor(router, port_id, LAN_PORT_LINK_SENSOR)
+        for port_id in router.lan_ports
+    ]
+    entities.extend(
+        FreeboxRaidDegradedSensor(router, raid) for raid in router.raids.values()
     )
-
-    for home_node in router.home_nodes.values():
-        for endpoint in home_node.get("show_endpoints"):
-            if endpoint["ep_type"] == "signal":
-                if endpoint["name"] == "cover":
-                    entities.append(
-                        FreeboxHomeNodeBinarySensor(
-                            router,
-                            home_node,
-                            endpoint,
-                            HOME_NODES_BINARY_SENSORS[endpoint["name"]],
-                        )
-                    )
-                elif endpoint["name"] == "trigger":
-                    if home_node["category"] == FreeboxHomeCategory.PIR:
-                        entities.append(
-                            FreeboxHomeNodeBinarySensor(
-                                router,
-                                home_node,
-                                endpoint,
-                                HOME_NODES_BINARY_SENSORS["motion"],
-                            )
-                        )
-                    elif home_node["category"] == FreeboxHomeCategory.DWS:
-                        entities.append(
-                            FreeboxHomeNodeBinarySensor(
-                                router,
-                                home_node,
-                                endpoint,
-                                HOME_NODES_BINARY_SENSORS["opening"],
-                            )
-                        )
-
-    async_add_entities(entities, True)
+    async_add_entities(entities)
+    async_add_node_entities(entry, async_add_entities, _node_entities)
 
 
-class FreeboxBinarySensor(BinarySensorEntity):
-    """ Representation of a Freebox binary sensor.
-    
-    Base class for Freebox binary sensor entities that monitors boolean state values.
-    """
-
-    _attr_should_poll = False
-
-    def __init__(
-        self,
-        router: FreeboxRouter,
-        description: BinarySensorEntityDescription,
-        unik: Any,
-    ) -> None:
-        """ Initialize a Freebox binary sensor.
-        Args:
-            router: Freebox router instance providing sensor data
-        Args:
-            description: Binary sensor entity description metadata
-        Args:
-            unik: Unique identifier component for this sensor
-        Returns:
-            None
-        """
-        self.entity_description = description
-        self._router = router
-        self._unik = unik
-        self._attr_unique_id = f"{router.mac} {description.name} {unik}"
-
-    @callback
-    def async_update_state(self) -> None:
-        """ Update the Freebox binary sensor state.
-
-        Fetches the current state from the router's sensor data and updates
-        the entity's is_on attribute.
-        Returns:
-            None
-        """
-        state = self._router.sensors[self.entity_description.key]
-        self._attr_is_on = state
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """ Return the device information.
-        Returns:
-            DeviceInfo object containing device metadata for the router
-        """
-        return self._router.device_info
-
-    @callback
-    def async_on_demand_update(self) -> None:
-        """ Update state on demand.
-
-        Called when dispatcher signals a state change. Updates the sensor
-        state and writes it to Home Assistant.
-        Returns:
-            None
-        """
-        self.async_update_state()
-        self.async_write_ha_state()
-
-    async def async_added_to_hass(self) -> None:
-        """Register state update callback when entity is added to Home Assistant.
-        
-        Performs initial state update and registers for dispatcher updates
-        to keep the sensor state synchronized.
-        Returns:
-            None
-        """
-        self.async_update_state()
-        self.async_on_remove(
-            async_dispatcher_connect(
-                self.hass,
-                self._router.signal_sensor_update,
-                self.async_on_demand_update,
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeBinarySensor]:
+    """Binary sensors of the signal endpoints of a node."""
+    category = node.get("category")
+    entities: list[FreeboxHomeNodeBinarySensor] = []
+    for endpoint in node.get("show_endpoints") or []:
+        if endpoint.get("ep_type") != "signal":
+            continue
+        description: BinarySensorEntityDescription | None = None
+        if endpoint.get("name") == "cover":
+            description = HOME_NODES_BINARY_SENSORS["cover"]
+        elif endpoint.get("name") == "trigger":
+            if category == FreeboxHomeCategory.PIR:
+                description = HOME_NODES_BINARY_SENSORS["motion"]
+            elif category == FreeboxHomeCategory.DWS:
+                description = HOME_NODES_BINARY_SENSORS["opening"]
+        if description is not None:
+            entities.append(
+                FreeboxHomeNodeBinarySensor(router, node, endpoint, description)
             )
-        )
+    return entities
 
 
-class FreeboxHomeNodeBinarySensor(FreeboxBinarySensor):
-    """ Representation of a Freebox Home node binary sensor.
-    
-    Extended binary sensor class for Freebox Home node devices such as
-    motion detectors and door/window sensors.
-    """
+class FreeboxHomeNodeBinarySensor(FreeboxHomeEntity, BinarySensorEntity):
+    """Binary sensor bound to one signal endpoint of a home node."""
 
     def __init__(
         self,
         router: FreeboxRouter,
-        home_node: dict[str, Any],
-        endpoint: dict[str, Any],
+        node: Mapping[str, Any],
+        endpoint: Mapping[str, Any],
         description: BinarySensorEntityDescription,
     ) -> None:
-        """ Initialize a Freebox Home node binary sensor.
-        Args:
-            router: Freebox router instance providing sensor data
-        Args:
-            home_node: Mapping containing home node information
-        Args:
-            endpoint: Mapping containing endpoint metadata
-        Args:
-            description: Binary sensor entity description metadata
-        Returns:
-            None
-        """
-        super().__init__(router, description, f"{home_node['id']} {endpoint['id']}")
-        self._home_node = home_node
-        self._endpoint = endpoint
-        self._attr_name = f"{home_node['label']} {description.name}"
-        self._unique_id = f"{self._router.mac} {description.key} {self._home_node['id']} {endpoint['id']}"
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """ Return the device information for the home node.
-
-        Extracts device metadata including model, firmware version, and manufacturer
-        from the home node data.
-        Returns:
-            DeviceInfo object containing device metadata for the home node
-        """
-        fw_version = None
-        if "props" in self._home_node:
-            props = self._home_node["props"]
-            if "FwVersion" in props:
-                fw_version = props["FwVersion"]
-
-        return DeviceInfo(
-            identifiers = {(DOMAIN, self._home_node["id"])},
-            model = CATEGORY_TO_MODEL.get(self._home_node["category"]),
-            name = f"{self._home_node['label']}",
-            sw_version = fw_version,
-            via_device = (
-                DOMAIN,
-                self._router.mac,
-            ),
-            manufacturer="Freebox SAS",
+        """Initialise from the signal endpoint."""
+        super().__init__(router, node)
+        self.entity_description = description
+        self._endpoint_id: int = endpoint["id"]
+        # The 'trigger' signal is True at rest and False on detection.
+        self._inverted = endpoint.get("name") == "trigger"
+        self._attr_unique_id = (
+            f"{router.mac} {description.key} {self._node_id} {endpoint['id']}"
         )
 
-    @callback
-    def async_update_state(self) -> None:
-        """ Update the Freebox Home node binary sensor state.
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Current state, None when unknown."""
+        return binary_state(self.endpoint_value(self._endpoint_id), self._inverted)
 
-        Retrieves the current endpoint value from the home node data and updates
-        the sensor state. For trigger endpoints, the value is inverted.
-        Returns:
-            None
-        """
-        value = None
 
-        current_home_node = self._router.home_nodes.get(self._home_node.get("id"))
-        if current_home_node.get("show_endpoints"):
-            for end_point in current_home_node["show_endpoints"]:
-                if self._endpoint["id"] == end_point["id"]:
-                    value = (
-                        not end_point["value"]
-                        if end_point["name"] == "trigger"
-                        else end_point["value"]
-                    )
-                    break
+class FreeboxLanPortLinkSensor(FreeboxLanPortEntity, BinarySensorEntity):
+    """Something is plugged in a LAN port (link up)."""
 
-        self._attr_is_on = value
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Link state, None when the port is unknown."""
+        port = self.port
+        return None if port is None else port.get("link") == "up"
+
+
+class FreeboxRaidDegradedSensor(FreeboxEntity, BinarySensorEntity):
+    """A RAID array of the box runs degraded (a disk failed or is missing)."""
+
+    _topics = (TOPIC_STORAGE,)
+    entity_description = RAID_DEGRADED_SENSOR
+
+    def __init__(self, router: FreeboxRouter, raid: dict[str, Any]) -> None:
+        """Initialise from the array reported at startup."""
+        super().__init__(router)
+        self._raid_id = raid["id"]
+        self._attr_unique_id = f"{router.mac} raid_degraded {self._raid_id}"
+        self._attr_translation_placeholders = {
+            "name": str(raid.get("name") or self._raid_id)
+        }
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Degraded state, None when unknown."""
+        degraded = (self._router.raids.get(self._raid_id) or {}).get("degraded")
+        return degraded if isinstance(degraded, bool) else None

@@ -1,525 +1,368 @@
-# Freebox Home Integration for Home Assistant
-
-[![Version](https://img.shields.io/badge/version-1.4.0-blue.svg)](https://github.com/echauvet/freebox_home/releases)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1+-green.svg)](https://www.home-assistant.io/)
-[![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-Apache%202.0-lightgrey.svg)](LICENSE)
-[![Code Style](https://img.shields.io/badge/code%20style-PEP%208-orange.svg)](https://www.python.org/dev/peps/pep-0008/)
-[![Docstrings](https://img.shields.io/badge/docstrings-PEP%20257-brightgreen.svg)](https://www.python.org/dev/peps/pep-0257/)
-[![HACS](https://img.shields.io/badge/HACS-Custom-blue.svg)](https://hacs.xyz/)
-[![Validate](https://github.com/echauvet/freebox_home/actions/workflows/validate.yml/badge.svg)](https://github.com/echauvet/freebox_home/actions/workflows/validate.yml)
-[![HACS Action](https://github.com/echauvet/freebox_home/actions/workflows/hacs.yml/badge.svg)](https://github.com/echauvet/freebox_home/actions/workflows/hacs.yml)
-[![GitHub Issues](https://img.shields.io/github/issues/echauvet/freebox_home)](https://github.com/echauvet/freebox_home/issues)
-[![GitHub Stars](https://img.shields.io/github/stars/echauvet/freebox_home?style=social)](https://github.com/echauvet/freebox_home)
-
-A comprehensive, production-ready Home Assistant custom component for **Freebox Delta** routers, providing full integration with home automation devices, alarm systems, and network monitoring with optimized performance and caching.
-
-## ✨ Features
-
-### 🏠 Home Automation Support
-- **RFDomus** devices (switches, sensors, covers)
-- **RTS** devices (roller shutters, blinds)
-- **IO Home Control** devices (advanced covers and actuators)
-- Real-time device state synchronization
-- Multi-node support with automatic discovery
-
-### 🚨 Alarm & Security
-- Alarm control panel integration
-- Binary sensors (motion, door/window contacts)
-- Camera support with snapshot capabilities
-- Alarm state management (armed/disarmed/triggered)
-
-### 📡 Network & Router
-- Device tracker for connected devices
-- Network performance sensors
-- WiFi control switches
-- Call monitoring sensors
-- Disk usage monitoring
-
-### 🎛️ Control Entities
-- Button entities for quick actions
-- Switch entities for device control
-- Cover entities with position control
-- Sensor entities for monitoring
-
-## � Screenshots
-
-> **Note**: Screenshots coming soon! In the meantime, check out [lovelace_examples.yaml](lovelace_examples.yaml) for dashboard card examples you can use right now.
-
-<!-- Uncomment when screenshots are available:
-### Config Flow
-![Config Flow](docs/images/config_flow.png)
-
-### Integration Dashboard
-![Dashboard](docs/images/dashboard.png)
-
-### Alarm Control
-![Alarm](docs/images/alarm_control.png)
--->
-
-## 🎯 Requirements
-
-- **Home Assistant** 2024.1 or newer
-- **Freebox Delta**, Revolution, or Mini 4K router
-- **Python** 3.11+
-- **freebox-api** 1.2.2+ (installed automatically)
-
-## 🎯 What's New in v1.4.0
-
-- ✅ **Full Compliance**: Certified for GitHub, Home Assistant, and HACS marketplace standards
-- ✨ **Code Quality**: PEP 8/257 compliant with 848 docstrings and 193+ type hints
-- 🚀 **Performance**: 86 async functions, zero blocking operations, optimized caching
-- 📝 **Documentation**: Comprehensive guides with 30 language translations
-- 🔧 **Production Ready**: All quality checks passed, ready for marketplace publication
-- ⚡ **Standards**: Non-blocking I/O, proper error handling, secure token management
-
-## 🚀 Installation
-
-### Method 1: HACS (Recommended)
-
-1. Open HACS in Home Assistant
-2. Go to "Integrations"
-3. Click the three dots in the top right corner
-4. Select "Custom repositories"
-5. Add this repository URL and select "Integration" as the category
-6. Click "Install"
-7. Restart Home Assistant
-
-### Method 2: Manual Installation
-
-1. Clone or download this repository
-2. Copy the `freebox_home` folder to your Home Assistant `custom_components` directory:
-   ```bash
-   cd /path/to/homeassistant
-   git clone <repository-url> custom_components/freebox_home
-   ```
-3. Restart Home Assistant
-
-### Directory Structure
-After installation, you should have:
-```
-config/
-└── custom_components/
-    └── freebox_home/
-        ├── __init__.py
-        ├── manifest.json
-        ├── alarm_control_panel.py
-        ├── binary_sensor.py
-        ├── button.py
-        ├── camera.py
-        ├── config_flow.py
-        ├── cover.py
-        ├── device_tracker.py
-        ├── entity.py
-        ├── router.py
-        ├── sensor.py
-        ├── switch.py
-        └── ...
-```
-
-## ⚙️ Configuration
-
-### Initial Setup
-
-1. Go to **Settings** → **Devices & Services** in Home Assistant
-2. Click **"+ Add Integration"**
-3. Search for **"Freebox Home"**
-4. Follow the configuration flow:
-   - The integration will auto-discover your Freebox via Zeroconf
-   - Or manually enter your Freebox IP address
-   - Authorize the connection on your Freebox display
-
-### Configuration Options
-
-Configure via **Settings** → **Devices & Services** → **Freebox Home** → **Configure**:
-
-#### Polling Settings
-- **Scan Interval**: Normal polling frequency (10-300 seconds, default: 30s)
-  - Lower = More responsive, higher API usage
-  - Higher = Less API calls, slower updates
-  
-#### Fast Polling (New in v1.3)
-- **Temp Refresh Interval**: Fast polling rate when actions occur (1-5s, default: 2s)
-  - Used after cover movements, switch changes
-  - Provides rapid feedback during operations
-- **Temp Refresh Duration**: How long to maintain fast polling (30-120s, default: 120s)
-  - Auto-reverts to normal scan interval after this period
-
-#### Scheduled Maintenance
-- **Scheduled Reboot**: Automatically reboot Freebox every N days (0-30, default: 7)
-  - Set to 0 to disable
-- **Reboot Time**: Time of day for scheduled reboot (HH:MM format, default: 03:00)
-  - Uses local time zone
-
-#### Feature Toggles
-- **Enable Home Devices**: Control home automation devices
-- **Enable Alarm**: Integrate alarm system
-
-#### Adjust Polling Interval (Options)
-You can change the polling interval anytime via the integration Options:
-1. Go to Settings → Devices & Services → Integrations
-2. Select Freebox Home → Configure
-3. Set “Update interval (seconds)” between 10 and 300 (default: 30)
-4. The integration reloads automatically to apply changes
-
-#### Enable Scheduled Reboot (Options)
-1. Go to Settings → Devices & Services → Integrations
-2. Select Freebox Home → Configure
-3. Set “Reboot every (days)” (0–30, default 7; set 0 to disable)
-4. Set “Scheduled reboot time (HH:MM)” (local time, default 03:00)
-5. The integration reloads automatically; reboot runs every N days at the chosen time
-
-### Example Configuration
-
-The integration uses Config Flow (GUI configuration). No YAML configuration needed!
-
-## 📖 Documentation
-
-Comprehensive documentation is available:
-
-- **[API Documentation](API_DOCUMENTATION.md)** - Complete API reference and developer guide
-- **[Documentation Index](DOCUMENTATION_INDEX.md)** - Navigation hub for all docs
-
-## 🎯 Supported Entities
-
-| Platform | Description | Example Devices |
-|----------|-------------|-----------------|
-| **Alarm Control Panel** | Freebox alarm system control | Main alarm panel |
-| **Binary Sensor** | Motion, door/window sensors | PIR sensors, door contacts |
-| **Button** | Action buttons | Reboot, refresh actions |
-| **Camera** | Security cameras | Freebox cameras |
-| **Cover** | Blinds, shutters, garage doors | RTS/IO covers |
-| **Device Tracker** | Network device presence | Phones, tablets, computers |
-| **Sensor** | Monitoring sensors | Temperature, battery, signal |
-| **Switch** | On/off devices | Plugs, WiFi control |
-
-## 🔧 Troubleshooting
-
-### Common Issues
-
-**Integration not discovered:**
-- Ensure your Freebox is on the same network as Home Assistant
-- Verify mDNS/Zeroconf is enabled on both devices
-- If discovery fails, manually add using IP address and port 443
-- Check network routing between Home Assistant and Freebox router
-
-**Connection timeout (Error: "Unable to connect to Freebox"):**
-- Verify Freebox API is enabled in Freebox Settings (System → API)
-- Check host address and port (default: 443) are correct
-- Ensure firewall rules allow connection on port 443
-- Test connectivity: `telnet <freebox-ip> 443`
-- Verify Home Assistant can reach the Freebox (check network connectivity)
-
-**Devices not appearing:**
-- Wait 1-2 minutes for initial synchronization after adding integration
-- Verify devices are properly paired with Freebox Home
-- Check Freebox model supports the device type
-- Restart Home Assistant if issues persist
-- Check Home Assistant logs for any errors
-
-**Authorization failed (Error: "register_failed"):**
-- Press the authorization button on your Freebox within 30 seconds
-- The Freebox screen will display authorization request
-- LCD/LED on Delta: "Demande autorisation" with checkmark button
-- Retry if authorization window expires
-- Ensure no other applications are pending authorization
-
-**Slow updates or performance issues:**
-- Adjust scan interval in integration options (increase for less load)
-- Enable device/home node caching (default: enabled, 120s TTL)
-- Check network latency between Home Assistant and Freebox
-- Review Home Assistant system resources (CPU/memory)
-- Reduce number of enabled entities if needed
-
-**Cover/switch state not updating quickly:**
-- Fast polling activates automatically after commands (default: 2s interval for 120s)
-- Adjust **Temp Refresh Interval** (1-5s) for faster/slower response
-- Adjust **Temp Refresh Duration** (30-120s) for shorter/longer fast polling
-- Check network stability during operations
-- Accept the authorization request shown on the Freebox display/screen
-- If you didn't see it, restart the authorization process
-- Check Freebox firmware is up to date (Settings → System → Firmware)
-- Clear app token and try re-adding the integration
-
-**"Invalid token" error:**
-- The Home Assistant app token was deleted from the Freebox
-- Go to Freebox Settings → Applications and check Home Assistant is listed
-- Remove the integration and re-add it to get a new token
-- Clear: `config/.storage/freebox_home/` if issues persist
-
-**Slow or unresponsive after configuration:**
-- Reduce polling interval (default 30s, minimum 10s)
-- Check Freebox router CPU/memory usage in settings
-- Disable unnecessary platforms (Home Devices, Alarm) if not needed
-- Restart the Freebox if performance degrades
-
-### Enable Debug Logging
-
-Add to `configuration.yaml`:
-```yaml
-logger:
-  default: info
-  logs:
-    custom_components.freebox_home: debug
-    freebox_api: debug
-```
-
-Then restart Home Assistant and check `Configuration → Logs` for details.
-
-### Useful Diagnostics
-
-When reporting issues, include:
-1. Freebox model and firmware version (Settings → System)
-2. Home Assistant version and Python version
-3. Integration version (check manifest.json)
-4. Relevant excerpts from Home Assistant logs
-5. Steps to reproduce the issue
-
-## 🛠️ Development
-
-### Setting Up Development Environment
-
-```bash
-# Clone the repository
-git clone <repository-url>
-cd freebox_home
-
-# Install development dependencies
-pip install -r requirements_dev.txt
-
-# Run syntax validation
-python3 test_changes.py
-
-# Run unit tests (requires pytest)
-pytest test_validation.py test_utilities.py
-
-# Verify all Python files
-python3 -m py_compile *.py
-```
-
-### Code Quality Standards
-
-This integration follows strict quality guidelines:
-
-**Code Style:**
-- ✅ PEP 8 compliant Python code (verified in v1.4.0)
-- ✅ PEP 257 compliant docstrings - 848 docstring markers across 21 files
-- ✅ Type hints - 193+ functions with full type annotations
-- ✅ Comprehensive error handling with specific exceptions
-- ✅ Structured logging throughout (12 files with proper loggers)
-
-**Architecture:**
-- ✅ Async/await patterns - 86 async functions, 110 await statements
-- ✅ Zero blocking I/O operations (certified in v1.4.0)
-- ✅ Performance optimization with caching (120s TTL for devices/nodes)
-- ✅ Configuration validation with safe bounds checking
-- ✅ Modular design with separate utilities and validation modules
-- ✅ Clean separation of concerns (router, entities, platforms)
-
-**Compliance Certification (v1.4.0):**
-- ✅ GitHub Standards - All required files, 3 workflows, proper templates
-- ✅ Home Assistant - All code patterns validated, config entry lifecycle complete
-- ✅ HACS Marketplace - Ready for publication, all requirements met
-- ✅ Security - No hardcoded credentials, proper token management
-- ✅ Internationalization - 30 language translations
-
-**Testing:**
-- ✅ Syntax validation for all Python files (21 files, 7,251 LOC)
-- ✅ Unit tests for validation and utility functions (4 test files)
-- ✅ Integration test suite (test_changes.py)
-- ✅ All files validated before release (v1.4.0 certified)
-- ✅ Future annotations in 17/17 non-test files
-
-**Documentation:**
-- ✅ Standard Python docstrings - 848 markers, PEP 257 compliant (no Doxygen tags)
-- ✅ Inline comments for complex logic
-- ✅ Comprehensive README (16,473 bytes) and developer guide
-- ✅ CHANGELOG with keep-a-changelog format
-- ✅ Complete GitHub documentation (5 markdown files in root)
-- ✅ Entity naming conventions
-
-## 💡 Usage Examples
-
-### Automations with Freebox Entities
-
-**Close all covers when alarm is armed:**
-```yaml
-automation:
-  - alias: "Close shutters when alarm armed"
-    trigger:
-      platform: state
-      entity_id: alarm_control_panel.freebox_home_alarm
-      to: "armed_home"
-    action:
-      service: cover.close_cover
-      target:
-        entity_id: cover.freebox_home_*
-```
-
-**Restart WiFi if router temperature too high:**
-```yaml
-automation:
-  - alias: "Restart WiFi if hot"
-    trigger:
-      platform: numeric_state
-      entity_id: sensor.freebox_home_temperature
-      above: 75
-    action:
-      service: button.press
-      target:
-        entity_id: button.freebox_home_restart_wifi
-```
-
-**Notify when door sensor triggered:**
-```yaml
-automation:
-  - alias: "Alert on door open"
-    trigger:
-      platform: state
-      entity_id: binary_sensor.freebox_home_door_sensor
-      to: "on"
-    action:
-      service: notify.notify
-      data:
-        message: "Door sensor triggered!"
-        title: "Security Alert"
-```
-
-### Templates and Scripts
-
-**Check if specific device is home:**
-```yaml
-template:
-  - binary_sensor:
-      - name: "John's Phone Home"
-        state: >
-          {%if state_attr('device_tracker.freebox_home_john_iphone', 'source_type') == 'router' -%}
-            on
-          {%- else -%}
-            off
-          {%- endif %}
-```
-
-**Create groups of Freebox devices:**
-```yaml
-group:
-  freebox_covers:
-    name: "Freebox Covers"
-    entities:
-      - cover.freebox_home_living_room_blind
-      - cover.freebox_home_bedroom_shutter
-      - cover.freebox_home_kitchen_blind
-  
-  freebox_sensors:
-    name: "Freebox Sensors"
-    entities:
-      - sensor.freebox_home_temperature
-      - sensor.freebox_home_cpu_usage
-      - sensor.freebox_home_disk_usage
-```
-
-### Dashboard Cards
-
-For comprehensive Lovelace dashboard examples, see **[lovelace_examples.yaml](lovelace_examples.yaml)** which includes:
-- Quick status cards
-- Alarm control panels
-- Cover control interfaces
-- Network device trackers
-- Router statistics gauges
-- Camera cards
-- Binary sensor grids
-- Complete dashboard templates
-- Mobile-optimized layouts
-
-## 🤝 Contributing
-
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-### Code Standards
-- Follow PEP 8 style guide (Python code formatting)
-- Follow PEP 257 standard (docstring conventions)
-- Add type hints to all functions
-- Write descriptive commit messages
-- Update documentation for new features
-- Run validation tests before submitting
-
-## 📊 Statistics
-
-- **21 Python files** (7,251 lines of code)
-- **848 docstring markers** (PEP 257 compliant)
-- **193+ type hints** (comprehensive coverage)
-- **86 async functions** (non-blocking architecture)
-- **30 language translations**
-- **8 platforms** (alarm, binary_sensor, button, camera, cover, device_tracker, sensor, switch)
-- **5 markdown documentation files** (root directory)
-- **3 GitHub workflows** (validate, HACS, release)
-
-## 🔗 Links
-
-- [Home Assistant](https://www.home-assistant.io/)
-- [Freebox API Documentation](https://dev.freebox.fr/sdk/os/)
-- [freebox-api Python Library](https://github.com/foreign-sub/freebox-api)
-
-## 👥 Credits
-
-**Maintainers:**
-- [@hacf-fr](https://github.com/hacf-fr)
-- [@Quentame](https://github.com/Quentame)
-- [@echauvet](https://github.com/echauvet)
-
-**Based on:**
-- Original Home Assistant Freebox integration
-- Enhanced with home automation and alarm support
-
-## 📄 License
-
-This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.
-
-## 📝 Changelog
-
-See [CHANGELOG.md](CHANGELOG.md) for complete version history.
-
-**Recent versions:**
-- **1.4.0** (2026-01-22) - Full compliance certification, production ready
-- **1.3.2** (2026-01-22) - Config flow improvements, robust input handling
-- **1.2.0** (2026-01-17) - Version bump and documentation sync
-- **1.1.70** (2026-01-17) - Scheduled reboot time-of-day option
-- **1.1.69** (2026-01-17) - Configurable polling interval
-
-## � Acknowledgments
-
-Special thanks to:
-- The Home Assistant community
-- Freebox API contributors
-- All users providing feedback and bug reports
-
-## 📚 Documentation Files
-
-- **[README.md](README.md)** - Installation and usage guide (this file)
-- **[CHANGELOG.md](CHANGELOG.md)** - Complete version history and changelog
-- **[lovelace_examples.yaml](lovelace_examples.yaml)** - Dashboard card examples and templates
-
-## 📞 Support & Community
-
-- **Issues**: [GitHub Issues](https://github.com/echauvet/freebox_home/issues) - Report bugs or request features
-- **Discussions**: [GitHub Discussions](https://github.com/echauvet/freebox_home/discussions) - Ask questions
-- **Home Assistant Community**: [Community Forum](https://community.home-assistant.io/) - General HA support
-
-## 🔗 Related Links
-
-- [Home Assistant Documentation](https://www.home-assistant.io/docs/)
-- [Freebox Official Site](https://www.free.fr/freebox/)
-- [Freebox API Documentation](https://dev.freebox.fr/sdk/os/)
-- [freebox-api Python Library](https://pypi.org/project/freebox-api/)
+<h1 align="center">Freebox Home for Home Assistant</h1>
+
+<p align="center">
+  Your Freebox server, the devices on its network and the Freebox Home alarm,
+  sensors, cameras and shutters, in Home Assistant.
+</p>
+
+<p align="center">
+  <a href="https://github.com/echauvet/freebox_home/releases"><img src="https://img.shields.io/github/v/release/echauvet/freebox_home?label=release" alt="Release"></a>
+  <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5?logo=home-assistant&logoColor=white" alt="Home Assistant 2026.9+"></a>
+  <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/HACS-custom-orange" alt="HACS custom repository"></a>
+  <a href="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml"><img src="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0"></a>
+</p>
 
 ---
 
-**Made with ❤️ for the Home Assistant community**
+## Highlights
 
-*Last updated: January 22, 2026 | Version 1.4.0*
+- **Real-time presence**: the box pushes the arrival and departure of devices on
+  its network over its WebSocket.
+- **Alarm and sensors**: arm and disarm the Freebox alarm (with an optional code),
+  and follow motion and door sensors, keyfobs and batteries.
+- **Shutters and cameras**: io-homecontrol shutters with position, Somfy RTS
+  shutters, and camera streams and snapshots.
+- **The router itself**: connection state and rates, line bandwidth, public
+  addresses, temperatures, fans, LAN ports, disks, Wi-Fi, calls and reboot.
+- **Gentle on the box**: each kind of data is polled at its own rate, one request
+  at a time, and entities are only updated when their data changes. Every
+  interval can be changed in the options.
+- **Translated**: English and French, following the language of Home Assistant.
+
+## Contents
+
+- [Supported boxes and devices](#supported-boxes-and-devices)
+- [Entities](#entities)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Options](#options)
+- [How updates work](#how-updates-work)
+- [Upgrading from 1.x](#upgrading-from-1x)
+- [Examples](#examples)
+- [Troubleshooting](#troubleshooting)
+- [Known limitations](#known-limitations)
+- [Removal](#removal)
+- [Contributing](#contributing)
+
+## Supported boxes and devices
+
+| Freebox server | Router, network, storage | Freebox Home |
+|---|:---:|:---:|
+| Ultra (v9) | ✅ | ✅ |
+| Delta (v7) | ✅ | ✅ |
+| Pop (v8) | ✅ | — no home automation on this model |
+| Revolution (v6) | ✅ | — no home automation on this model |
+
+Freebox Home devices: alarm (F-MSEC07A), motion sensors (F-HAPIR01A), door and
+window sensors (F-HADWS01A), keyfobs (F-HAKFB01A), cameras (F-HACAM01A),
+io-homecontrol shutters and windows, Somfy RTS shutters, and the boolean outputs
+of other paired devices.
+
+## Entities
+
+| Platform | Entities |
+|---|---|
+| Alarm control panel | Freebox alarm: away, home, disarm, trigger; optional code |
+| Binary sensor | Motion, door and window opening, tamper, LAN port link, degraded RAID |
+| Button | Reboot the Freebox, mark calls as read |
+| Camera | Freebox cameras: HLS stream, snapshots |
+| Cover | io-homecontrol shutters with position, RTS shutters (up, down, stop) |
+| Device tracker | Devices connected to the Freebox network, and the router |
+| Sensor | Temperatures, fans, connection (state, rates, IPv4 and IPv6 addresses, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action |
+| Switch | Wi-Fi, boolean outputs of home automation devices |
+
+- Home automation entities only exist on boxes that have it (Delta, Ultra), once
+  the **home** permission is granted to the application.
+- Entities are named after their device, followed by the entity name when they are
+  not its main feature: a shutter is simply "Kitchen", the download rate is
+  "Freebox Server Download speed".
+- A home device renamed in the Freebox app is renamed in Home Assistant too,
+  unless you named it yourself in Home Assistant.
+- The traffic sensors of the LAN ports are disabled by default: each one costs a
+  request to the box, made only while it is enabled.
+- New home devices and disk partitions appear without a reload.
+
+## Installation
+
+Requirements: Home Assistant 2026.9 or newer, and a Freebox server running
+Freebox OS. The `freebox-api` library (1.3.1 or newer) is installed
+automatically.
+
+### With HACS (recommended)
+
+1. In HACS, open the three dots menu → **Custom repositories**, and add
+   `https://github.com/echauvet/freebox_home` with the category **Integration**.
+2. Install **Freebox Home**, then restart Home Assistant.
+
+### Manually
+
+Copy this repository into `config/custom_components/freebox_home/`, then restart
+Home Assistant:
+
+```bash
+git clone https://github.com/echauvet/freebox_home.git config/custom_components/freebox_home
+```
+
+## Configuration
+
+1. Go to **Settings → Devices & services → Add integration → Freebox Home**, or
+   accept the discovered Freebox.
+2. Enter the host and port of the Freebox API:
+   - on the local network: `mafreebox.freebox.fr` and `443`;
+   - remotely: the remote access domain and HTTPS port of the box, shown at
+     http://mafreebox.freebox.fr/api_version (`api_domain` and `https_port`),
+     for instance `xxxxxxxx.fbxos.fr` and `44392`.
+3. Choose the name Home Assistant will have in Freebox OS (default: the host name
+   of the Home Assistant machine), click **Submit**, then accept the request on
+   the front panel of the Freebox (or in the Freebox Connect app).
+4. In Freebox OS, **Settings → Access management → Applications**, grant Home
+   Assistant the permissions it needs:
+
+   | Permission | Needed for |
+   |---|---|
+   | *Home automation and alarm* (home) | Freebox Home devices |
+   | *Cameras* (camera) | Camera streams and snapshots |
+   | *Freebox settings* (settings) | Wi-Fi switch, reboot button |
+   | *Calls* (calls) | Missed calls sensor, "mark calls as read" button |
+
+A box found on the network fills in host and port itself; if its port changes
+later (it may after a reboot), the entry follows it. To change the host or port
+of a configured box, use **Freebox Home → ⋮ → Reconfigure**: the application token
+is kept, so the box shows no new request. The registration name is descriptive
+only: changing it does not invalidate the token.
+
+YAML configuration is not supported.
+
+## Options
+
+**Settings → Devices & services → Freebox Home → Configure**. The options are
+grouped in sections; saving them reloads the integration.
+
+| Section | Option | Range | Default |
+|---|---|---|---|
+| — | Alarm code, required to arm and disarm when set | text | none |
+| Polling | Home automation devices (while alarm sensors are present) | 2–300 s | 5 s |
+| Polling | Connected devices | 10–600 s | 30 s |
+| Polling | Box state: temperatures, fans, connection, reachability | 15–600 s | 60 s |
+| Polling | LAN ports | 15–600 s | 60 s |
+| Polling | Calls | 60–3600 s | 300 s |
+| Polling | Wi-Fi | 60–3600 s | 300 s |
+| Polling | Disks | 300–86400 s | 1800 s |
+| Follow-up after a command | Interval | 1–5 s | 2 s |
+| Follow-up after a command | Maximum duration | 30–120 s | 60 s |
+| Scheduled reboot | Reboot every N days | 0–30, 0 disables | 0 |
+| Scheduled reboot | Reboot time (local) | time | 03:00 |
+
+> [!NOTE]
+> Shorter polling intervals react faster but send more requests to the box; the
+> lower bounds keep it responsive. Home automation devices without alarm sensors
+> are polled every 60 s at least, and the slower rates used while the box pushes
+> changes (5 min for home automation, 10 min for connected devices) still apply
+> when they are longer than the option.
+
+> [!WARNING]
+> The scheduled reboot is off by default: a reboot cuts internet, phone and the
+> alarm link for a few minutes. The date of the last reboot survives Home
+> Assistant restarts.
+
+## How updates work
+
+Entities never poll on their own: each one is updated only when its own data
+changes, or when the box becomes reachable or unreachable.
+
+- **Pushed by the box** over its WebSocket: the presence of connected devices, in
+  real time, and home automation changes on boxes that push them (the integration
+  checks at each connection).
+- **Polled per kind of data**, one request at a time, so the box never gets a
+  burst:
+
+  | Data | Default interval |
+  |---|---|
+  | Alarm, motion and door sensors, keyfobs | 5 s; 60 s without alarm devices; 5 min while pushed |
+  | Connected devices (full list, safety net) | 30 s; 10 min while pushed |
+  | Temperatures, fans, connection, reachability of the box | 60 s |
+  | LAN ports: link, speed, traffic of enabled sensors | 60 s |
+  | Missed calls, Wi-Fi | 5 min |
+  | Disks | 30 min |
+
+- **After a command** (shutter, switch, alarm), the device is followed every 2 s
+  until it reaches its target or stops changing.
+
+The diagnostics of the integration show the current intervals and which events
+the box pushes.
+
+## Upgrading from 1.x
+
+Version 2.0.0 migrates existing entries once, at the first start: entity IDs,
+history and customisations are kept. Before upgrading:
+
+- Home Assistant 2026.9 or newer is required.
+- The keyfob "last action" sensor now has the states `alarm_1_on`, `alarm_off`,
+  `alarm_2_on` and `not_used`, shown translated: automations comparing it with
+  "Alarm 1 ON", "Alarm OFF"... must use these keys.
+- The scheduled reboot is now off by default; entries that saved the old default
+  keep it: check the options.
+- The `freebox_home.reboot` action is deprecated: use `button.press` on the
+  *Reboot* button of the box. It will be removed with Home Assistant 2027.6.
+- Going back to 1.x after the upgrade would create duplicate entities.
+
+See the [changelog](CHANGELOG.md) for everything that changed.
+
+## Examples
+
+Entity IDs depend on the names of your devices: check them in **Settings →
+Devices & services → Entities**.
+
+<details>
+<summary><b>Notify when a door opens while the alarm is armed</b></summary>
+
+```yaml
+automation:
+  - alias: "Door opened while armed"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.front_door
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: alarm_control_panel.alarm
+        state: [armed_away, armed_home]
+    actions:
+      - action: notify.notify
+        data:
+          message: "Front door opened while the alarm is armed"
+```
+
+</details>
+
+<details>
+<summary><b>Close the shutters at sunset</b></summary>
+
+```yaml
+automation:
+  - alias: "Close shutters at sunset"
+    triggers:
+      - trigger: sun
+        event: sunset
+    actions:
+      - action: cover.close_cover
+        target:
+          entity_id: [cover.kitchen, cover.living_room]
+```
+
+</details>
+
+<details>
+<summary><b>Be told when the internet connection drops</b></summary>
+
+```yaml
+automation:
+  - alias: "Internet down"
+    triggers:
+      - trigger: state
+        entity_id: sensor.freebox_server_connection_state
+        to: down
+        for: "00:02:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "The Freebox lost its internet connection"
+```
+
+</details>
+
+<details>
+<summary><b>Use the keyfob last action in a template</b></summary>
+
+```yaml
+template:
+  - binary_sensor:
+      - name: "Alarm armed from the keyfob"
+        state: "{{ states('sensor.keyfob_last_action') in ['alarm_1_on', 'alarm_2_on'] }}"
+```
+
+</details>
+
+<details>
+<summary><b>Dashboard card with the alarm and the missed calls</b></summary>
+
+```yaml
+type: vertical-stack
+cards:
+  - type: alarm-panel
+    entity: alarm_control_panel.alarm
+    states: [arm_home, arm_away]
+  - type: entities
+    entities:
+      - sensor.freebox_server_missed_calls
+      - button.freebox_server_mark_calls_as_read
+      - switch.freebox_server_wi_fi
+```
+
+</details>
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| **"Reauthentication required"** | The Freebox refused the application token (revoked in Freebox OS, or the box was replaced). Open the notification, click **Submit** and accept the new request on the front panel. |
+| **"Unable to connect"** at setup or after a restart | The box did not answer. Check host and port; remote access must be enabled in Freebox OS to use the `fbxos.fr` domain. Home Assistant retries on its own. |
+| **Home automation devices missing** | Grant the *home* permission in Freebox OS (a repair issue says so when it is missing): the devices appear within a minute, no reload needed. |
+| **Repair: deprecated reboot action** | An automation or script uses `freebox_home.reboot`: replace it with `button.press` on the *Reboot* button of the box. |
+| **A device does not update** | Download its diagnostics (device page → ⋮ → *Download diagnostics*): they contain the raw data of the box, with credentials and addresses redacted. |
+| **A device was removed from the Freebox** | Its entities become unavailable. Delete it from its device page (⋮ → *Delete*), offered once the box no longer reports it. |
+
+To get debug logs, open **Freebox Home → ⋮ → Enable debug logging**, reproduce
+the problem, then disable it to download the log. Or in `configuration.yaml`:
+
+```yaml
+logger:
+  logs:
+    custom_components.freebox_home: debug
+```
+
+When reporting an issue, include the Freebox model and firmware, the Home
+Assistant version, the integration version and the relevant log lines.
+
+## Known limitations
+
+- The Freebox alarm has no "night" mode.
+- Motion and opening sensors are polled every 5 s unless the box pushes them: a
+  motion shorter than that may be missed.
+- Temperatures, fans and LAN ports depend on the model: entities only exist for
+  what the box reports.
+- In bridge mode the box does not know the connected devices: only the router
+  tracker remains.
+- Cameras are reached at their address on the Freebox network: their stream and
+  snapshots need Home Assistant on that network, even when it reaches the box
+  through its remote access domain.
+- Turning Wi-Fi off from Home Assistant also disconnects Home Assistant if it
+  reaches the box over Wi-Fi.
+
+## Removal
+
+1. **Settings → Devices & services → Freebox Home → ⋮ → Delete**. The application
+   token saved by Home Assistant and the reboot schedule are deleted too.
+2. In Freebox OS, **Settings → Access management → Applications**, revoke the
+   Home Assistant application.
+3. With HACS, remove the repository from HACS; otherwise delete
+   `config/custom_components/freebox_home/`. Restart Home Assistant.
+
+## Contributing
+
+Contributions are welcome: bug reports, translations and code. The integration has
+two test suites (the logic that reads Freebox data, and the integration in Home
+Assistant with a mocked box) and follows the Home Assistant
+[quality scale](quality_scale.yaml) up to platinum, brand images excepted. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the architecture, the checks to run and how
+to add a language.
+
+## Credits and license
+
+Based on the Home Assistant core Freebox integration, extended with Freebox Home
+support. Maintainers: [@hacf-fr](https://github.com/hacf-fr),
+[@Quentame](https://github.com/Quentame) and
+[@echauvet](https://github.com/echauvet).
+
+Released under the [Apache License 2.0](LICENSE).

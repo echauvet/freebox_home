@@ -1,204 +1,109 @@
-""""""
+"""Freebox Home cameras.
+
+The camera serves an HLS stream and JPEG snapshots over HTTP on the LAN,
+protected by the login and password the box reports in the node properties.
+Credentials are never logged.
+"""
+
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Mapping
 import logging
-from typing import Any
+from typing import Any, override
 from urllib.parse import quote
 
-from homeassistant.components.camera import DEFAULT_CONTENT_TYPE
-from homeassistant.components.generic.camera import (
-    CONF_CONTENT_TYPE,
-    SECTION_ADVANCED,
-    CONF_FRAMERATE,
-    CONF_LIMIT_REFETCH_TO_URL_CHANGE,
-    CONF_NAME,
-    CONF_STILL_IMAGE_URL,
-    CONF_STREAM_SOURCE,
-    CONF_VERIFY_SSL,
-    GenericCamera,
-)
-from homeassistant.config_entries import ConfigEntry
+import aiohttp
+
+from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import template
-from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CATEGORY_TO_MODEL, DOMAIN, FreeboxHomeCategory
-from .router import FreeboxRouter
+from .const import FreeboxHomeCategory
+from .entity import FreeboxHomeEntity, async_add_node_entities
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
+
+SNAPSHOT_TIMEOUT = 10  # seconds
+
+
+# Requests are serialised by the router: no limit needed here.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Freebox camera entities from a config entry.
-    
-    Creates and registers camera entities for Freebox Home devices
-    that have camera capability.
-    
-    HOW IT WORKS:
-    Scans all Freebox Home devices and creates a camera entity for
-    each device with the "camera" category.
-        Args:
-            hass: Home Assistant instance coordinating the integration
-        Args:
-            entry: Config entry providing router runtime data
-        Args:
-            async_add_entities: Callback used to register entities with HA
-        Returns:
-            None
-        See Also:
-            FreeboxHomeNodeCamera
-    """
-    router: FreeboxRouter = entry.runtime_data
-    entities = []
-
-    _LOGGER.debug(
-        "%s - %s - %s home node(s)", router.name, router.mac, len(router.home_nodes)
-    )
-    
-    # Find all camera devices
-    for home_node in router.home_nodes.values():
-        if home_node["category"] == FreeboxHomeCategory.CAMERA:
-            entities.append(
-                FreeboxHomeNodeCamera(
-                    hass,
-                    router,
-                    home_node,
-                )
-            )
-
-    async_add_entities(entities, True)
+    """Create one camera entity per Freebox Home camera node, also for new nodes."""
+    async_add_node_entities(entry, async_add_entities, _node_entities)
 
 
-class FreeBoxCamera(GenericCamera):
-    """ Representation of a Freebox camera entity.
-    
-    This class extends GenericCamera to provide camera functionality
-    for Freebox devices with streaming and snapshot capabilities.
-    """
-
-    def __init__(self, hass, router, home_node):
-        """ Initialize a Freebox camera entity.
-        
-        Sets up camera configuration including stream and snapshot URLs
-        using credentials from the Freebox device properties.
-        
-        URL ENCODING EXPLAINED:
-        Camera passwords might contain special characters like:
-        - / (slash) which normally separates URL parts
-        - @ (at) which normally separates user from host
-        - : (colon) which normally separates user from password
-        
-        We use urllib.parse.quote() to encode these safely:
-        - "/" becomes "%2F"
-        - "@" becomes "%40"
-        - ":" becomes "%3A"
-        
-        This ensures the URL works correctly even with special passwords.
-        Args:
-            hass: Home Assistant instance orchestrating updates
-        Args:
-            router: FreeboxRouter instance managing API access
-        Args:
-            home_node: Mapping containing Freebox Home node data
-        Returns:
-            None
-        """
-        # Extract camera properties from the device
-        props = home_node["props"]
-        
-        # URL-encode credentials to handle special characters safely
-        # safe="" means encode everything except alphanumeric characters
-        login = quote(props.get("Login", ""), safe="")
-        password = quote(props.get("Pass", ""), safe="")
-        ip = props.get("Ip", "")
-        
-        # Build camera configuration for Home Assistant
-        config = {
-            CONF_NAME: FreeboxHomeCategory.CAMERA,
-            # Live stream URL (HLS format - .m3u8)
-            CONF_STREAM_SOURCE: f"http://{login}:{password}@{ip}/img/stream.m3u8",
-            # Snapshot URL (size=4 is highest quality)
-            CONF_STILL_IMAGE_URL: f"http://{login}:{password}@{ip}/img/snapshot.cgi?size=4&quality=1",
-            CONF_CONTENT_TYPE: DEFAULT_CONTENT_TYPE,
-            SECTION_ADVANCED: {
-              CONF_LIMIT_REFETCH_TO_URL_CHANGE: False,
-              CONF_FRAMERATE: 2,  # 2 frames per second for snapshots
-              CONF_VERIFY_SSL: True,
-            }
-        }
-        
-        # Store references for later use
-        self._router = router
-        self._home_node = home_node
-        self._attr_unique_id = f"{router.mac} camera {home_node['id']}"
-        
-        # Initialize the parent GenericCamera with our configuration
-        super().__init__(hass, config, self._attr_unique_id, FreeboxHomeCategory.CAMERA)
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """ Return the device information for this camera.
-        Returns:
-            DeviceInfo object containing device details
-        """
-        return self._router.device_info
+def _node_entities(
+    router: FreeboxRouter, node: Mapping[str, Any]
+) -> list[FreeboxHomeNodeCamera]:
+    """Camera of a camera node."""
+    if node.get("category") != FreeboxHomeCategory.CAMERA:
+        return []
+    return [FreeboxHomeNodeCamera(router, node)]
 
 
-class FreeboxHomeNodeCamera(FreeBoxCamera):
-    """ Representation of a Freebox Home node camera entity.
-    
-    This class extends FreeBoxCamera with specific handling for
-    Freebox Home node cameras, including device information.
-    """
+class FreeboxHomeNodeCamera(FreeboxHomeEntity, Camera):
+    """Freebox Home camera (snapshots and HLS stream)."""
 
-    def __init__(
-        self,
-        hass: Any,
-        router: FreeboxRouter,
-        home_node: dict[str, Any],
-    ) -> None:
-        """ Initialize a Freebox Home node camera entity.
-        Args:
-            hass: Home Assistant instance orchestrating updates
-        Args:
-            router: FreeboxRouter instance managing API access
-        Args:
-            home_node: Mapping containing Freebox Home node data
-        Returns:
-            None
-        """
-        super().__init__(hass, router, home_node)
-        self._home_node = home_node
-        self._attr_name = f"{home_node['label']}"
-        self._unique_id = f"{self._router.mac} camera {self._home_node['id']}"
+    _attr_supported_features = CameraEntityFeature.STREAM
+    _attr_frame_interval = 0.5  # 2 snapshots per second while viewed
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        """ Return the device information for this Home node camera.
-        
-        Extracts firmware version from node properties if available.
-        Returns:
-            DeviceInfo object containing device details including firmware version
-        """
-        fw_version = None
-        if "props" in self._home_node:
-            props = self._home_node["props"]
-            if "FwVersion" in props:
-                fw_version = props["FwVersion"]
+    def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:
+        """Initialise the camera from its home node."""
+        Camera.__init__(self)
+        FreeboxHomeEntity.__init__(self, router, node)
+        self._attr_unique_id = f"{router.mac} camera {self._node_id}"
+        self._attr_name = None  # the camera is its device
+        self._last_image: bytes | None = None
 
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._home_node["id"])},
-            model=CATEGORY_TO_MODEL.get(self._home_node["category"]),
-            name=f"{self._home_node['label']}",
-            sw_version=fw_version,
-            via_device=(
-                DOMAIN,
-                self._router.mac,
-            ),
-            manufacturer="Freebox SAS",
+    def _credentials(self) -> tuple[str, str, str]:
+        """Return ``(ip, login, password)`` from the live node properties."""
+        props = self.node.get("props") or {}
+        ip, login, password = (
+            str(props.get(key) or "") for key in ("Ip", "Login", "Pass")
         )
+        return ip, login, password
+
+    @override
+    async def stream_source(self) -> str | None:
+        """HLS stream URL, credentials URL-encoded."""
+        ip, login, password = self._credentials()
+        if not ip:
+            return None
+        return (
+            f"http://{quote(login, safe='')}:{quote(password, safe='')}"
+            f"@{ip}/img/stream.m3u8"
+        )
+
+    @override
+    async def async_camera_image(
+        self, width: int | None = None, height: int | None = None
+    ) -> bytes | None:
+        """Return a JPEG snapshot, or the previous one if the camera does not answer."""
+        ip, login, password = self._credentials()
+        if not ip:
+            return None
+        session = async_get_clientsession(self.hass)
+        try:
+            async with asyncio.timeout(SNAPSHOT_TIMEOUT):
+                async with session.get(
+                    f"http://{ip}/img/snapshot.cgi",
+                    params={"size": 4, "quality": 1},
+                    headers={
+                        "Authorization": aiohttp.encode_basic_auth(login, password)
+                    },
+                ) as response:
+                    response.raise_for_status()
+                    self._last_image = await response.read()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.debug("Snapshot from %s failed: %s", self.entity_id, err)
+        return self._last_image
