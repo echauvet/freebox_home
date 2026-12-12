@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from custom_components.freebox_home.config_flow import (
+    API_VERSION_URL,
     SECTION_FAST_REFRESH,
     SECTION_POLLING,
     SECTION_SCHEDULED_REBOOT,
@@ -64,6 +65,8 @@ async def _start_user_flow(hass: HomeAssistant) -> dict:
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
+    # The help text gets its URL from a placeholder (hassfest forbids URLs)
+    assert result["description_placeholders"] == {"api_version_url": API_VERSION_URL}
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: f" {HOST} ", CONF_PORT: PORT}
     )

@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/ruff-action@v4
+      - uses: astral-sh/ruff-action@v4.1.0
         with:
           args: check .
-      - uses: astral-sh/ruff-action@v4
+      - uses: astral-sh/ruff-action@v4.1.0
         with:
           args: format --check .
 
@@ -68,7 +68,10 @@ jobs:
     name: hassfest
     runs-on: ubuntu-latest
     steps:
+      # hassfest only finds an integration in a folder named after its domain
       - uses: actions/checkout@v7
+        with:
+          path: custom_components/freebox_home
       - uses: home-assistant/actions/hassfest@master
 
   files:

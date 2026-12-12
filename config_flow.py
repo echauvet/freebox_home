@@ -59,6 +59,9 @@ from .validation import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Shows the remote access domain and HTTPS port of the box (user step help)
+API_VERSION_URL = "http://mafreebox.freebox.fr/api_version"
+
 # Sections of the options form
 SECTION_POLLING = "polling"
 SECTION_FAST_REFRESH = "fast_refresh"
@@ -125,6 +128,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders={"api_version_url": API_VERSION_URL},
         )
 
     async def _async_connect(self) -> Freepybox:

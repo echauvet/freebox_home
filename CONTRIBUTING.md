@@ -23,9 +23,9 @@ There are many ways to contribute:
 
 When reporting bugs, please include:
 
-- **Home Assistant version**: e.g., 2024.1.0
-- **Integration version**: e.g., 1.3.1
-- **Freebox model**: Delta, Revolution, etc.
+- **Home Assistant version**: e.g., 2026.12.2
+- **Integration version**: e.g., 2.0.0
+- **Freebox model**: Ultra, Delta, Pop, Revolution
 - **Description**: Clear description of the issue
 - **Steps to reproduce**: How to trigger the bug
 - **Expected behavior**: What should happen

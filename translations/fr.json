@@ -34,7 +34,7 @@
                     "port": "Port"
                 },
                 "title": "Freebox",
-                "description": "Sur le réseau local : `mafreebox.freebox.fr` et le port `443`. À distance : le domaine d'accès distant et le port HTTPS de la box, indiqués sur http://mafreebox.freebox.fr/api_version (`api_domain` et `https_port`)."
+                "description": "Sur le réseau local : `mafreebox.freebox.fr` et le port `443`. À distance : le domaine d'accès distant et le port HTTPS de la box, indiqués sur {api_version_url} (`api_domain` et `https_port`)."
             },
             "permissions": {
                 "title": "Autorisations de l'application Freebox",

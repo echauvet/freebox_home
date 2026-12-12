@@ -7,7 +7,7 @@
           "host": "[%key:common::config_flow::data::host%]",
           "port": "[%key:common::config_flow::data::port%]"
         },
-        "description": "On the local network: `mafreebox.freebox.fr` and port `443`. Remotely: the remote access domain and HTTPS port of the box, shown at http://mafreebox.freebox.fr/api_version (`api_domain` and `https_port`)."
+        "description": "On the local network: `mafreebox.freebox.fr` and port `443`. Remotely: the remote access domain and HTTPS port of the box, shown at {api_version_url} (`api_domain` and `https_port`)."
       },
       "link": {
         "title": "Link Freebox router",
