@@ -208,38 +208,50 @@ the box pushes.
 The Freebox is a fragile API server: under a steady flow of requests, some boxes
 degrade after a day or two. Most often the io-homecontrol radio (Somfy io
 shutters, Velux...) stops moving anything while the box still answers, and only
-a reboot brings it back. The integration is built to ask as little as possible:
+a reboot brings it back. The integration does two things about it: it asks the
+box as little as possible, and it reboots the box itself when the radio hangs.
+
+### Asking as little as possible
 
 - **One request at a time**, never a burst, and each kind of data at its own
   rate (see [How updates work](#how-updates-work)).
 - **Pushed rather than polled** whenever the box offers it: device presence
   comes over the WebSocket, so the full list of devices is only read every
-  10 minutes.
+  10 minutes. The WebSocket is up within seconds of a start: an event the box
+  refuses (it then closes the connection) costs an immediate reconnection, not
+  a growing delay.
 - **No useless request**: the alarm detail is read every 30 s instead of at
   every poll (and at once when a sensor of the alarm changes); LAN port traffic
   is only read for enabled sensors; features the box refuses (RAID, LAN ports,
   hosts in bridge mode, home events) are not asked again.
-- **One session, one WebSocket**: the session is reused until it expires, closed
-  on unload, and an event the box refuses is not offered again.
+- **One session, one WebSocket**: the session is reused until it expires and
+  closed on unload; an event the box refuses is not offered again.
 - **Defaults chosen for endurance**: home automation every 10 s, box state and
   LAN ports every 2 min, and a device followed every 3 s after a command.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 604 in 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+       alt="Requests per hour: 1,654 in 2.0.0, 604 in 2.1.0 and later (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
 With an alarm and its sensors, the defaults send about **600 requests an hour**,
 against about 1,650 for 2.0.0. The home automation list is most of it: lowering
 **Polling → Home automation devices** to 5 s makes motion and door sensors
-quicker but about doubles the load. Lowering any interval below its default is
-the first thing to undo if the box becomes unstable.
+quicker but about doubles the load. To keep the box steady:
 
-**When io-homecontrol hangs anyway**, the integration notices it: a shutter is
-told to move, followed for the follow-up duration, and never moves. After two
-such commands in a row within an hour, with none that worked in between, the box
-is rebooted and a repair issue tells you. With **Reboot → Reboot when
-io-homecontrol hangs** turned off, the issue only advises a reboot.
+- keep the intervals at their defaults or longer: lowering one is the first thing
+  to undo if the box becomes unstable;
+- enable the LAN port traffic sensors only where you need them: each costs one
+  more request at every LAN ports poll.
+
+### Rebooting the box when io-homecontrol hangs
+
+The integration watches every move asked of an io-homecontrol shutter: it is
+followed for the follow-up duration, and should move. After two moves in a row
+within an hour that get no reaction, with none that worked in between, the
+radio is taken as hung: the box is rebooted and a repair issue tells you. With
+**Reboot → Reboot when io-homecontrol hangs** turned off, the issue only
+advises a reboot.
 
 <p align="center">
   <img src="docs/images/io-homecontrol-watchdog.svg" width="760"
@@ -254,9 +266,22 @@ Safeguards:
   help cannot loop.
 - The issue goes away as soon as a device reacts again.
 
-A scheduled reboot (**Reboot → Reboot every N days**) and the **Reboot** button
-of the box remain available, but a daily reboot is no longer needed: such an
-automation can be turned off.
+This replaces a daily reboot: an automation pressing the **Reboot** button every
+night, or **Reboot → Reboot every N days**, can be turned off, and the box then
+only reboots when it needs to. Both remain available.
+
+> [!TIP]
+> A hang is only seen when a shutter is told to move. Shutters moved every day
+> by an automation (opening in the morning, closing at sunset...) make it seen
+> within the first two moves after it happens.
+
+### Checking what happened
+
+| Where | What to look for |
+|---|---|
+| **Settings → Repairs** | *Freebox rebooted: io-homecontrol was hung*, or *io-homecontrol devices no longer respond* when the option is off |
+| Home Assistant log | `io-homecontrol device … did not react to a command` for each move without reaction, then `io-homecontrol of Freebox … looks hung: rebooting the box` |
+| Diagnostics of the integration | `io_homecontrol_hung`, `box_uptime` (seconds since the box booted), `poll_intervals` and the `events` the box pushes |
 
 ## Upgrading from 1.x
 
