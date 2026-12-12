@@ -39,7 +39,7 @@ jobs:
           test -s release_notes.txt || echo "Release ${{ steps.get_version.outputs.VERSION }}" > release_notes.txt
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           body_path: release_notes.txt
           draft: false
