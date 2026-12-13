@@ -140,7 +140,9 @@ async def async_setup_entry(
             if port_id in known_ports:
                 continue
             known_ports.add(port_id)
-            new.append(FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR))
+            new.append(
+                FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR)
+            )
             new.extend(
                 FreeboxLanPortTrafficSensor(router, port_id, description)
                 for description in LAN_PORT_TRAFFIC_SENSORS

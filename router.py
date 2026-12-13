@@ -764,9 +764,7 @@ class FreeboxRouter:
         except FREEBOX_ERRORS as err:
             _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
             return
-        self.lan_ports = {
-            port["id"]: dict(port) for port in ports if "id" in port
-        }
+        self.lan_ports = {port["id"]: dict(port) for port in ports if "id" in port}
         present_port_ids = set(self.lan_ports)
         self.lan_port_stats = {
             port_id: stats
