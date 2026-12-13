@@ -16,9 +16,9 @@
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.1">
-    <img src="https://img.shields.io/badge/version-3.2.1-2ea44f?style=for-the-badge"
-         alt="Version 3.2.1">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.0">
+    <img src="https://img.shields.io/badge/version-3.3.0-2ea44f?style=for-the-badge"
+         alt="Version 3.3.0">
   </a>
 </p>
 
@@ -39,8 +39,11 @@
 </table>
 
 > [!TIP]
-> **Nouveautés de la 3.2.1 :** les README proposent désormais des diagrammes
-> d'architecture et de carte des entités plus riches, en français et en anglais.
+> **Nouveautés de la 3.3.0 :** l'essentiel de l'API Freebox est disponible :
+> réseaux Wi-Fi, filtres parentaux, redirections de ports, partages, écran, 4G,
+> ligne xDSL/fibre, téléchargements, Freebox Players, réveil par le réseau et
+> sonnerie des téléphones. Ces entités sont désactivées par défaut et ne coûtent
+> aucune requête tant que vous ne les activez pas.
 
 <p align="center">
   <a href="#box-compatibles">Box compatibles</a> ·
@@ -258,7 +261,7 @@ quand la radio est bloquée.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.fr.svg" width="760"
-       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.2.1 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
+       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.3.0 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
 | | Comment |

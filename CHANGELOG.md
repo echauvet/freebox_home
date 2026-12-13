@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-13
+
 ### Added
 
 - Optional API groups, all disabled by default and polled only while one of
@@ -439,7 +441,8 @@ are rebuilt.
 - Complete integration setup
 - Translation support for 28+ languages
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.2.1...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/echauvet/freebox_home/compare/v3.2.1...v3.3.0
 [3.2.1]: https://github.com/echauvet/freebox_home/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/echauvet/freebox_home/compare/v3.0.0...v3.2.0
 [3.0.0]: https://github.com/echauvet/freebox_home/compare/v2.1.0...v3.0.0
