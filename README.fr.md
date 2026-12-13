@@ -49,7 +49,7 @@
 
 <p align="center">
   <img src="docs/images/supported-boxes.fr.svg" width="760"
-       alt="Freebox compatibles : Ultra (2024, fbxgw9) et Delta (2018, fbxgw7) avec Freebox Home ; Pop (2020, fbxgw8), Revolution (2010, fbxgw-r…/full), Mini 4K (2015, fbxgw-r…/mini) et One (2016, fbxgw-r…/one) sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements. Delta : agrégation 4G et pilotage du Player ; Pop : pilotage du Player ; Revolution : luminosité de l'écran LCD, sans agrégation 4G">
+       alt="Freebox compatibles : Ultra (2024, fbxgw9) et Delta (2018, fbxgw7) avec Freebox Home ; Pop (2020, fbxgw8), Revolution (2010, fbxgw-r…/full), Mini 4K (2015, fbxgw-r…/mini) et One (2018, fbxgw-r…/one) sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements. Delta : agrégation 4G et pilotage du Player ; Pop : pilotage du Player ; Revolution : luminosité de l'écran LCD, sans agrégation 4G">
   <br><sub>Photos de Wikimedia Commons, détourées : Pop par
   <a href="https://commons.wikimedia.org/wiki/File:Freebox_Pop_Server_V8.jpg">AmineDu60</a>,
   Revolution par <a href="https://commons.wikimedia.org/wiki/File:Freebox_v6_-1010617.jpg">Weweje</a> (CC BY-SA 3.0),
@@ -59,18 +59,19 @@
 
 **Votre box :** [Ultra](#freebox-ultra) · [Delta](#freebox-delta) · [Pop](#freebox-pop) · [Revolution](#freebox-revolution) · [Mini 4K](#freebox-mini-4k) · [One](#freebox-one)
 
-| Votre box | Sortie | Comment la reconnaître | Identifiant de modèle |
-|---|:---:|---|---|
-| [**Freebox Ultra**](#freebox-ultra) (et Ultra Essentiel) | 2024 | Wi-Fi 7, livrée avec le Player Pop ou une Apple TV 4K | `fbxgw9-r1/full` |
-| [**Freebox Delta**](#freebox-delta) (et Delta S) | 2018 | Player conçu avec Devialet ; le Server porte la centrale d'alarme | `fbxgw7-r1/full` |
-| [**Freebox Pop**](#freebox-pop) | 2020 | Player Android TV (Player Pop) | `fbxgw8-r1/full` |
-| [**Freebox Revolution**](#freebox-revolution) | 2010 | Server noir dessiné par Philippe Starck, horloge en façade | `fbxgw-r…/full` |
-| [**Freebox Mini 4K**](#freebox-mini-4k) | 2015 | Petit Server, Player Android TV | `fbxgw-r…/mini` |
-| [**Freebox One**](#freebox-one) | 2016 | Server de la famille Revolution | `fbxgw-r…/one` |
+| Votre box | Sortie | Comment la reconnaître | Wi-Fi du Server | Identifiant de modèle |
+|---|:---:|---|---|---|
+| [**Freebox Ultra**](#freebox-ultra) (et Ultra Essentiel) | 2024 | Livrée avec le Player Pop ou une Apple TV 4K | Wi-Fi 7 | `fbxgw9-r1/full` |
+| [**Freebox Delta**](#freebox-delta) (et Delta S) | 2018 | Player conçu avec Devialet ; le Server porte la centrale d'alarme | Wi-Fi 5 (tribande) | `fbxgw7-r1/full` |
+| [**Freebox Pop**](#freebox-pop) | 2020 | Player Android TV (Player Pop) | Wi-Fi 5, 6 (Server 2022) ou 7 (Server 2024) | `fbxgw8-r1/full` |
+| [**Freebox Revolution**](#freebox-revolution) | 2010 | Server noir dessiné par Philippe Starck, horloge en façade | Wi-Fi 4 ; Wi-Fi 5 dès la r3 (2014) | `fbxgw-r…/full` |
+| [**Freebox Mini 4K**](#freebox-mini-4k) | 2015 | Petit Server, Player Android TV | Wi-Fi 4 ; Wi-Fi 5 sur la r2 | `fbxgw-r…/mini` |
+| [**Freebox One**](#freebox-one) | 2018 | Sortie avec la Delta ; Server identique à celui de la Mini 4K | Wi-Fi 4 (Wi-Fi 5 sur le Player) | `fbxgw-r…/one` |
 
 Le modèle s'affiche dans **Freebox OS**, l'application Freebox et, une fois la
 box ajoutée, sa page d'appareil dans Home Assistant. Les variantes partagent
-l'identifiant de leur modèle.
+l'identifiant de leur modèle. Wi-Fi d'après
+[Wikipédia](https://fr.wikipedia.org/wiki/Freebox).
 
 **Équipements Freebox Home** (Ultra et Delta) : alarme (F-MSEC07A), détecteurs
 de mouvement (F-HAPIR01A), détecteurs d'ouverture (F-HADWS01A), télécommandes

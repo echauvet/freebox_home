@@ -15,7 +15,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - README: per-model feature matrix covering the Mini 4K and the One (absent
   features marked with a red cross), links to each box's specifics, and
   cut-out photos of the Pop, Revolution and Mini 4K (Wikimedia Commons) in the
-  supported-boxes image.
+  supported-boxes image; Server Wi-Fi version per model; the Freebox One
+  dates from 2018.
 - Code: API session helpers (token file, login check, logout, error types)
   moved from `router.py` to `api.py`; duplicated entity-creation code in the
   sensor and binary sensor platforms merged; shorter comments, README and

@@ -456,7 +456,7 @@ BOXES = [
         "Freebox Delta",
         "2018",
         "fbxgw7-r1",
-        ["Devialet player"],
+        ["Wi-Fi 5"],
         True,
         [("4G aggregation", True), ("Player control", True)],
         None,
@@ -465,7 +465,7 @@ BOXES = [
         "Freebox Pop",
         "2020",
         "fbxgw8-r1",
-        ["Android TV player"],
+        ["Wi-Fi 5, 6 or 7"],
         False,
         [("Player control", True)],
         "pop.png",
@@ -474,7 +474,7 @@ BOXES = [
         "Freebox Revolution",
         "2010",
         "fbxgw-r…/full",
-        ["Starck design"],
+        ["Wi-Fi 4, 5 from r3"],
         False,
         [("LCD screen brightness", True), ("4G aggregation", False)],
         "revolution.png",
@@ -483,12 +483,12 @@ BOXES = [
         "Freebox Mini 4K",
         "2015",
         "fbxgw-r…/mini",
-        ["Android TV player"],
+        ["Wi-Fi 4, 5 on r2"],
         False,
         [],
         "mini-4k.png",
     ),
-    ("Freebox One", "2016", "fbxgw-r…/one", [], False, [], None),
+    ("Freebox One", "2018", "fbxgw-r…/one", ["Wi-Fi 4"], False, [], None),
 ]
 COLS4, ch4 = 3, 342
 W4, H4 = 760, 76 + 2 * ch4 + 16 + 24
@@ -501,7 +501,7 @@ c = [
     '<desc id="d4">Freebox Ultra (2024, model fbxgw9) and Freebox Delta (2018, '
     "fbxgw7): router, network, storage and Freebox Home. Freebox Pop (2020, "
     "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
-    "fbxgw-r…/mini) and Freebox One (2016, fbxgw-r…/one): router, network and "
+    "fbxgw-r…/mini) and Freebox One (2018, fbxgw-r…/one): router, network and "
     "storage, no home automation. Every model: Wi-Fi networks, parental filters, "
     "port forwards, shares, downloads and Wake-on-LAN. Delta: 4G aggregation and "
     "Player control. Pop: Player control. Revolution: LCD screen brightness, no 4G "
@@ -900,9 +900,9 @@ FR: dict[str, dict[str, str]] = {
         "The name shown in Freebox OS, the Freebox app and Home Assistant": (
             "Le nom affiché dans Freebox OS, l'application Freebox et Home Assistant"
         ),
-        "Devialet player": "Player Devialet",
-        "Android TV player": "Player Android TV",
-        "Starck design": "Design Starck",
+        "Wi-Fi 5, 6 or 7": "Wi-Fi 5, 6 ou 7",
+        "Wi-Fi 4, 5 from r3": "Wi-Fi 4, 5 dès la r3",
+        "Wi-Fi 4, 5 on r2": "Wi-Fi 4, 5 sur la r2",
         "✓ Router, network, storage": "✓ Routeur, réseau, stockage",
         "✓ 4G aggregation": "✓ Agrégation 4G",
         "✗ 4G aggregation": "✗ Agrégation 4G",
@@ -1058,7 +1058,7 @@ FR_DESC = {
     "supported-boxes": "Freebox Ultra (2024, fbxgw9) et Freebox Delta (2018, "
     "fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Pop (2020, "
     "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
-    "fbxgw-r…/mini) et Freebox One (2016, fbxgw-r…/one) : routeur, réseau et "
+    "fbxgw-r…/mini) et Freebox One (2018, fbxgw-r…/one) : routeur, réseau et "
     "stockage, sans domotique. Tous les modèles : réseaux Wi-Fi, filtres parentaux, "
     "redirections de ports, partages, téléchargements et réveil par le réseau. "
     "Delta : agrégation 4G et pilotage du Player. Pop : pilotage du Player. "
