@@ -46,13 +46,9 @@ def _node_entities(
 class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
     """Freebox Home alarm.
 
-    When an alarm code is set in the integration options, it is required to
-    arm and disarm; otherwise the panel works without code, like the Freebox
-    app does.
-
-    Commands are followed for the whole fast refresh duration
-    (``stop_when_stable=False``): the exit delay can leave the state on
-    "arming" longer than the stability timeout.
+    The optional code (integration options) guards arm/disarm. Commands use
+    ``stop_when_stable=False``: the exit delay can keep "arming" longer than
+    the stability timeout.
     """
 
     def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:

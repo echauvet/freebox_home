@@ -164,10 +164,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_link(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Request an application token: the user must accept it on the box.
-
-        The form also asks for the name the application gets in Freebox OS.
-        """
+        """Request an app token (accepted on the box) under a Freebox OS name."""
         if user_input is None:
             return self._show_link_form()
 
@@ -184,8 +181,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         except Exception as err:  # noqa: BLE001 - mapped to a form error
             self._log_error("link", err)
             if isinstance(err, AuthorizationError) and is_token_refused(err):
-                # A token saved earlier and revoked since: drop it, so that
-                # submitting again shows a new request on the box.
+                # Revoked saved token: drop it so a retry asks the box again.
                 await async_remove_token(self.hass, self._host)
             return self._show_link_form({"base": self._error_key(err)})
 
@@ -218,10 +214,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_permissions(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Check that home, camera and settings permissions were granted in Freebox OS.
-
-        Only shown for boxes with home automation.
-        """
+        """Check the home, camera and settings permissions (home automation boxes)."""
         try:
             fbx = await self._async_connect()
             try:
@@ -440,8 +433,7 @@ def _options_schema(current: FreeboxOptions) -> probatio.Schema:
 class FreeboxOptionsFlowHandler(OptionsFlow):
     """Polling, fast refresh, scheduled reboot and alarm code options.
 
-    The form groups them in sections; they are stored flat, as before
-    sections existed.
+    Grouped in form sections but stored flat (pre-section format).
     """
 
     async def async_step_init(

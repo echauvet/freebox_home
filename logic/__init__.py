@@ -1,8 +1,7 @@
 """Pure logic of the integration: no Home Assistant, no network, no clock.
 
-These modules read Freebox data and decide what to do with it; the modules
-at the root of the integration only adapt their results to Home Assistant.
-Everything here is unit tested by ``tests/`` without Home Assistant.
+Root modules only adapt these results to Home Assistant; everything here is
+unit tested without it.
 
 * :mod:`.nodes`: Freebox Home node JSON (endpoints, positions, states).
 * :mod:`.polling`: what is pushed, what is polled and how often.

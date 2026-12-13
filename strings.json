@@ -76,7 +76,11 @@
               "poll_lan_ports_interval": "LAN ports",
               "poll_calls_interval": "Calls",
               "poll_wifi_interval": "Wi-Fi",
-              "poll_storage_interval": "Disks"
+              "poll_storage_interval": "Disks",
+              "poll_settings_interval": "Box settings",
+              "poll_line_interval": "Line details",
+              "poll_downloads_interval": "Downloads",
+              "poll_players_interval": "Freebox Players"
             },
             "data_description": {
               "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 10). Without alarm devices, or while the box pushes home events, polled every 60 s or 5 min at least.",
@@ -85,7 +89,11 @@
               "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 120).",
               "poll_calls_interval": "Missed calls (60-3600 s, default 300).",
               "poll_wifi_interval": "Wi-Fi state (60-3600 s, default 300).",
-              "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800)."
+              "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800).",
+              "poll_settings_interval": "Shares, DMZ, UPnP, screen, 4G, Wi-Fi networks, parental filters, port forwards (60-86400 s, default 900). Only while one of their entities is enabled.",
+              "poll_line_interval": "xDSL or fibre line details (60-3600 s, default 300). Only while one of their entities is enabled.",
+              "poll_downloads_interval": "Download rates and mode (15-3600 s, default 60). Only while one of their entities is enabled.",
+              "poll_players_interval": "State and volume of the Freebox Players (10-600 s, default 30). Only while a player entity is enabled."
             }
           },
           "fast_refresh": {
@@ -179,6 +187,54 @@
       },
       "fan": {
         "name": "{name}"
+      },
+      "xdsl_status": {
+        "name": "xDSL status",
+        "state": {
+          "down": "Down",
+          "training": "Training",
+          "started": "Started",
+          "chan_analysis": "Channel analysis",
+          "msg_exchange": "Message exchange",
+          "showtime": "Showtime",
+          "disabled": "Disabled"
+        }
+      },
+      "xdsl_down_attn": {
+        "name": "xDSL download attenuation"
+      },
+      "xdsl_up_attn": {
+        "name": "xDSL upload attenuation"
+      },
+      "xdsl_down_snr": {
+        "name": "xDSL download noise margin"
+      },
+      "xdsl_up_snr": {
+        "name": "xDSL upload noise margin"
+      },
+      "xdsl_down_maxrate": {
+        "name": "xDSL download max rate"
+      },
+      "xdsl_up_maxrate": {
+        "name": "xDSL upload max rate"
+      },
+      "ftth_rx_power": {
+        "name": "Fibre received power"
+      },
+      "ftth_tx_power": {
+        "name": "Fibre transmitted power"
+      },
+      "download_rx_rate": {
+        "name": "Downloads receive rate"
+      },
+      "download_tx_rate": {
+        "name": "Downloads send rate"
+      },
+      "download_active": {
+        "name": "Active downloads"
+      },
+      "bss_stations": {
+        "name": "{name} devices"
       }
     },
     "binary_sensor": {
@@ -190,6 +246,9 @@
       },
       "raid_degraded": {
         "name": "RAID {name} degraded"
+      },
+      "ftth_link": {
+        "name": "Fibre link"
       }
     },
     "button": {
@@ -198,11 +257,84 @@
       },
       "mark_calls_as_read": {
         "name": "Mark calls as read"
+      },
+      "ring_dect": {
+        "name": "Ring DECT handsets"
+      },
+      "ring_fxs": {
+        "name": "Ring analog phone"
+      },
+      "wps": {
+        "name": "WPS {name}"
+      },
+      "wake_on_lan": {
+        "name": "Wake on LAN"
       }
     },
     "switch": {
       "wifi": {
         "name": "Wi-Fi"
+      },
+      "wifi_planning": {
+        "name": "Wi-Fi schedule"
+      },
+      "dmz": {
+        "name": "DMZ"
+      },
+      "upnpigd": {
+        "name": "UPnP port mapping"
+      },
+      "samba_file_share": {
+        "name": "Windows file sharing"
+      },
+      "samba_print_share": {
+        "name": "Windows printer sharing"
+      },
+      "afp": {
+        "name": "Mac file sharing"
+      },
+      "ftp": {
+        "name": "FTP server"
+      },
+      "upnpav": {
+        "name": "UPnP AV media server"
+      },
+      "airmedia": {
+        "name": "AirMedia"
+      },
+      "lte": {
+        "name": "4G aggregation"
+      },
+      "led_strip": {
+        "name": "LED strip"
+      },
+      "bss": {
+        "name": "Wi-Fi {name}"
+      },
+      "parental": {
+        "name": "Internet access {name}"
+      },
+      "redir": {
+        "name": "Port forward {name}"
+      }
+    },
+    "number": {
+      "lcd_brightness": {
+        "name": "Screen brightness"
+      },
+      "led_strip_brightness": {
+        "name": "LED strip brightness"
+      }
+    },
+    "select": {
+      "download_mode": {
+        "name": "Download mode",
+        "state": {
+          "normal": "Normal",
+          "slow": "Slow",
+          "hibernate": "Paused",
+          "schedule": "Scheduled"
+        }
       }
     }
   },
@@ -235,6 +367,9 @@
     },
     "invalid_alarm_code": {
       "message": "Invalid alarm code"
+    },
+    "entry_not_loaded": {
+      "message": "This Freebox is not loaded"
     }
   },
   "issues": {
@@ -263,6 +398,20 @@
     "reboot": {
       "name": "Reboot",
       "description": "Deprecated: reboots every configured Freebox. Use the Reboot button instead."
+    },
+    "add_download": {
+      "name": "Add download",
+      "description": "Adds a download task (HTTP, FTP, magnet link...) to the Freebox download manager.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Freebox",
+          "description": "The Freebox that downloads the file."
+        },
+        "url": {
+          "name": "URL",
+          "description": "Address of the file, or magnet link."
+        }
+      }
     }
   }
 }

@@ -76,7 +76,11 @@
                             "poll_lan_ports_interval": "Ports LAN",
                             "poll_calls_interval": "Appels",
                             "poll_wifi_interval": "Wi-Fi",
-                            "poll_storage_interval": "Disques"
+                            "poll_storage_interval": "Disques",
+                            "poll_settings_interval": "Réglages de la box",
+                            "poll_line_interval": "Détails de la ligne",
+                            "poll_downloads_interval": "Téléchargements",
+                            "poll_players_interval": "Freebox Players"
                         },
                         "data_description": {
                             "poll_home_interval": "Alarme, détecteurs, télécommandes, volets (2-300 s, défaut 10). Sans équipement d'alarme, ou quand la box pousse les événements domotiques, au plus toutes les 60 s ou 5 min.",
@@ -85,7 +89,11 @@
                             "poll_lan_ports_interval": "Lien, débit et trafic des ports LAN (15-600 s, défaut 120).",
                             "poll_calls_interval": "Appels manqués (60-3600 s, défaut 300).",
                             "poll_wifi_interval": "État du Wi-Fi (60-3600 s, défaut 300).",
-                            "poll_storage_interval": "Espace libre des disques et état RAID (300-86400 s, défaut 1800)."
+                            "poll_storage_interval": "Espace libre des disques et état RAID (300-86400 s, défaut 1800).",
+                            "poll_settings_interval": "Partages, DMZ, UPnP, écran, 4G, réseaux Wi-Fi, filtres parentaux, redirections de ports (60-86400 s, 900 par défaut). Seulement si l'une de leurs entités est activée.",
+                            "poll_line_interval": "Détails de la ligne xDSL ou fibre (60-3600 s, 300 par défaut). Seulement si l'une de leurs entités est activée.",
+                            "poll_downloads_interval": "Débits et mode des téléchargements (15-3600 s, 60 par défaut). Seulement si l'une de leurs entités est activée.",
+                            "poll_players_interval": "État et volume des Freebox Players (10-600 s, 30 par défaut). Seulement si une entité de lecteur est activée."
                         }
                     },
                     "fast_refresh": {
@@ -179,6 +187,54 @@
             },
             "fan": {
                 "name": "{name}"
+            },
+            "xdsl_status": {
+                "name": "État xDSL",
+                "state": {
+                    "down": "Coupée",
+                    "training": "Apprentissage",
+                    "started": "Démarrage",
+                    "chan_analysis": "Analyse du canal",
+                    "msg_exchange": "Échange de messages",
+                    "showtime": "Synchronisée",
+                    "disabled": "Désactivée"
+                }
+            },
+            "xdsl_down_attn": {
+                "name": "Atténuation xDSL descendante"
+            },
+            "xdsl_up_attn": {
+                "name": "Atténuation xDSL montante"
+            },
+            "xdsl_down_snr": {
+                "name": "Marge de bruit xDSL descendante"
+            },
+            "xdsl_up_snr": {
+                "name": "Marge de bruit xDSL montante"
+            },
+            "xdsl_down_maxrate": {
+                "name": "Débit max xDSL descendant"
+            },
+            "xdsl_up_maxrate": {
+                "name": "Débit max xDSL montant"
+            },
+            "ftth_rx_power": {
+                "name": "Puissance fibre reçue"
+            },
+            "ftth_tx_power": {
+                "name": "Puissance fibre émise"
+            },
+            "download_rx_rate": {
+                "name": "Débit de réception des téléchargements"
+            },
+            "download_tx_rate": {
+                "name": "Débit d'envoi des téléchargements"
+            },
+            "download_active": {
+                "name": "Téléchargements actifs"
+            },
+            "bss_stations": {
+                "name": "Appareils {name}"
             }
         },
         "binary_sensor": {
@@ -190,6 +246,9 @@
             },
             "raid_degraded": {
                 "name": "RAID {name} dégradé"
+            },
+            "ftth_link": {
+                "name": "Lien fibre"
             }
         },
         "button": {
@@ -198,11 +257,84 @@
             },
             "mark_calls_as_read": {
                 "name": "Marquer les appels comme lus"
+            },
+            "ring_dect": {
+                "name": "Faire sonner les combinés DECT"
+            },
+            "ring_fxs": {
+                "name": "Faire sonner le téléphone analogique"
+            },
+            "wps": {
+                "name": "WPS {name}"
+            },
+            "wake_on_lan": {
+                "name": "Réveil par le réseau"
             }
         },
         "switch": {
             "wifi": {
                 "name": "Wi-Fi"
+            },
+            "wifi_planning": {
+                "name": "Planification Wi-Fi"
+            },
+            "dmz": {
+                "name": "DMZ"
+            },
+            "upnpigd": {
+                "name": "Redirections UPnP"
+            },
+            "samba_file_share": {
+                "name": "Partage de fichiers Windows"
+            },
+            "samba_print_share": {
+                "name": "Partage d'imprimante Windows"
+            },
+            "afp": {
+                "name": "Partage de fichiers Mac"
+            },
+            "ftp": {
+                "name": "Serveur FTP"
+            },
+            "upnpav": {
+                "name": "Serveur multimédia UPnP AV"
+            },
+            "airmedia": {
+                "name": "AirMedia"
+            },
+            "lte": {
+                "name": "Agrégation 4G"
+            },
+            "led_strip": {
+                "name": "Bandeau LED"
+            },
+            "bss": {
+                "name": "Wi-Fi {name}"
+            },
+            "parental": {
+                "name": "Accès Internet {name}"
+            },
+            "redir": {
+                "name": "Redirection {name}"
+            }
+        },
+        "number": {
+            "lcd_brightness": {
+                "name": "Luminosité de l'écran"
+            },
+            "led_strip_brightness": {
+                "name": "Luminosité du bandeau LED"
+            }
+        },
+        "select": {
+            "download_mode": {
+                "name": "Mode de téléchargement",
+                "state": {
+                    "normal": "Normal",
+                    "slow": "Réduit",
+                    "hibernate": "En pause",
+                    "schedule": "Planifié"
+                }
             }
         }
     },
@@ -235,6 +367,9 @@
         },
         "invalid_alarm_code": {
             "message": "Code d'alarme invalide"
+        },
+        "entry_not_loaded": {
+            "message": "Cette Freebox n'est pas chargée"
         }
     },
     "issues": {
@@ -263,6 +398,20 @@
         "reboot": {
             "name": "Redémarrer",
             "description": "Obsolète : redémarre toutes les Freebox configurées. Utilisez plutôt le bouton Redémarrer."
+        },
+        "add_download": {
+            "name": "Ajouter un téléchargement",
+            "description": "Ajoute une tâche (HTTP, FTP, lien magnet...) au gestionnaire de téléchargements de la Freebox.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Freebox",
+                    "description": "La Freebox qui télécharge le fichier."
+                },
+                "url": {
+                    "name": "URL",
+                    "description": "Adresse du fichier, ou lien magnet."
+                }
+            }
         }
     }
 }

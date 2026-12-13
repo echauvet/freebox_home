@@ -1,17 +1,10 @@
 """Freebox WebSocket event listener (``/api/vX/ws/event``).
 
-The connection reuses the HTTPS session of ``freebox_api`` (same certificates)
-and its session token. On each connection the listener registers:
-
-* the documented LAN host events, in one message;
-* each undocumented home automation candidate alone, so that a refusal is
-  isolated and logged. A candidate explicitly refused is not offered again
-  until a reload.
-
-The box closes the connection as soon as it refuses a registration: the
-listener then reconnects at once, without the refused event. Otherwise it
-reconnects with an exponential delay. A failure never stops polling, which
-remains the fallback for everything.
+Reuses the ``freebox_api`` HTTPS session and token. Registers the LAN host
+events together, then each undocumented home candidate alone: the box closes
+the connection on any refusal, so the listener reconnects at once without the
+refused event (dropped until reload). Other failures reconnect with backoff;
+polling stays the fallback for everything.
 """
 
 from __future__ import annotations
@@ -42,8 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 
 HEARTBEAT = 30  # seconds between pings: detects a dead connection
 REGISTER_TIMEOUT = 10  # seconds to wait for the answer to a registration
-# A connection must last this long before the reconnection delay is reset:
-# a box that closes right after accepting must not be hammered every 5 s.
+# Seconds a connection must last before the backoff resets (no 5 s hammering)
 STABLE_CONNECTION = 60
 
 EventHandler = Callable[[str, Any], None]
@@ -117,8 +109,7 @@ class FreeboxEventListener:
     async def _listen_once(self, backoff: Backoff) -> bool:
         """Open one connection, register, then dispatch until it closes.
 
-        Returns True when the box refused a home candidate: it closes the
-        connection then, so the caller reconnects at once without it.
+        Returns True when a home candidate was refused (reconnect at once).
         """
         access = self._api._access  # noqa: SLF001 - no public accessor upstream
         if not access.session_token:
@@ -161,8 +152,7 @@ class FreeboxEventListener:
     async def _register_all(self, ws: aiohttp.ClientWebSocketResponse) -> bool:
         """Register the LAN host events, then probe each home candidate.
 
-        Returns False as soon as a candidate is refused: the box closes the
-        connection after a refusal, so nothing more can be sent on it.
+        Returns False on the first refusal: the box then closes the connection.
         """
         self.accepted.clear()
         if await self._register(ws, LAN_HOST_EVENTS):
@@ -187,10 +177,8 @@ class FreeboxEventListener:
     async def _register(
         self, ws: aiohttp.ClientWebSocketResponse, events: tuple[str, ...]
     ) -> bool | None:
-        """Register ``events``.
+        """Register ``events``: True accepted, False refused, None no answer.
 
-        Returns True when accepted, False when refused, None without answer
-        (timeout or connection closed): that is not a refusal.
         Notifications arriving before the answer are dispatched normally.
         """
         await ws.send_json({"action": "register", "events": list(events)})

@@ -1,7 +1,7 @@
 """Device trackers for the hosts known by the Freebox (and the router itself).
 
-Presence is pushed by the box over its WebSocket when it can, polled
-otherwise; each tracker is only written when its own host changed.
+Presence is pushed over the WebSocket when possible, polled otherwise; each
+tracker is written only when its own host changed.
 """
 
 from __future__ import annotations
@@ -73,11 +73,10 @@ class FreeboxDevice(FreeboxEntity, ScannerEntity):
     @property
     @override
     def device_info(self) -> DeviceInfo:
-        """The tracked device, found by its MAC address.
+        """The tracked device, matched by MAC address.
 
-        The tracker joins the device that already has this MAC (the router
-        itself, or a device of another integration), or creates one named
-        after the host. Hosts are shown as connected through the Freebox.
+        Joins an existing device with this MAC (the router, another
+        integration's device) or creates one, connected via the Freebox.
         """
         connections = {(CONNECTION_NETWORK_MAC, self._mac)}
         if self._mac == self._router.mac:

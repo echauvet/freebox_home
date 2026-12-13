@@ -1,1 +1,13 @@
 reboot:
+add_download:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: freebox_home
+    url:
+      required: true
+      example: "https://example.com/file.iso"
+      selector:
+        text:

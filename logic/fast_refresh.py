@@ -1,8 +1,7 @@
 """Stop rule of the fast refresh that follows a device after a command.
 
-Pure logic (no Home Assistant, no clock): the router feeds it the time and
-the node snapshot after each poll, and stops when :meth:`update` returns a
-reason. Kept separate so every stop condition is unit tested.
+The router feeds the time and node snapshot after each poll and stops when
+:meth:`FastRefreshTracker.update` returns a reason.
 """
 
 from __future__ import annotations
@@ -22,14 +21,11 @@ class FastRefreshTracker:
 
     Polling stops at the first of:
 
-    * ``is_done()`` returning True *and* the node unchanged since the previous
-      poll (e.g. a cover reached its target and stopped). Requiring both
-      matters: some boxes echo the requested position right away, before the
-      motor has moved;
+    * ``is_done()`` *and* the node unchanged since the previous poll: some
+      boxes echo the requested position before the motor has moved;
     * with ``stop_when_stable``, no change for ``no_change_timeout`` seconds
-      *after a first change*: some motors (io-homecontrol) start late or
-      report their position only at the end of the travel, so an unchanged
-      value at the start does not mean the device is idle;
+      *after a first change*: io-homecontrol motors may start late or report
+      only at the end of travel, so early stillness does not mean idle;
     * ``duration`` seconds after ``started``.
     """
 

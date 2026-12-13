@@ -21,6 +21,11 @@ def disk_device_identifier(mac: str, disk_id: object) -> str:
     return f"{mac}-disk_{disk_id}"
 
 
+def player_device_identifier(mac: str, player_id: object) -> str:
+    """Device registry identifier of a Freebox Player of the box ``mac``."""
+    return f"{mac}-player_{player_id}"
+
+
 def safe_get(dictionary: Any, *keys: str, default: Any = None) -> Any:
     """Walk nested dictionaries, returning ``default`` on any missing level.
 
@@ -125,6 +130,11 @@ _API_RESPONSE = re.compile(r"\(APIResponse: (\{.*\})\)$", re.DOTALL)
 # authorisation helps. Other codes (rate limit, internal error...) are
 # transient or unrelated to the token.
 TOKEN_ERROR_CODES = frozenset({"invalid_token", "pending_token"})
+
+
+def error_text(error: BaseException) -> str:
+    """Message of an error, or its type when empty (timeouts have no message)."""
+    return str(error) or type(error).__name__
 
 
 def api_error_code(error: Exception) -> str | None:

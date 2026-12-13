@@ -1,6 +1,7 @@
 """Freebox binary sensors.
 
-Home nodes (motion, opening, tamper), LAN port links and degraded RAID arrays.
+Home nodes (motion, opening, tamper), LAN port links, degraded RAID arrays
+and the fibre (FTTH) link.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
+    FTTH_LINK_SENSOR,
     HOME_NODES_BINARY_SENSORS,
     LAN_PORT_LINK_SENSOR,
     RAID_DEGRADED_SENSOR,
@@ -23,12 +25,14 @@ from .const import (
 )
 from .entity import (
     FreeboxEntity,
+    FreeboxFeatureEntity,
     FreeboxHomeEntity,
     FreeboxLanPortEntity,
     async_add_node_entities,
 )
+from .logic.features import LINE_KEY
 from .logic.nodes import binary_state
-from .logic.pubsub import TOPIC_LAN_PORTS, TOPIC_STORAGE
+from .logic.pubsub import TOPIC_LAN_PORTS, TOPIC_LINE, TOPIC_STORAGE
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
@@ -55,6 +59,8 @@ async def async_setup_entry(
     entities.extend(
         FreeboxRaidDegradedSensor(router, raid) for raid in router.raids.values()
     )
+    if router.features.media == "ftth":
+        entities.append(FreeboxFtthLinkSensor(router))
     async_add_entities(entities)
 
     known_raids: set[int] = set(router.raids)
@@ -172,3 +178,26 @@ class FreeboxRaidDegradedSensor(FreeboxEntity, BinarySensorEntity):
         """Degraded state, None when unknown."""
         degraded = (self._router.raids.get(self._raid_id) or {}).get("degraded")
         return degraded if isinstance(degraded, bool) else None
+
+
+class FreeboxFtthLinkSensor(FreeboxFeatureEntity, BinarySensorEntity):
+    """The fibre (FTTH) optical link is up."""
+
+    _topics = (TOPIC_LINE,)
+    _watch_key = LINE_KEY
+    entity_description = FTTH_LINK_SENSOR
+
+    def __init__(self, router: FreeboxRouter) -> None:
+        """Initialise."""
+        super().__init__(router)
+        self._attr_unique_id = f"{router.mac} ftth_link"
+
+    @override
+    def _has_data(self) -> bool:
+        return self.is_on is not None
+
+    @property
+    @override
+    def is_on(self) -> bool | None:
+        """Link state."""
+        return self._router.features.line.get("ftth_link")

@@ -221,3 +221,81 @@ HOME_NODES: list[dict[str, Any]] = [
         ],
     ),
 ]
+
+# ------------------------------------------------------ optional API groups
+
+BSS_ID = "68:A3:78:00:00:10"
+BSS: list[dict[str, Any]] = [
+    {
+        "id": BSS_ID,
+        "phy_id": 0,
+        "status": {"state": "active", "sta_count": 4},
+        "use_shared_params": True,
+        "bss_params": {"enabled": True, "ssid": "Maison", "key": "secret"},
+        "shared_bss_params": {"ssid": "Maison", "key": "secret"},
+    }
+]
+WIFI_APS: list[dict[str, Any]] = [{"id": 0, "name": "5G"}]
+PARENTAL_ID = 1
+PARENTAL_FILTERS: list[dict[str, Any]] = [
+    {
+        "id": PARENTAL_ID,
+        "desc": "Enfants",
+        "current_mode": "allowed",
+        "scheduled_mode": "allowed",
+        "macs": [HOST_MAC],
+    }
+]
+REDIR_ID = 2
+REDIRS: list[dict[str, Any]] = [
+    {
+        "id": REDIR_ID,
+        "enabled": True,
+        "comment": "NAS",
+        "ip_proto": "tcp",
+        "wan_port_start": 8443,
+        "wan_port_end": 8443,
+        "lan_ip": "192.168.1.10",
+    }
+]
+PLAYER_ID = 1
+PLAYERS: list[dict[str, Any]] = [
+    {
+        "id": PLAYER_ID,
+        "device_name": "Freebox Player POP",
+        "device_model": "fbx8am",
+        "mac": "68:A3:78:00:00:20",
+        "reachable": True,
+        "api_available": True,
+        "api_version": "8.0",
+    }
+]
+PLAYER_STATUS: dict[str, Any] = {
+    "power_state": "running",
+    "foreground_app": {"context": {"channel": {"channelName": "France 2"}}},
+}
+PLAYER_VOLUME: dict[str, Any] = {"volume": 40, "mute": False}
+SETTINGS: dict[str, dict[str, Any]] = {
+    "wifi_planning": {"use_planning": False},
+    "dmz": {"enabled": False, "ip": ""},
+    "upnpigd": {"enabled": True},
+    "samba": {"file_share_enabled": True, "print_share_enabled": False},
+    "afp": {"enabled": False},
+    "ftp": {"enabled": False, "password": "secret"},
+    "upnpav": {"enabled": True},
+    "airmedia": {"enabled": True, "password": ""},
+    "lcd": {"brightness": 80, "led_strip_enabled": True, "led_strip_brightness": 50},
+    "lte": {"enabled": False},
+}
+FTTH: dict[str, Any] = {
+    "sfp_has_power_report": True,
+    "sfp_pwr_rx": -1523,
+    "sfp_pwr_tx": 256,
+    "link": True,
+}
+DOWNLOAD_STATS: dict[str, Any] = {
+    "rx_rate": 125000,
+    "tx_rate": 5000,
+    "nb_tasks_active": 2,
+    "throttling_mode": "normal",
+}

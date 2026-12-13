@@ -1,9 +1,7 @@
-"""Option bounds, defaults and validation helpers.
+"""Option keys, bounds, defaults and validation helpers.
 
-This module is deliberately free of Home Assistant imports so it can be unit
-tested on its own. It is the single source of truth for option bounds: the
-options flow builds its schema from these values and the integration
-re-validates stored options with :func:`sanitize_options` at setup.
+Single source of truth for option bounds: the options flow builds its schema
+from them and setup re-validates stored options with :func:`sanitize_options`.
 """
 
 from __future__ import annotations
@@ -16,9 +14,13 @@ from typing import Any, TypeVar
 
 from .polling import (
     CALLS_INTERVAL,
+    DOWNLOADS_INTERVAL,
     HOME_INTERVAL_ALARM,
     HOSTS_INTERVAL,
     LAN_PORTS_INTERVAL,
+    LINE_INTERVAL,
+    PLAYERS_INTERVAL,
+    SETTINGS_INTERVAL,
     STORAGE_INTERVAL,
     SYSTEM_INTERVAL,
     WIFI_INTERVAL,
@@ -41,6 +43,10 @@ CONF_POLL_LAN_PORTS_INTERVAL = "poll_lan_ports_interval"
 CONF_POLL_CALLS_INTERVAL = "poll_calls_interval"
 CONF_POLL_WIFI_INTERVAL = "poll_wifi_interval"
 CONF_POLL_STORAGE_INTERVAL = "poll_storage_interval"
+CONF_POLL_SETTINGS_INTERVAL = "poll_settings_interval"
+CONF_POLL_LINE_INTERVAL = "poll_line_interval"
+CONF_POLL_DOWNLOADS_INTERVAL = "poll_downloads_interval"
+CONF_POLL_PLAYERS_INTERVAL = "poll_players_interval"
 
 # (min, max) inclusive bounds
 REBOOT_INTERVAL_RANGE = (0, 30)
@@ -48,12 +54,10 @@ TEMP_REFRESH_INTERVAL_RANGE = (1, 5)
 TEMP_REFRESH_DURATION_RANGE = (30, 120)
 PORT_RANGE = (1, 65535)
 
-# Scheduled reboots are opt-in: rebooting the box cuts internet, phone and the
-# alarm link, so it must never happen unless the user asked for it.
+# Scheduled reboots are opt-in: a reboot cuts internet, phone and the alarm link.
 DEFAULT_REBOOT_INTERVAL_DAYS = 0
 DEFAULT_REBOOT_TIME = "03:00"
-# The reboot on a hung io-homecontrol stack only acts when the shutters are
-# already out of order, and never right after a boot: on by default.
+# On by default: it only acts when shutters are already stuck, never just after boot.
 DEFAULT_AUTO_REBOOT = True
 DEFAULT_TEMP_REFRESH_INTERVAL = 3
 DEFAULT_TEMP_REFRESH_DURATION = 60
@@ -80,6 +84,10 @@ POLLING_OPTIONS: dict[str, PollingOption] = {
     CONF_POLL_CALLS_INTERVAL: PollingOption(CALLS_INTERVAL, (60, 3600)),
     CONF_POLL_WIFI_INTERVAL: PollingOption(WIFI_INTERVAL, (60, 3600)),
     CONF_POLL_STORAGE_INTERVAL: PollingOption(STORAGE_INTERVAL, (300, 86400)),
+    CONF_POLL_SETTINGS_INTERVAL: PollingOption(SETTINGS_INTERVAL, (60, 86400)),
+    CONF_POLL_LINE_INTERVAL: PollingOption(LINE_INTERVAL, (60, 3600)),
+    CONF_POLL_DOWNLOADS_INTERVAL: PollingOption(DOWNLOADS_INTERVAL, (15, 3600)),
+    CONF_POLL_PLAYERS_INTERVAL: PollingOption(PLAYERS_INTERVAL, (10, 600)),
 }
 
 # HH:MM, or HH:MM:SS as returned by the time selector (seconds ignored)
@@ -196,6 +204,10 @@ class FreeboxOptions:
     poll_calls_interval: int = CALLS_INTERVAL
     poll_wifi_interval: int = WIFI_INTERVAL
     poll_storage_interval: int = STORAGE_INTERVAL
+    poll_settings_interval: int = SETTINGS_INTERVAL
+    poll_line_interval: int = LINE_INTERVAL
+    poll_downloads_interval: int = DOWNLOADS_INTERVAL
+    poll_players_interval: int = PLAYERS_INTERVAL
     # Reboot the box when its io-homecontrol stack looks hung
     auto_reboot: bool = DEFAULT_AUTO_REBOOT
 
@@ -271,4 +283,8 @@ def sanitize_options(options: Mapping[str, Any]) -> FreeboxOptions:
         poll_calls_interval=_polling(CONF_POLL_CALLS_INTERVAL),
         poll_wifi_interval=_polling(CONF_POLL_WIFI_INTERVAL),
         poll_storage_interval=_polling(CONF_POLL_STORAGE_INTERVAL),
+        poll_settings_interval=_polling(CONF_POLL_SETTINGS_INTERVAL),
+        poll_line_interval=_polling(CONF_POLL_LINE_INTERVAL),
+        poll_downloads_interval=_polling(CONF_POLL_DOWNLOADS_INTERVAL),
+        poll_players_interval=_polling(CONF_POLL_PLAYERS_INTERVAL),
     )

@@ -1,8 +1,7 @@
 """Freebox Home cameras.
 
-The camera serves an HLS stream and JPEG snapshots over HTTP on the LAN,
-protected by the login and password the box reports in the node properties.
-Credentials are never logged.
+HLS stream and JPEG snapshots over LAN HTTP, with the login/password from the
+node properties. Credentials are never logged.
 """
 
 from __future__ import annotations

@@ -1,9 +1,8 @@
 """Topic based notifications from the router to the entities.
 
-Pure logic (no Home Assistant), unit tested. Each entity subscribes to the
-topics it reads (one home node, one LAN host, the router sensors...). After
-an update, the router compares snapshots and publishes only the topics whose
-data changed, so an entity writes its state only when it has something new.
+Entities subscribe to the topics they read (a node, a host, router sensors);
+the router publishes only topics whose snapshot changed, so entities write
+their state only when there is something new.
 """
 
 from __future__ import annotations
@@ -24,11 +23,19 @@ TOPIC_LAN_PORTS = "lan_ports"  # LAN switch ports: link, speed, traffic
 TOPIC_HOST_LIST = "host_list"  # a new LAN host appeared
 TOPIC_NODE_LIST = "node_list"  # a new home node appeared
 TOPIC_DISK_LIST = "disk_list"  # a new disk partition appeared
+TOPIC_SETTINGS = "settings"  # optional settings, Wi-Fi BSS, filters, forwards
+TOPIC_LINE = "line"  # xDSL / FTTH details
+TOPIC_DOWNLOADS = "downloads"
 
 
 def node_topic(node_id: int) -> str:
     """Topic of one home node."""
     return f"node:{node_id}"
+
+
+def player_topic(player_id: object) -> str:
+    """Topic of one Freebox Player."""
+    return f"player:{player_id}"
 
 
 def host_topic(mac: str) -> str:
@@ -74,8 +81,7 @@ class PubSub:
 
     def publish_all(self, topics: Iterable[str]) -> None:
         """Same as :meth:`publish`, from an iterable."""
-        # Compared by equality: the same entity method subscribed to two
-        # topics is two distinct (but equal) bound method objects.
+        # By equality: one method subscribed twice gives two equal bound methods.
         called: set[Listener] = set()
         for topic in topics:
             # Copy: a listener may unsubscribe while being called.

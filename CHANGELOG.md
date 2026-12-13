@@ -6,6 +6,36 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Optional API groups, all disabled by default and polled only while one of
+  their entities is enabled (new polling options, slow defaults):
+  - settings: switches for each Wi-Fi network, Wi-Fi schedule, DMZ, UPnP port
+    mapping, Windows/Mac sharing, FTP, UPnP AV, AirMedia, 4G aggregation, LED
+    strip; screen and LED strip brightness;
+  - parental filters (Internet access switch) and port forwards;
+  - line details: xDSL status, attenuation, noise margin, max rate, or fibre
+    optical power and link;
+  - downloads: rates, active tasks, download mode select, and the
+    `freebox_home.add_download` action;
+  - Freebox Players as media players (volume, media controls, open a URL);
+  - buttons: WPS per Wi-Fi network, Wake-on-LAN per device, ring the DECT
+    handsets or the analog phone;
+  - devices connected per Wi-Fi network.
+- A request the API refuses marks its feature unsupported until the next
+  reload: it is not asked again.
+
+### Changed
+
+- Shorter comments and docstrings across the code.
+- Generic helper to add entities for items that appear after startup.
+
+### Fixed
+
+- The router `uptime` attribute is unknown, not "now", when the box omits it.
+- Errors without a message (timeouts) are logged with their type instead of
+  an empty text.
+
 ## [3.2.1] - 2026-12-13
 
 ### Changed

@@ -30,7 +30,6 @@ import socket
 import time
 from typing import Any
 
-import aiohttp
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
@@ -56,7 +55,15 @@ from .const import (
     FreeboxHomeCategory,
 )
 from .events import FreeboxEventListener
+from .features import FREEBOX_ERRORS, FreeboxFeatures
 from .logic.fast_refresh import FastRefreshTracker
+from .logic.features import (
+    FEATURE_GROUPS,
+    GROUP_DOWNLOADS,
+    GROUP_LINE,
+    GROUP_PLAYERS,
+    GROUP_SETTINGS,
+)
 from .logic.health import IoHealth, may_auto_reboot
 from .logic.nodes import as_text, is_io_homecontrol, node_label, node_signature
 from .logic.polling import (
@@ -86,23 +93,16 @@ from .logic.pubsub import (
 from .logic.utilities import (
     api_error_code,
     disk_device_identifier,
+    error_text,
     freebox_model_name,
     is_token_refused,
     node_device_identifier,
+    player_device_identifier,
     safe_get,
 )
 from .logic.validation import FreeboxOptions
 
 _LOGGER = logging.getLogger(__name__)
-
-# Errors meaning "the box did not answer properly", including a refused login
-# (a refused token is told apart with is_token_refused)
-FREEBOX_ERRORS: tuple[type[Exception], ...] = (
-    AuthorizationError,
-    HttpRequestError,
-    aiohttp.ClientError,
-    asyncio.TimeoutError,
-)
 
 FreeboxConfigEntry = ConfigEntry["FreeboxRouter"]
 
@@ -134,12 +134,14 @@ async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
     except AuthorizationError as err:
         if is_token_refused(err):
             raise FreeboxAuthError(
-                f"Freebox refused the application token: {err}"
+                f"Freebox refused the application token: {error_text(err)}"
             ) from err
-        raise FreeboxUnreachableError(f"Freebox login failed: {err}") from err
+        raise FreeboxUnreachableError(
+            f"Freebox login failed: {error_text(err)}"
+        ) from err
     except FREEBOX_ERRORS as err:
         raise FreeboxUnreachableError(
-            f"Error communicating with Freebox: {err}"
+            f"Error communicating with Freebox: {error_text(err)}"
         ) from err
     except (KeyError, ValueError) as err:
         # Malformed JSON, or a reply without "success"
@@ -180,7 +182,9 @@ def _secure_token_storage(token_file: Path) -> None:
         try:
             token_file.chmod(TOKEN_FILE_MODE)
         except OSError as err:
-            _LOGGER.warning("Could not restrict permissions of %s: %s", token_file, err)
+            _LOGGER.warning(
+                "Could not restrict permissions of %s: %s", token_file, error_text(err)
+            )
 
 
 def token_path(hass: HomeAssistant, host: str) -> Path:
@@ -339,6 +343,14 @@ class FreeboxRouter:
         self.io_health = IoHealth()
 
         self.signals = PubSub()
+        # Optional API groups, fetched only while one of their entities is enabled
+        self.features = FreeboxFeatures(
+            api,
+            self._api_lock,
+            self.signals,
+            self._wake_group,
+            lambda coro, name: entry.async_create_background_task(hass, coro, name),
+        )
         # False while the box does not answer: every entity is unavailable.
         self.available = True
         # Device registry id of the router (parent of the other devices)
@@ -361,21 +373,13 @@ class FreeboxRouter:
             await self._update_home_nodes()
             await self._update_wifi()
             await self._update_lan_ports()
+            await self.features.async_discover()
 
     @callback
     def async_register_device(self) -> None:
         """Register the router device, parent (via) of the other devices."""
         device = dr.async_get(self.hass).async_get_or_create(
-            config_entry_id=self.config_entry.entry_id,
-            configuration_url=f"https://{self._host}:{self._port}/",
-            connections={(CONNECTION_NETWORK_MAC, self.mac)},
-            identifiers={(DOMAIN, self.mac)},
-            manufacturer="Freebox SAS",
-            model=self.model,
-            model_id=self.model_id,
-            name=self.name,
-            sw_version=self._sw_v,
-            hw_version=self.hw_version,
+            config_entry_id=self.config_entry.entry_id, **self._device_fields()
         )
         self.device_id = device.id
 
@@ -392,9 +396,22 @@ class FreeboxRouter:
             "wifi": (self._update_wifi, self._snapshot_wifi),
             "lan_ports": (self._update_lan_ports, self._snapshot_lan_ports),
             "storage": (self._update_storage, self._snapshot_storage),
+            GROUP_SETTINGS: (
+                self.features.update_settings,
+                self.features.snapshot_settings,
+            ),
+            GROUP_LINE: (self.features.update_line, self.features.snapshot_line),
+            GROUP_DOWNLOADS: (
+                self.features.update_downloads,
+                self.features.snapshot_downloads,
+            ),
+            GROUP_PLAYERS: (
+                self.features.update_players,
+                self.features.snapshot_players,
+            ),
         }
         for name, (update, snapshot) in groups.items():
-            if name not in self.poll_intervals:
+            if name not in self.poll_intervals and name not in FEATURE_GROUPS:
                 continue  # not supported by this box
             self._background_tasks.append(
                 self.config_entry.async_create_background_task(
@@ -436,6 +453,15 @@ class FreeboxRouter:
         }
         if self.supports_lan_ports:
             intervals["lan_ports"] = options.poll_lan_ports_interval
+        # Optional groups: only while watched (otherwise their loop just waits)
+        optional = {
+            GROUP_SETTINGS: options.poll_settings_interval,
+            GROUP_LINE: options.poll_line_interval,
+            GROUP_DOWNLOADS: options.poll_downloads_interval,
+            GROUP_PLAYERS: options.poll_players_interval,
+        }
+        for group in self.features.watched_groups:
+            intervals[group] = optional[group]
         return intervals
 
     async def _poll_loop(
@@ -556,13 +582,13 @@ class FreeboxRouter:
             syst_datas = await async_get_system_config(self._api)
         except FreeboxAuthError as err:
             if self.available:
-                _LOGGER.error("%s: reauthentication needed", err)
+                _LOGGER.error("%s: reauthentication needed", error_text(err))
             self._set_available(False)
             self.config_entry.async_start_reauth(self.hass)
             return
         except FreeboxUnreachableError as err:
             if self.available:
-                _LOGGER.warning("%s", err)
+                _LOGGER.warning("%s", error_text(err))
             self._set_available(False)
             return
         await self._update_system(syst_datas)
@@ -657,7 +683,9 @@ class FreeboxRouter:
                     self._api
                 )
             except FREEBOX_ERRORS as err:
-                _LOGGER.warning("Error fetching hosts list for %s: %s", self._host, err)
+                _LOGGER.warning(
+                    "Error fetching hosts list for %s: %s", self._host, error_text(err)
+                )
 
         for host in hosts:
             mac = safe_get(host, "l2ident", "id")
@@ -694,12 +722,13 @@ class FreeboxRouter:
             connection_datas = await self._api.connection.get_status()
         except FREEBOX_ERRORS as err:
             _LOGGER.warning(
-                "Error fetching connection data for %s: %s", self._host, err
+                "Error fetching connection data for %s: %s", self._host, error_text(err)
             )
         if connection_datas:
+            self.features.media = connection_datas.get("media")
             for key in CONNECTION_SENSORS_KEYS:
                 self.sensors_connection[key] = connection_datas.get(key)
-            uptime = syst_datas.get("uptime_val") or 0
+            uptime = syst_datas.get("uptime_val")
             self._attrs = {
                 # None when unknown: shown as such in the user's language
                 "IPv4": connection_datas.get("ipv4"),
@@ -707,8 +736,12 @@ class FreeboxRouter:
                 "connection_type": connection_datas.get("media"),
                 # Boot time, to the minute: read a few milliseconds apart at
                 # each poll, it must not look like a change.
-                "uptime": (dt_util.utcnow() - timedelta(seconds=uptime)).replace(
-                    second=0, microsecond=0
+                "uptime": (
+                    (dt_util.utcnow() - timedelta(seconds=uptime)).replace(
+                        second=0, microsecond=0
+                    )
+                    if isinstance(uptime, int | float)
+                    else None
                 ),
                 "firmware_version": self._sw_v,
                 "serial": syst_datas.get("serial"),
@@ -721,7 +754,9 @@ class FreeboxRouter:
         try:
             self.call_list = await self._api.call.get_calls_log() or []
         except FREEBOX_ERRORS as err:
-            _LOGGER.warning("Error fetching call log for %s: %s", self._host, err)
+            _LOGGER.warning(
+                "Error fetching call log for %s: %s", self._host, error_text(err)
+            )
 
     async def _update_storage(self) -> None:
         """Refresh disks and RAID arrays."""
@@ -729,7 +764,9 @@ class FreeboxRouter:
             disks = await self._api.storage.get_disks() or []
             self.disks = {disk["id"]: disk for disk in disks}
         except FREEBOX_ERRORS as err:
-            _LOGGER.warning("Error fetching disks for %s: %s", self._host, err)
+            _LOGGER.warning(
+                "Error fetching disks for %s: %s", self._host, error_text(err)
+            )
 
         if self.supports_raid:
             try:
@@ -740,9 +777,9 @@ class FreeboxRouter:
                     _LOGGER.info("RAID not supported on this Freebox model")
                     self.supports_raid = False
                 else:
-                    _LOGGER.warning("Error fetching RAID data: %s", err)
+                    _LOGGER.warning("Error fetching RAID data: %s", error_text(err))
             except FREEBOX_ERRORS as err:
-                _LOGGER.warning("Error fetching RAID data: %s", err)
+                _LOGGER.warning("Error fetching RAID data: %s", error_text(err))
 
     async def _update_lan_ports(self) -> None:
         """Refresh the LAN switch ports, then the traffic of the watched ones.
@@ -756,13 +793,19 @@ class FreeboxRouter:
             ports = await self._api.switch.get_status() or []
         except HttpRequestError as err:
             if not self.lan_ports:
-                _LOGGER.info("LAN ports not available on this Freebox: %s", err)
+                _LOGGER.info(
+                    "LAN ports not available on this Freebox: %s", error_text(err)
+                )
                 self.supports_lan_ports = False
             else:
-                _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
+                _LOGGER.warning(
+                    "Error fetching LAN ports for %s: %s", self._host, error_text(err)
+                )
             return
         except FREEBOX_ERRORS as err:
-            _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
+            _LOGGER.warning(
+                "Error fetching LAN ports for %s: %s", self._host, error_text(err)
+            )
             return
         self.lan_ports = {port["id"]: dict(port) for port in ports if "id" in port}
         present_port_ids = set(self.lan_ports)
@@ -782,7 +825,11 @@ class FreeboxRouter:
                     await self._api.switch.get_port_stats(port_id) or {}
                 )
             except FREEBOX_ERRORS as err:
-                _LOGGER.debug("Error fetching traffic of LAN port %s: %s", port_id, err)
+                _LOGGER.debug(
+                    "Error fetching traffic of LAN port %s: %s",
+                    port_id,
+                    error_text(err),
+                )
                 self.lan_port_stats[port_id] = None
 
     @callback
@@ -806,7 +853,9 @@ class FreeboxRouter:
             try:
                 permissions = await self._api.get_permissions()
             except FREEBOX_ERRORS as err:
-                _LOGGER.warning("Error checking Freebox permissions: %s", err)
+                _LOGGER.warning(
+                    "Error checking Freebox permissions: %s", error_text(err)
+                )
                 return
             self.home_granted = bool((permissions or {}).get("home", False))
             self._set_home_permission_issue(not self.home_granted)
@@ -816,7 +865,9 @@ class FreeboxRouter:
         try:
             nodes = await self._api.home.get_home_nodes() or []
         except FREEBOX_ERRORS as err:
-            _LOGGER.warning("Error fetching home nodes for %s: %s", self._host, err)
+            _LOGGER.warning(
+                "Error fetching home nodes for %s: %s", self._host, error_text(err)
+            )
             return
 
         present: set[int] = set()
@@ -882,7 +933,9 @@ class FreeboxRouter:
         try:
             config = await self._api.wifi.get_global_config()
         except FREEBOX_ERRORS as err:
-            _LOGGER.warning("Error fetching Wi-Fi state for %s: %s", self._host, err)
+            _LOGGER.warning(
+                "Error fetching Wi-Fi state for %s: %s", self._host, error_text(err)
+            )
             return
         self.wifi_enabled = bool((config or {}).get("enabled"))
 
@@ -901,7 +954,7 @@ class FreeboxRouter:
             async with self._api_lock:
                 await self._fetch_node(node_id)
         except FREEBOX_ERRORS as err:
-            _LOGGER.debug("Error refreshing home node %s: %s", node_id, err)
+            _LOGGER.debug("Error refreshing home node %s: %s", node_id, error_text(err))
             return
         except Exception:  # runs in background tasks: log, never raise
             _LOGGER.exception("Unexpected error refreshing home node %s", node_id)
@@ -1038,7 +1091,9 @@ class FreeboxRouter:
         try:
             await self.reboot()
         except FREEBOX_ERRORS as err:
-            _LOGGER.error("Automatic reboot of Freebox %s failed: %s", self._host, err)
+            _LOGGER.error(
+                "Automatic reboot of Freebox %s failed: %s", self._host, error_text(err)
+            )
 
     # ----------------------------------------------------------------- actions
 
@@ -1085,6 +1140,7 @@ class FreeboxRouter:
             *self._background_tasks,
             *self._fast_refresh_tasks.values(),
             *self._node_event_tasks.values(),
+            *self.features.tasks,
         ]
         self._background_tasks.clear()
         self._fast_refresh_tasks.clear()
@@ -1108,6 +1164,7 @@ class FreeboxRouter:
             self.mac,
             *(node_device_identifier(self.mac, i) for i in self.present_node_ids),
             *(disk_device_identifier(self.mac, i) for i in self.disks),
+            *(player_device_identifier(self.mac, i) for i in self.features.players),
         }
         if identifiers & live:
             return True
@@ -1117,20 +1174,24 @@ class FreeboxRouter:
             for kind, mac in device.connections
         )
 
+    def _device_fields(self) -> dict[str, Any]:
+        """Device registry fields of the router (DeviceInfo must not be unpacked)."""
+        return {
+            "configuration_url": f"https://{self._host}:{self._port}/",
+            "connections": {(CONNECTION_NETWORK_MAC, self.mac)},
+            "identifiers": {(DOMAIN, self.mac)},
+            "manufacturer": "Freebox SAS",
+            "model": self.model,
+            "model_id": self.model_id,
+            "name": self.name,
+            "sw_version": self._sw_v,
+            "hw_version": self.hw_version,
+        }
+
     @property
     def device_info(self) -> DeviceInfo:
         """Device registry entry of the router."""
-        return DeviceInfo(
-            configuration_url=f"https://{self._host}:{self._port}/",
-            connections={(CONNECTION_NETWORK_MAC, self.mac)},
-            identifiers={(DOMAIN, self.mac)},
-            manufacturer="Freebox SAS",
-            model=self.model,
-            model_id=self.model_id,
-            name=self.name,
-            sw_version=self._sw_v,
-            hw_version=self.hw_version,
-        )
+        return DeviceInfo(**self._device_fields())
 
     @property
     def sensors(self) -> dict[str, Any]:

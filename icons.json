@@ -47,11 +47,44 @@
       },
       "last_action": {
         "default": "mdi:remote"
+      },
+      "download_rx_rate": {
+        "default": "mdi:download"
+      },
+      "download_tx_rate": {
+        "default": "mdi:upload"
+      },
+      "download_active": {
+        "default": "mdi:download-multiple"
+      },
+      "bss_stations": {
+        "default": "mdi:devices"
+      },
+      "xdsl_status": {
+        "default": "mdi:phone-classic"
+      },
+      "ftth_rx_power": {
+        "default": "mdi:signal"
+      },
+      "ftth_tx_power": {
+        "default": "mdi:signal"
       }
     },
     "button": {
       "mark_calls_as_read": {
         "default": "mdi:phone-check"
+      },
+      "ring_dect": {
+        "default": "mdi:phone-ring"
+      },
+      "ring_fxs": {
+        "default": "mdi:phone-ring"
+      },
+      "wps": {
+        "default": "mdi:wifi-plus"
+      },
+      "wake_on_lan": {
+        "default": "mdi:power"
       }
     },
     "switch": {
@@ -60,6 +93,54 @@
         "state": {
           "off": "mdi:wifi-off"
         }
+      },
+      "wifi_planning": {
+        "default": "mdi:calendar-clock"
+      },
+      "dmz": {
+        "default": "mdi:shield-off"
+      },
+      "upnpigd": {
+        "default": "mdi:router-network"
+      },
+      "samba_file_share": {
+        "default": "mdi:folder-network"
+      },
+      "samba_print_share": {
+        "default": "mdi:printer"
+      },
+      "afp": {
+        "default": "mdi:folder-network"
+      },
+      "ftp": {
+        "default": "mdi:folder-network-outline"
+      },
+      "upnpav": {
+        "default": "mdi:multimedia"
+      },
+      "airmedia": {
+        "default": "mdi:cast"
+      },
+      "lte": {
+        "default": "mdi:signal-4g"
+      },
+      "led_strip": {
+        "default": "mdi:led-strip-variant"
+      },
+      "bss": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-off"
+        }
+      },
+      "parental": {
+        "default": "mdi:web",
+        "state": {
+          "off": "mdi:web-off"
+        }
+      },
+      "redir": {
+        "default": "mdi:arrow-decision"
       }
     },
     "device_tracker": {
@@ -130,12 +211,31 @@
         "state": {
           "on": "mdi:shield-alert"
         }
+      },
+      "ftth_link": {
+        "default": "mdi:fiber-manual-record"
+      }
+    },
+    "number": {
+      "lcd_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "led_strip_brightness": {
+        "default": "mdi:brightness-6"
+      }
+    },
+    "select": {
+      "download_mode": {
+        "default": "mdi:speedometer"
       }
     }
   },
   "services": {
     "reboot": {
       "service": "mdi:restart"
+    },
+    "add_download": {
+      "service": "mdi:download"
     }
   }
 }

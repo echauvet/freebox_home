@@ -32,18 +32,28 @@ from homeassistant.const import CONF_HOST, CONF_PORT  # noqa: E402
 from homeassistant.core import HomeAssistant  # noqa: E402
 
 from .const import (  # noqa: E402
+    BSS,
     CALLS,
     CONNECTION_STATUS,
     DISKS,
+    DOWNLOAD_STATS,
+    FTTH,
     HOME_NODES,
     HOST,
     HOSTS,
     LAN_PORT_STATS,
     LAN_PORTS,
+    PARENTAL_FILTERS,
     PERMISSIONS,
+    PLAYER_STATUS,
+    PLAYER_VOLUME,
+    PLAYERS,
     PORT,
     RAIDS,
+    REDIRS,
+    SETTINGS,
     SYSTEM_CONFIG,
+    WIFI_APS,
     WIFI_CONFIG,
 )
 
@@ -97,7 +107,72 @@ def build_api(token_file: Path) -> MagicMock:
     api.wifi.get_global_config = AsyncMock(return_value=dict(WIFI_CONFIG))
     api.wifi.set_global_config = AsyncMock()
     api.get_permissions = AsyncMock(return_value=dict(PERMISSIONS))
+    _mock_features(api)
     return api
+
+
+# (sub-API, getter, setter) of each setting, as in features._setting_calls
+SETTING_CALLS: dict[str, tuple[str, str, str]] = {
+    "wifi_planning": ("wifi", "get_wifi_planning", "set_wifi_planning"),
+    "dmz": ("fw", "get_dmz_configuration", "set_dmz_configuration"),
+    "upnpigd": ("upnpigd", "get_configuration", "update_configuration"),
+    "samba": ("netshare", "get_samba_configuration", "set_samba_configuration"),
+    "afp": ("netshare", "get_afp_configuration", "set_afp_configuration"),
+    "ftp": ("ftp", "get_ftp_configuration", "set_ftp_configuration"),
+    "upnpav": ("upnpav", "get_configuration", "set_configuration"),
+    "airmedia": (
+        "airmedia",
+        "get_airmedia_configuration",
+        "set_airmedia_configuration",
+    ),
+    "lcd": ("lcd", "get_configuration", "set_configuration"),
+    "lte": ("connection", "get_lte_config", "set_lte_config"),
+}
+
+
+def _mock_features(api: MagicMock) -> None:
+    """Optional API groups; settings are stateful (a set is read back)."""
+    api.settings = copy.deepcopy(SETTINGS)
+    for key, (sub, getter, setter) in SETTING_CALLS.items():
+
+        def _get(key: str = key) -> Any:
+            return copy.deepcopy(api.settings[key])
+
+        def _set(data: dict[str, Any], key: str = key) -> None:
+            api.settings[key].update(data)
+
+        setattr(getattr(api, sub), getter, AsyncMock(side_effect=_get))
+        setattr(getattr(api, sub), setter, AsyncMock(side_effect=_set))
+    api.wifi.get_bss = AsyncMock(return_value=copy.deepcopy(BSS))
+    api.wifi.get_ap_list = AsyncMock(return_value=copy.deepcopy(WIFI_APS))
+    api.wifi.edit_wifi_bss = AsyncMock()
+    api.wifi.start_wps_session = AsyncMock()
+    api.parental.get_parental_filters = AsyncMock(
+        return_value=copy.deepcopy(PARENTAL_FILTERS)
+    )
+    api.parental.edit_parental_filter = AsyncMock()
+    api.fw.get_all_port_forwarding_configuration = AsyncMock(
+        return_value=copy.deepcopy(REDIRS)
+    )
+    api.fw.edit_port_forwarding_configuration = AsyncMock()
+    api.player.get_players = AsyncMock(return_value=copy.deepcopy(PLAYERS))
+    api.player.get_player_status = AsyncMock(return_value=dict(PLAYER_STATUS))
+    api.player.get_player_volume = AsyncMock(return_value=dict(PLAYER_VOLUME))
+    api.player.update_player_volume = AsyncMock()
+    api.player.execute_media_control_command = AsyncMock()
+    api.player.open_media_url = AsyncMock()
+    api.connection.get_ftth = AsyncMock(return_value=dict(FTTH))
+    api.connection.get_xdsl = AsyncMock(return_value={})
+    api.download.get_download_stats = AsyncMock(return_value=dict(DOWNLOAD_STATS))
+    api.download.add_download_task_from_url = AsyncMock()
+    api.lan.wake_lan_host = AsyncMock()
+    for method in (
+        "start_dect_page",
+        "stop_dect_page",
+        "start_fxs_ring",
+        "stop_fxs_ring",
+    ):
+        setattr(api.phone, method, AsyncMock())
 
 
 @pytest.fixture

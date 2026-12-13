@@ -1,14 +1,9 @@
 """Refresh policy: what is pushed by the box, what is polled, and how often.
 
-Pure logic (no Home Assistant, no network), unit tested in ``tests/``.
-
-The Freebox pushes a few events over its WebSocket (``/api/vX/ws/event``):
-LAN hosts becoming reachable or unreachable are documented. Home automation
-events are not documented: the integration offers a few candidate names and
-only relaxes home polling once the box has actually pushed one.
-
-Everything else is polled by data group, each at the rate its data changes,
-so the box only answers the requests that are useful.
+The WebSocket (``/api/vX/ws/event``) documents only LAN host presence events;
+home events are undocumented candidates, and home polling is relaxed only once
+the box has actually pushed one. Everything else is polled per data group at
+the rate its data changes.
 """
 
 from __future__ import annotations
@@ -52,6 +47,11 @@ LAN_PORTS_INTERVAL = 120  # switch ports, plus the traffic of the watched ones
 CALLS_INTERVAL = 300
 WIFI_INTERVAL = 300
 STORAGE_INTERVAL = 1800
+# Optional groups, only polled while one of their entities is enabled
+SETTINGS_INTERVAL = 900  # shares, DMZ, UPnP, LCD, 4G, Wi-Fi networks, filters
+LINE_INTERVAL = 300  # xDSL / FTTH details
+DOWNLOADS_INTERVAL = 60
+PLAYERS_INTERVAL = 30
 
 # Node categories whose events must be seen quickly
 ALARM_CATEGORIES = frozenset({"alarm", "pir", "dws", "kfb"})
@@ -66,9 +66,8 @@ def home_interval(
 ) -> int:
     """Return the polling interval of the home nodes list.
 
-    ``base`` (the user option) applies while alarm sensors are present. The
-    list is polled more slowly without them, or when the box pushes home
-    events, but never faster than ``base``.
+    ``base`` (user option) applies with alarm sensors; slower without them or
+    when home events are pushed, never faster than ``base``.
     """
     if home_pushed:
         return max(base, HOME_INTERVAL_PUSHED)
@@ -78,11 +77,7 @@ def home_interval(
 
 
 def hosts_interval(lan_pushed: bool, base: int = HOSTS_INTERVAL) -> int:
-    """Return the polling interval of the LAN hosts list.
-
-    ``base`` (the user option) applies unless presence is pushed: the full
-    list is then only a safety net, never polled faster than ``base``.
-    """
+    """Return the LAN hosts interval: ``base``, slower when presence is pushed."""
     return max(base, HOSTS_INTERVAL_PUSHED) if lan_pushed else base
 
 
@@ -126,13 +121,7 @@ MSG_OTHER = "other"
 
 
 def classify_message(message: Any) -> str | None:
-    """Kind of a WebSocket message, None when it is not usable.
-
-    * ``register``: answer to a registration;
-    * ``lan_host``: a LAN host notification;
-    * ``home``: a home automation notification;
-    * ``other``: any other notification.
-    """
+    """Kind of a WebSocket message (``MSG_*``), None when not usable."""
     if not isinstance(message, Mapping):
         return None
     action = message.get("action")
@@ -150,10 +139,9 @@ def classify_message(message: Any) -> str | None:
 
 
 def event_node_id(result: Any) -> int | None:
-    """Home node id carried by a home notification, if any.
+    """Home node id of a home notification, if any.
 
-    ``id`` is only trusted when the payload is not an endpoint value (no
-    ``value``): there it would rather be the endpoint id.
+    With a ``value``, ``id`` is the endpoint id and is ignored.
     """
     if not isinstance(result, Mapping):
         return None

@@ -153,13 +153,21 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 | Plateforme | Entités |
 |---|---|
 | Panneau d'alarme | Alarme Freebox : absent, présent, désarmé, déclenchement ; code facultatif |
-| Capteur binaire | Mouvement, ouverture de porte ou de fenêtre, sabotage, lien des ports LAN, RAID dégradé |
-| Bouton | Redémarrer la Freebox, marquer les appels comme lus |
+| Capteur binaire | Mouvement, ouverture de porte ou de fenêtre, sabotage, lien des ports LAN, RAID dégradé, lien fibre* |
+| Bouton | Redémarrer la Freebox, marquer les appels comme lus, faire sonner les combinés DECT / le téléphone analogique*, WPS par réseau Wi-Fi*, réveil par le réseau (Wake-on-LAN) par appareil* |
 | Caméra | Caméras Freebox : flux HLS, instantanés |
 | Volet | Volets io-homecontrol avec position, volets RTS (monter, descendre, stop) |
 | Suivi d'appareil | Appareils connectés au réseau de la Freebox, et le routeur |
-| Capteur | Températures, ventilateurs, connexion (état, débits, adresses IPv4 et IPv6, bande passante de la ligne), débit et trafic des ports LAN, appels manqués, espace libre des disques, niveaux de batterie, dernière action des télécommandes |
-| Interrupteur | Wi-Fi, sorties tout-ou-rien des équipements domotiques |
+| Lecteur multimédia | Freebox Players* : état, volume, lecture/pause/stop, suivant/précédent, ouverture d'une URL |
+| Nombre | Luminosité de l'écran et du bandeau LED* |
+| Sélection | Mode de téléchargement* (normal, réduit, en pause, planifié) |
+| Capteur | Températures, ventilateurs, connexion (état, débits, adresses IPv4 et IPv6, bande passante de la ligne), débit et trafic des ports LAN, appels manqués, espace libre des disques, niveaux de batterie, dernière action des télécommandes ; ligne xDSL (état, atténuation, marge de bruit, débit max) ou puissance optique de la fibre*, débits et téléchargements actifs*, appareils par réseau Wi-Fi* |
+| Interrupteur | Wi-Fi, sorties tout-ou-rien des équipements domotiques ; par réseau Wi-Fi*, planification Wi-Fi*, filtres parentaux (accès Internet)*, redirections de ports*, DMZ*, UPnP*, partages Windows / Mac*, FTP*, UPnP AV*, AirMedia*, agrégation 4G*, bandeau LED* |
+
+\* Désactivées par défaut : la box n'est interrogée sur ces données que si l'une
+de ces entités est activée (voir [Endurance de la box](#endurance-de-la-box)).
+L'action `freebox_home.add_download` ajoute un téléchargement depuis une URL ou
+un lien magnet.
 
 <p align="center">
   <img src="docs/images/entity-map.fr.svg" width="760"
@@ -197,6 +205,8 @@ l'enregistrement recharge l'intégration.
 | Interrogation | Ports LAN | 15–600 s | 120 s |
 | Interrogation | Appels · Wi-Fi | 60–3600 s | 300 s |
 | Interrogation | Disques | 300–86400 s | 1800 s |
+| Interrogation | Réglages de la box* · Détails de la ligne* | 60–86400 s · 60–3600 s | 900 s · 300 s |
+| Interrogation | Téléchargements* · Freebox Players* | 15–3600 s · 10–600 s | 60 s · 30 s |
 | Suivi après une commande | Intervalle · Durée maximale | 1–5 s · 30–120 s | 3 s · 60 s |
 | Redémarrage | Redémarrer si io-homecontrol est bloqué | oui / non | **oui** |
 | Redémarrage | Redémarrer tous les N jours · à l'heure (locale) | 0–30 (0 désactive) · heure | 0 · 03:00 |

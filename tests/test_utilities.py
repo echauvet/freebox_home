@@ -188,3 +188,10 @@ def test_device_identifiers():
     mac = "AA:BB:CC:DD:EE:FF"
     assert node_device_identifier(mac, 42) == f"{mac}-node_42"
     assert disk_device_identifier(mac, 42) == f"{mac}-disk_42"
+
+
+def test_error_text():
+    from freebox_home.logic.utilities import error_text
+
+    assert error_text(ValueError("bad")) == "bad"
+    assert error_text(TimeoutError()) == "TimeoutError"

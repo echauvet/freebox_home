@@ -1,13 +1,8 @@
 """Freebox Home covers: shutters and openers.
 
-Two kinds of nodes exist:
-
-* ``shutter`` / ``opener``: position control. The Freebox scale is inverted
-  compared to Home Assistant (Freebox 0 = open, 100 = closed).
-* ``basic_shutter`` (e.g. Somfy RTS): up / down / stop only, plus a binary state.
-
-After a command the node is polled quickly: until the target position is
-reached for position covers, until the state stops changing otherwise.
+* ``shutter`` / ``opener``: position control, Freebox scale inverted
+  (0 = open, 100 = closed).
+* ``basic_shutter`` (e.g. Somfy RTS): up / down / stop plus a binary state.
 """
 
 from __future__ import annotations
@@ -122,9 +117,8 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
         """Move to a position (Home Assistant scale)."""
         target = int(kwargs[ATTR_POSITION])
 
-        # Follow the travel until the target is reached (or the max duration).
-        # A cover not yet at its target must move: if it never does, its
-        # radio stack may be hung (see logic/health.py).
+        # A cover not yet at its target must move; if it never does, the radio
+        # stack may be hung (see logic/health.py).
         await self.async_send_command(
             self._set_endpoint_id,
             ha_to_freebox_position(target),

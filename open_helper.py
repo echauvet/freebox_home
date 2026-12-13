@@ -1,9 +1,8 @@
 """Non-blocking replacement for ``Freepybox.open()`` (HTTPS session and app token).
 
-Upstream ``open()`` builds its SSL context and reads/writes the token file
-synchronously, which blocks the event loop. This module runs those steps in
-the executor and mirrors the rest of the upstream implementation; it has to
-use a few private helpers of ``freebox_api`` for that (marked ``SLF001``).
+Upstream builds its SSL context and handles the token file synchronously,
+blocking the event loop. Those steps run in the executor here; the rest mirrors
+upstream, using a few private ``freebox_api`` helpers (``SLF001``).
 """
 
 from __future__ import annotations
@@ -63,9 +62,8 @@ class AppTokenMissingError(AuthorizationError):
 def _build_ssl_context() -> ssl.SSLContext:
     """Trust the system CAs plus the Freebox CA bundle shipped with freebox_api.
 
-    Hostname verification stays enabled. ``VERIFY_X509_STRICT`` (default since
-    Python 3.13) is cleared: the Freebox CA certificates do not meet its
-    stricter extension requirements.
+    Hostname verification stays on; ``VERIFY_X509_STRICT`` (Python 3.13+
+    default) is cleared because the Freebox CA certificates fail it.
     """
     ctx = ssl.create_default_context()
     ctx.load_verify_locations(cafile=CERTIFICATES)
@@ -76,9 +74,7 @@ def _build_ssl_context() -> ssl.SSLContext:
 async def _async_request_token(
     hass: HomeAssistant, api: Freepybox, base_url: str
 ) -> str:
-    """Ask the box for a new application token and save it.
-
-    The user must accept the request on the Freebox front panel.
+    """Request a new application token (accepted on the front panel) and save it.
 
     Raises:
         AuthorizationError: the request was denied, timed out or is unknown.
@@ -155,13 +151,10 @@ async def async_open_freebox(
 ) -> None:
     """Open ``api`` like ``Freepybox.open()``, without blocking the event loop.
 
-    Without a usable token and when ``request_token`` is True, the box shows
-    an authorisation request (see :func:`_async_request_token`). Only flows
-    where the user is present (config flow, reauthentication) may do that: at
-    startup, ``request_token=False`` raises :class:`AppTokenMissingError` instead.
-
-    A saved token stays valid when only the descriptive fields of the
-    application (device name, version) changed: it is bound to ``app_id``.
+    Without a usable token, ``request_token`` shows an authorisation request
+    on the box: only for flows with the user present; at startup it is False
+    and :class:`AppTokenMissingError` is raised instead. A saved token is bound
+    to ``app_id`` only, so name/version changes keep it valid.
 
     Raises:
         InvalidTokenError: the application descriptor is invalid.

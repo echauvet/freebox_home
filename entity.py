@@ -14,7 +14,7 @@ display name.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Hashable, Iterable, Mapping
 import logging
 from typing import Any, override
 
@@ -61,30 +61,45 @@ def command_error(err: Exception) -> HomeAssistantError:
 
 
 @callback
+def async_add_new_entities[K: Hashable](
+    entry: FreeboxConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    topic: str,
+    keys: Callable[[], Iterable[K]],
+    build: Callable[[K], Iterable[Entity]],
+) -> None:
+    """Create the entities of each item ``keys()`` lists: now, then on ``topic``."""
+    known: set[K] = set()
+
+    @callback
+    def _add_new() -> None:
+        entities: list[Entity] = []
+        for key in list(keys()):
+            if key not in known:
+                known.add(key)
+                entities.extend(build(key))
+        if entities:
+            async_add_entities(entities)
+
+    entry.async_on_unload(entry.runtime_data.signals.subscribe(topic, _add_new))
+    _add_new()
+
+
+@callback
 def async_add_node_entities(
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
     build: Callable[[FreeboxRouter, Mapping[str, Any]], Iterable[Entity]],
 ) -> None:
-    """Create the entities of each home node: now, then for each new node.
-
-    ``build`` returns the entities of one node for the calling platform.
-    """
+    """Create the entities of each home node, also of new nodes."""
     router = entry.runtime_data
-    known: set[int] = set()
-
-    @callback
-    def _add_new_nodes() -> None:
-        entities: list[Entity] = []
-        for node_id, node in list(router.home_nodes.items()):
-            if node_id not in known:
-                known.add(node_id)
-                entities.extend(build(router, node))
-        if entities:
-            async_add_entities(entities)
-
-    entry.async_on_unload(router.signals.subscribe(TOPIC_NODE_LIST, _add_new_nodes))
-    _add_new_nodes()
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_NODE_LIST,
+        lambda: router.home_nodes,
+        lambda node_id: build(router, router.home_nodes[node_id]),
+    )
 
 
 class FreeboxEntity(Entity):
@@ -119,6 +134,37 @@ class FreeboxEntity(Entity):
     def device_info(self) -> DeviceInfo:
         """Router device."""
         return self._router.device_info
+
+
+class FreeboxFeatureEntity(FreeboxEntity):
+    """Entity of an optional API group: disabled by default.
+
+    While enabled it watches ``_watch_key``, so the box is asked for that
+    data; available once the data is known.
+    """
+
+    _attr_entity_registry_enabled_default = False
+    _watch_key: str
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Start fetching the watched data."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._router.features.watch(self._watch_key))
+
+    def _has_data(self) -> bool:
+        """True once the entity's data is known (subclasses refine)."""
+        return True
+
+    @property
+    @override
+    def available(self) -> bool:
+        """Unavailable until the data is known, or when unsupported."""
+        return (
+            super().available
+            and self._watch_key not in self._router.features.unsupported
+            and self._has_data()
+        )
 
 
 class FreeboxLanPortEntity(FreeboxEntity):

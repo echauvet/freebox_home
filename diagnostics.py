@@ -38,6 +38,15 @@ TO_REDACT = {
     "mac",
     # LAN port status: MAC addresses and names of the hosts behind each port
     "mac_list",
+    # optional settings: share and access passwords, Wi-Fi keys
+    "password",
+    "login_password",
+    "logon_password",
+    "logon_user",
+    "login_name",
+    "remote_domain",
+    "key",
+    "ip",
 }
 
 
@@ -67,6 +76,16 @@ def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
         "poll_intervals": router.poll_intervals,
         "box_uptime": router.uptime,
         "io_homecontrol_hung": router.io_health.hung(time.monotonic()),
+        "features": {
+            "watched_groups": sorted(router.features.watched_groups),
+            "unsupported": sorted(router.features.unsupported),
+            "media": router.features.media,
+            "wifi_networks": len(router.features.bss),
+            "parental_filters": len(router.features.parental),
+            "port_forwards": len(router.features.redirs),
+            "players": len(router.features.players),
+            "settings": async_redact_data(router.features.settings, TO_REDACT),
+        },
         "events": {
             "connected": router.events.connected,
             "accepted": sorted(router.events.accepted),

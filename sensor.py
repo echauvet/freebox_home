@@ -1,8 +1,7 @@
 """Freebox sensors.
 
-Router temperatures, fans and connection (rates, state, addresses,
-bandwidth), LAN switch ports, missed calls, disk free space, and home node
-values (battery level, keyfob last action).
+Router temperatures, fans, connection, line (xDSL / FTTH), LAN ports, Wi-Fi
+networks, downloads, missed calls, disk free space, and home node values.
 """
 
 from __future__ import annotations
@@ -24,22 +23,28 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
 from .const import (
+    BSS_STATIONS_SENSOR,
     CALL_SENSORS,
     CONNECTION_INFO_SENSORS,
     CONNECTION_SENSORS,
     DISK_PARTITION_SENSORS,
     DOMAIN,
+    DOWNLOAD_SENSORS,
     FAN_SENSOR,
     HOME_NODES_SENSORS,
     LAN_PORT_SPEED_SENSOR,
     LAN_PORT_TRAFFIC_SENSORS,
+    LINE_SENSORS,
 )
 from .entity import (
     FreeboxEntity,
+    FreeboxFeatureEntity,
     FreeboxHomeEntity,
     FreeboxLanPortEntity,
+    async_add_new_entities,
     async_add_node_entities,
 )
+from .logic.features import DOWNLOADS_KEY, LINE_KEY, bss_label, bss_station_count
 from .logic.nodes import (
     as_text,
     find_endpoint,
@@ -50,7 +55,10 @@ from .logic.nodes import (
 from .logic.pubsub import (
     TOPIC_CALLS,
     TOPIC_DISK_LIST,
+    TOPIC_DOWNLOADS,
     TOPIC_LAN_PORTS,
+    TOPIC_LINE,
+    TOPIC_SETTINGS,
     TOPIC_STORAGE,
     TOPIC_SYSTEM,
 )
@@ -105,6 +113,14 @@ async def async_setup_entry(
     entities.extend(
         FreeboxCallSensor(router, description) for description in CALL_SENSORS
     )
+    # Line details of the medium in use at startup
+    entities.extend(
+        FreeboxLineSensor(router, description)
+        for description in LINE_SENSORS.get(router.features.media or "", ())
+    )
+    entities.extend(
+        FreeboxDownloadSensor(router, description) for description in DOWNLOAD_SENSORS
+    )
     _LOGGER.debug("%s: %d router sensor(s)", router.name, len(entities))
     async_add_entities(entities)
 
@@ -152,6 +168,13 @@ async def async_setup_entry(
 
     entry.async_on_unload(router.signals.subscribe(TOPIC_LAN_PORTS, _add_new_ports))
     _add_new_ports()
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_SETTINGS,
+        lambda: router.features.bss,
+        lambda bss_id: [FreeboxBssStationsSensor(router, bss_id)],
+    )
     async_add_node_entities(entry, async_add_entities, _node_entities)
 
 
@@ -372,3 +395,76 @@ class FreeboxHomeNodeSensor(FreeboxHomeEntity, SensorEntity):
         if self.entity_description.key == "pushed":
             return keyfob_last_action(find_endpoint(self.node, self._endpoint_id))
         return self.endpoint_value(self._endpoint_id)
+
+
+class FreeboxLineSensor(FreeboxFeatureEntity, SensorEntity):
+    """xDSL or FTTH line detail (attenuation, margin, optical power...)."""
+
+    _topics = (TOPIC_LINE,)
+    _watch_key = LINE_KEY
+
+    def __init__(
+        self, router: FreeboxRouter, description: SensorEntityDescription
+    ) -> None:
+        """Bind to one value of logic.features.xdsl_values / ftth_values."""
+        super().__init__(router)
+        self.entity_description = description
+        self._attr_unique_id = f"{router.mac} {description.key}"
+
+    @override
+    def _has_data(self) -> bool:
+        return self.entity_description.key in self._router.features.line
+
+    @property
+    @override
+    def native_value(self) -> Any:
+        """Current value."""
+        return self._router.features.line.get(self.entity_description.key)
+
+
+class FreeboxDownloadSensor(FreeboxFeatureEntity, SensorEntity):
+    """Download manager rate or active task count."""
+
+    _topics = (TOPIC_DOWNLOADS,)
+    _watch_key = DOWNLOADS_KEY
+
+    def __init__(
+        self, router: FreeboxRouter, description: SensorEntityDescription
+    ) -> None:
+        """Bind to one field of downloads/stats."""
+        super().__init__(router)
+        self.entity_description = description
+        self._attr_unique_id = f"{router.mac} download_{description.key}"
+
+    @override
+    def _has_data(self) -> bool:
+        return self._router.features.downloads is not None
+
+    @property
+    @override
+    def native_value(self) -> Any:
+        """Current value."""
+        return (self._router.features.downloads or {}).get(self.entity_description.key)
+
+
+class FreeboxBssStationsSensor(FreeboxFeatureEntity, SensorEntity):
+    """Devices connected to one Wi-Fi network (BSS)."""
+
+    _topics = (TOPIC_SETTINGS,)
+    _watch_key = "bss"
+    entity_description = BSS_STATIONS_SENSOR
+
+    def __init__(self, router: FreeboxRouter, bss_id: str) -> None:
+        """Name it after the network."""
+        super().__init__(router)
+        self._bss_id = bss_id
+        self._attr_unique_id = f"{router.mac} bss_stations {bss_id}"
+        self._attr_translation_placeholders = {
+            "name": bss_label(router.features.bss[bss_id], router.features.ap_names)
+        }
+
+    @property
+    @override
+    def native_value(self) -> int | None:
+        """Connected stations."""
+        return bss_station_count(self._router.features.bss.get(self._bss_id))

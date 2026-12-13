@@ -153,13 +153,20 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 | Platform | Entities |
 |---|---|
 | Alarm control panel | Freebox alarm: away, home, disarm, trigger; optional code |
-| Binary sensor | Motion, door and window opening, tamper, LAN port link, degraded RAID |
-| Button | Reboot the Freebox, mark calls as read |
+| Binary sensor | Motion, door and window opening, tamper, LAN port link, degraded RAID, fibre link* |
+| Button | Reboot the Freebox, mark calls as read, ring DECT / analog phones*, WPS per Wi-Fi network*, Wake-on-LAN per device* |
 | Camera | Freebox cameras: HLS stream, snapshots |
 | Cover | io-homecontrol shutters with position, RTS shutters (up, down, stop) |
 | Device tracker | Devices connected to the Freebox network, and the router |
-| Sensor | Temperatures, fans, connection (state, rates, IPv4 and IPv6 addresses, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action |
-| Switch | Wi-Fi, boolean outputs of home automation devices |
+| Media player | Freebox Players*: state, volume, play/pause/stop, next/previous, open a URL |
+| Number | Screen and LED strip brightness* |
+| Select | Download mode* (normal, slow, paused, scheduled) |
+| Sensor | Temperatures, fans, connection (state, rates, IPv4 and IPv6 addresses, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action; xDSL line (status, attenuation, noise margin, max rate) or fibre optical power*, download rates and active downloads*, devices per Wi-Fi network* |
+| Switch | Wi-Fi, boolean outputs of home automation devices; per Wi-Fi network*, Wi-Fi schedule*, parental filters (Internet access)*, port forwards*, DMZ*, UPnP*, Windows / Mac sharing*, FTP*, UPnP AV*, AirMedia*, 4G aggregation*, LED strip* |
+
+\* Disabled by default: the box is only asked for this data while one of these
+entities is enabled (see [Box endurance](#box-endurance)). The
+`freebox_home.add_download` action adds a download from a URL or magnet link.
 
 <p align="center">
   <img src="docs/images/entity-map.svg" width="760"
@@ -196,6 +203,8 @@ integration.
 | Polling | LAN ports | 15–600 s | 120 s |
 | Polling | Calls · Wi-Fi | 60–3600 s | 300 s |
 | Polling | Disks | 300–86400 s | 1800 s |
+| Polling | Box settings* · Line details* | 60–86400 s · 60–3600 s | 900 s · 300 s |
+| Polling | Downloads* · Freebox Players* | 15–3600 s · 10–600 s | 60 s · 30 s |
 | Follow-up after a command | Interval · Maximum duration | 1–5 s · 30–120 s | 3 s · 60 s |
 | Reboot | Reboot when io-homecontrol hangs | on / off | **on** |
 | Reboot | Reboot every N days · at time (local) | 0–30 (0 disables) · time | 0 · 03:00 |

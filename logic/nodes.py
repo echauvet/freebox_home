@@ -1,8 +1,4 @@
-"""Pure helpers to read Freebox Home node data.
-
-Everything that interprets the JSON returned by the Freebox lives here, free
-of Home Assistant imports, so it is covered by the unit tests in ``tests/``.
-Entities only call these functions.
+"""Pure helpers that interpret Freebox Home node JSON; entities only call them.
 
 A home node looks like::
 
@@ -53,17 +49,15 @@ ALARM_STATES: dict[str, str] = {
     "idle": "disarmed",
 }
 
-# Keyfob buttons, indexed by (value - 1) of the "pushed" endpoint
-# Keyfob buttons, in the order of their endpoint values (1 to 4). These are
-# the states of the "last action" sensor, translated in translations/*.json.
+# Keyfob buttons, indexed by (value - 1) of the "pushed" endpoint; also the
+# states of the "last action" sensor (translated in translations/*.json).
 KEYFOB_BUTTONS: tuple[str, ...] = ("alarm_1_on", "alarm_off", "alarm_2_on", "not_used")
 
 
 def as_text(value: Any) -> str | None:
     """``value`` as a string, None when missing.
 
-    The Freebox returns some versions and models as numbers, while the Home
-    Assistant device registry only accepts strings.
+    The box returns some versions/models as numbers; the device registry wants str.
     """
     if value is None:
         return None
@@ -103,8 +97,7 @@ def endpoint_value(node: Node | None, endpoint_id: int | None) -> Any:
 def node_signature(node: Node | None) -> tuple[Any, ...]:
     """Hashable snapshot of the endpoint values, used to detect changes.
 
-    The last history entry is included: the keyfob "last action" is read
-    from it, while its value alone may not change.
+    Includes the last history entry: the keyfob "last action" lives there.
     """
     if not node:
         return ()
@@ -180,10 +173,9 @@ def alarm_state(value: Any) -> str | None:
 
 
 def keyfob_last_action(endpoint: Mapping[str, Any] | None) -> str | None:
-    """Return the key of the last keyfob button pressed (see KEYFOB_BUTTONS).
+    """Return the last keyfob button pressed.
 
-    The endpoint value itself is unreliable when polling: the latest entry of
-    its history is used instead.
+    Read from the history: the endpoint value is unreliable when polling.
     """
     if endpoint is None:
         return None
@@ -200,11 +192,7 @@ def keyfob_last_action(endpoint: Mapping[str, Any] | None) -> str | None:
 def partition_free_percent(
     disk: Mapping[str, Any] | None, partition_id: Any
 ) -> float | None:
-    """Free space of a partition in percent.
-
-    A disk that is a RAID member reports ``total_bytes == 0``: 0 % is returned
-    instead of dividing by zero.
-    """
+    """Free space of a partition in percent (0 for RAID members: total_bytes is 0)."""
     for partition in (disk or {}).get("partitions") or []:
         if partition.get("id") != partition_id:
             continue

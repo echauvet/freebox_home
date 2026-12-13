@@ -11,6 +11,7 @@ from datetime import date, datetime
 import logging
 
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
+import probatio
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, EVENT_HOMEASSISTANT_STOP
@@ -19,6 +20,7 @@ from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
     HomeAssistantError,
+    ServiceValidationError,
 )
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceEntry
@@ -33,6 +35,7 @@ from .const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     PLATFORMS,
+    SERVICE_ADD_DOWNLOAD,
     SERVICE_REBOOT,
 )
 from .logic.utilities import is_reboot_due, is_token_refused
@@ -59,6 +62,15 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 REBOOT_STORE_VERSION = 1
 # Home Assistant version from which the deprecated reboot action is removed
 REBOOT_SERVICE_REMOVAL = "2027.6.0"
+
+ATTR_CONFIG_ENTRY_ID = "config_entry_id"
+ATTR_URL = "url"
+ADD_DOWNLOAD_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(ATTR_URL): cv.string,
+    }
+)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -90,7 +102,31 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     translation_placeholders={"error": str(err)},
                 ) from err
 
+    async def async_add_download(call: ServiceCall) -> None:
+        """Add a download task to the box download manager."""
+        entry = hass.config_entries.async_get_entry(call.data[ATTR_CONFIG_ENTRY_ID])
+        if (
+            entry is None
+            or entry.domain != DOMAIN
+            or entry.state is not ConfigEntryState.LOADED
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="entry_not_loaded"
+            )
+        router: FreeboxRouter = entry.runtime_data
+        try:
+            await router.features.async_add_download(call.data[ATTR_URL])
+        except FREEBOX_ERRORS as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="action_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
     hass.services.async_register(DOMAIN, SERVICE_REBOOT, async_reboot)
+    hass.services.async_register(
+        DOMAIN, SERVICE_ADD_DOWNLOAD, async_add_download, schema=ADD_DOWNLOAD_SCHEMA
+    )
     return True
 
 
