@@ -75,7 +75,7 @@ async def test_setup_failure_after_open_closes_api(
             AsyncMock(side_effect=RuntimeError("setup failed")),
         ),
         patch(
-            "custom_components.freebox_home.async_close_api",
+            "custom_components.freebox_home.router.async_close_api",
             AsyncMock(),
         ) as close_api,
     ):
