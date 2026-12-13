@@ -29,6 +29,10 @@ already running 2.x.
 - The pure modules (Freebox data, refresh policy, options, io-homecontrol
   health...) moved to a `logic/` package, apart from the Home Assistant
   adapters at the root. No change for users.
+- README: the supported boxes table helps you recognize your box (launch year,
+  player, model id), and the *Box endurance* section now explains what keeps
+  the load low, how the io-homecontrol watchdog works and where to check what
+  it did.
 
 ## [2.1.0] - 2026-12-13
 

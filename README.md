@@ -51,12 +51,16 @@
 
 ## Supported boxes and devices
 
-| Freebox server | Router, network, storage | Freebox Home |
-|---|:---:|:---:|
-| Ultra (v9) | ✅ | ✅ |
-| Delta (v7) | ✅ | ✅ |
-| Pop (v8) | ✅ | — |
-| Revolution (v6) | ✅ | — |
+| Your box | Launched | Recognize it by | Model id | Router, network, storage | Freebox Home |
+|---|:---:|---|---|:---:|:---:|
+| **Freebox Ultra** | 2024 | Wi-Fi 7, sold with the Player Pop or an Apple TV 4K | `fbxgw9-r1/full` | ✅ | ✅ |
+| **Freebox Delta** | 2018 | Player made with Devialet; the Server holds the alarm hub | `fbxgw7-r1/full` | ✅ | ✅ |
+| **Freebox Pop** | 2020 | Android TV player (Player Pop) | `fbxgw8-r1/full` | ✅ | — |
+| **Freebox Revolution** | 2010 | Black Server designed by Philippe Starck, clock on its front | starts with `fbxgw-r` | ✅ | — |
+
+Not sure which one you have? Its name is shown in **Freebox OS** and in the
+Freebox app. Once the box is added, the device page in Home Assistant
+shows it too, as *Freebox Delta* for example, with the model id above.
 
 Pop and Revolution have no home automation: only the router, network and storage
 entities exist on them.
