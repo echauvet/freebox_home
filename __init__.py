@@ -171,20 +171,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
         "Connected to %s (%s) at %s:%s", router.name, router.model_id, host, port
     )
     entry.runtime_data = router
-    router.async_register_device()
+    try:
+        router.async_register_device()
 
-    await _async_setup_scheduled_reboot(hass, entry, router, options)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    router.start_background_updates()
+        await _async_setup_scheduled_reboot(hass, entry, router, options)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        router.start_background_updates()
 
-    async def _async_close(_event: Event) -> None:
-        """Log out from the box when Home Assistant stops."""
-        await router.close()
+        async def _async_close(_event: Event) -> None:
+            """Log out from the box when Home Assistant stops."""
+            await router.close()
 
-    entry.async_on_unload(
-        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_close)
-    )
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+        entry.async_on_unload(
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_close)
+        )
+        entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    except BaseException:
+        try:
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        except Exception:
+            _LOGGER.exception("Error unloading partially set up Freebox platforms")
+        try:
+            await router.close()
+        except Exception:
+            _LOGGER.exception("Error closing Freebox after setup failed")
+        raise
     return True
 
 

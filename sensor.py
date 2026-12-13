@@ -47,7 +47,13 @@ from .logic.nodes import (
     partition_free_percent,
     rate_to_kilobytes,
 )
-from .logic.pubsub import TOPIC_CALLS, TOPIC_DISK_LIST, TOPIC_STORAGE, TOPIC_SYSTEM
+from .logic.pubsub import (
+    TOPIC_CALLS,
+    TOPIC_DISK_LIST,
+    TOPIC_LAN_PORTS,
+    TOPIC_STORAGE,
+    TOPIC_SYSTEM,
+)
 from .logic.utilities import connection_state, disk_device_identifier, lan_port_speed
 from .router import FreeboxConfigEntry, FreeboxRouter
 
@@ -124,6 +130,26 @@ async def async_setup_entry(
         router.signals.subscribe(TOPIC_DISK_LIST, _add_new_partitions)
     )
     _add_new_partitions()
+
+    known_ports: set[int] = set(router.lan_ports)
+
+    @callback
+    def _add_new_ports() -> None:
+        new: list[SensorEntity] = []
+        for port_id in router.lan_ports:
+            if port_id in known_ports:
+                continue
+            known_ports.add(port_id)
+            new.append(FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR))
+            new.extend(
+                FreeboxLanPortTrafficSensor(router, port_id, description)
+                for description in LAN_PORT_TRAFFIC_SENSORS
+            )
+        if new:
+            async_add_entities(new)
+
+    entry.async_on_unload(router.signals.subscribe(TOPIC_LAN_PORTS, _add_new_ports))
+    _add_new_ports()
     async_add_node_entities(entry, async_add_entities, _node_entities)
 
 

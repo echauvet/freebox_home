@@ -77,6 +77,21 @@ async def test_binary_sensors(
     assert hass.states.get(raid).state == STATE_UNKNOWN
 
 
+async def test_new_raid_added(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A RAID appearing after startup gets its degraded entity."""
+    mock_api.storage.get_raids.return_value = [
+        *RAIDS,
+        {"id": 1, "name": "md1", "degraded": True},
+    ]
+    await async_poll(hass, init_integration, "storage")
+
+    assert hass.states.get("binary_sensor.freebox_delta_raid_md1_degraded").state == (
+        STATE_ON
+    )
+
+
 async def test_position_cover(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:

@@ -7,12 +7,12 @@ from unittest.mock import MagicMock
 from freebox_api.exceptions import HttpRequestError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .conftest import async_poll
-from .const import DISKS, HOME_NODES, PIR_ID
+from .const import DISKS, HOME_NODES, LAN_PORTS, PIR_ID
 
 
 async def test_router_sensors(
@@ -73,6 +73,53 @@ async def test_new_partition_added(
     ]
     await async_poll(hass, init_integration, "storage")
     assert hass.states.get("sensor.disk_2000_5_free_space").state == "0"
+
+
+async def test_removed_storage_is_cleared(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A successful empty storage response removes stale data."""
+    mock_api.storage.get_disks.return_value = []
+    mock_api.storage.get_raids.return_value = []
+    await async_poll(hass, init_integration, "storage")
+
+    router = init_integration.runtime_data
+    assert router.disks == {}
+    assert router.raids == {}
+    assert hass.states.get("sensor.disk_1000_freebox_free_space").state == (
+        STATE_UNKNOWN
+    )
+    assert hass.states.get("binary_sensor.freebox_delta_raid_md0_degraded").state == (
+        STATE_UNKNOWN
+    )
+
+
+async def test_new_lan_port_added(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A port appearing after startup gets its speed and link entities."""
+    mock_api.switch.get_status.return_value = [
+        *LAN_PORTS,
+        {"id": 3, "link": "up", "speed": "2500"},
+    ]
+    await async_poll(hass, init_integration, "lan_ports")
+
+    assert hass.states.get("sensor.freebox_delta_port_3_speed").state == "2500"
+    assert hass.states.get("binary_sensor.freebox_delta_port_3_link").state == (
+        STATE_ON
+    )
+
+
+async def test_removed_lan_port_is_cleared(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A successful response removes stale port and traffic data."""
+    mock_api.switch.get_status.return_value = [LAN_PORTS[1]]
+    await async_poll(hass, init_integration, "lan_ports")
+
+    router = init_integration.runtime_data
+    assert set(router.lan_ports) == {2}
+    assert set(router.lan_port_stats) == set()
 
 
 async def test_lan_port_traffic(

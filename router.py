@@ -726,15 +726,15 @@ class FreeboxRouter:
     async def _update_storage(self) -> None:
         """Refresh disks and RAID arrays."""
         try:
-            for disk in await self._api.storage.get_disks() or []:
-                self.disks[disk["id"]] = disk
+            disks = await self._api.storage.get_disks() or []
+            self.disks = {disk["id"]: disk for disk in disks}
         except FREEBOX_ERRORS as err:
             _LOGGER.warning("Error fetching disks for %s: %s", self._host, err)
 
         if self.supports_raid:
             try:
-                for raid in await self._api.storage.get_raids() or []:
-                    self.raids[raid["id"]] = raid
+                raids = await self._api.storage.get_raids() or []
+                self.raids = {raid["id"]: raid for raid in raids}
             except HttpRequestError as err:
                 if "unknown function" in str(err).lower():
                     _LOGGER.info("RAID not supported on this Freebox model")
@@ -764,9 +764,15 @@ class FreeboxRouter:
         except FREEBOX_ERRORS as err:
             _LOGGER.warning("Error fetching LAN ports for %s: %s", self._host, err)
             return
-        for port in ports:
-            if "id" in port:
-                self.lan_ports[port["id"]] = dict(port)
+        self.lan_ports = {
+            port["id"]: dict(port) for port in ports if "id" in port
+        }
+        present_port_ids = set(self.lan_ports)
+        self.lan_port_stats = {
+            port_id: stats
+            for port_id, stats in self.lan_port_stats.items()
+            if port_id in present_port_ids
+        }
 
         # One request per port, one after the other: never a burst.
         for port_id in sorted(self.lan_ports):

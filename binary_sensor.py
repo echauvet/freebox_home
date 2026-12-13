@@ -12,7 +12,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -28,7 +28,7 @@ from .entity import (
     async_add_node_entities,
 )
 from .logic.nodes import binary_state
-from .logic.pubsub import TOPIC_STORAGE
+from .logic.pubsub import TOPIC_LAN_PORTS, TOPIC_STORAGE
 from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
@@ -56,6 +56,36 @@ async def async_setup_entry(
         FreeboxRaidDegradedSensor(router, raid) for raid in router.raids.values()
     )
     async_add_entities(entities)
+
+    known_raids: set[int] = set(router.raids)
+
+    @callback
+    def _add_new_raids() -> None:
+        new = [
+            FreeboxRaidDegradedSensor(router, raid)
+            for raid_id, raid in router.raids.items()
+            if raid_id not in known_raids
+        ]
+        known_raids.update(raid["id"] for raid in router.raids.values())
+        if new:
+            async_add_entities(new)
+
+    entry.async_on_unload(router.signals.subscribe(TOPIC_STORAGE, _add_new_raids))
+
+    known_ports: set[int] = set(router.lan_ports)
+
+    @callback
+    def _add_new_ports() -> None:
+        new = [
+            FreeboxLanPortLinkSensor(router, port_id, LAN_PORT_LINK_SENSOR)
+            for port_id in router.lan_ports
+            if port_id not in known_ports
+        ]
+        known_ports.update(router.lan_ports)
+        if new:
+            async_add_entities(new)
+
+    entry.async_on_unload(router.signals.subscribe(TOPIC_LAN_PORTS, _add_new_ports))
     async_add_node_entities(entry, async_add_entities, _node_entities)
 
 

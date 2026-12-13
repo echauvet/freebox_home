@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home import async_remove_config_entry_device
 from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
@@ -60,6 +60,29 @@ async def test_setup_unload(
 
     assert await hass.config_entries.async_unload(init_integration.entry_id)
     assert init_integration.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_setup_failure_after_open_closes_api(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    config_entry: MockConfigEntry,
+) -> None:
+    """A failure after opening closes the API and its background work."""
+    with (
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(side_effect=RuntimeError("setup failed")),
+        ),
+        patch(
+            "custom_components.freebox_home.async_close_api",
+            AsyncMock(),
+        ) as close_api,
+    ):
+        assert not await hass.config_entries.async_setup(config_entry.entry_id)
+
+    close_api.assert_awaited_once_with(mock_api)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
 
 
 @pytest.mark.parametrize(
