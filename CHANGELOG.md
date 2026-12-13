@@ -6,10 +6,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-13
+
 ### Added
 
 - README in French ([README.fr.md](README.fr.md)), with its images in French,
   and links between the two languages.
+
+### Fixed
+
+- Remove disks, RAID arrays and LAN ports that disappear from the Freebox
+  responses instead of keeping stale state indefinitely.
+- Add entities dynamically when a new RAID array or LAN port appears.
+- Close the API session and unload partially configured platforms when setup
+  fails after the connection has opened.
 
 ## [3.0.0] - 2026-12-13
 
@@ -390,7 +400,8 @@ are rebuilt.
 - Complete integration setup
 - Translation support for 28+ languages
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.2.0...HEAD
+[3.2.0]: https://github.com/echauvet/freebox_home/compare/v3.0.0...v3.2.0
 [3.0.0]: https://github.com/echauvet/freebox_home/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/echauvet/freebox_home/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/echauvet/freebox_home/compare/1.4.0...v2.0.0

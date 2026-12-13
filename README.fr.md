@@ -29,6 +29,14 @@
   plus bouger les volets, une panne connue après un ou deux jours (désactivable).
 - **Traduite** : français et anglais, selon la langue de Home Assistant.
 
+### Nouveautés de la 3.2.0
+
+- Les disques, RAID et ports LAN retirés de la Freebox disparaissent de Home
+  Assistant au lieu de conserver des entités obsolètes.
+- Les nouveaux RAID et ports LAN sont ajoutés automatiquement.
+- Une erreur de configuration après la connexion ferme proprement la session
+  API.
+
 <p align="center">
   <a href="#box-compatibles">Box compatibles</a> ·
   <a href="#installation">Installation</a> ·
@@ -219,7 +227,7 @@ quand la radio est bloquée.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.fr.svg" width="760"
-       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.0.0 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
+       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.2.0 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
 | | Comment |

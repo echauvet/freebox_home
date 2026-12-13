@@ -28,6 +28,13 @@
   the shutters, a known failure after a day or two (can be turned off).
 - **Translated**: English and French, following the language of Home Assistant.
 
+### What changed in 3.2.0
+
+- Removed disks, RAID arrays and LAN ports disappear from Home Assistant
+  instead of keeping stale entities.
+- New RAID arrays and LAN ports are added automatically.
+- A setup failure after connecting closes the API session cleanly.
+
 <p align="center">
   <a href="#supported-boxes">Supported boxes</a> ·
   <a href="#installation">Installation</a> ·
@@ -212,7 +219,7 @@ and reboots it itself when the radio hangs.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.0.0 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.2.0 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
 | | How |
