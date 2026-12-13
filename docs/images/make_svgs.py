@@ -1,10 +1,12 @@
 """Generate the README diagrams (docs/images/*.svg).
 
 Run from the repository root: ``python docs/images/make_svgs.py docs/images``.
+Each image is also written in French (``*.fr.svg``) for README.fr.md.
 The request counts come from the default polling intervals of each version.
 """  # noqa: INP001 - a standalone script, not a package
 
 from pathlib import Path
+import re
 import sys
 
 OUT = Path(sys.argv[1])
@@ -634,3 +636,180 @@ for k, (title, lines) in enumerate(STEPS):
         st += arrow(sx + sw + 6, H6 / 2, sx + sw + sg - 6, H6 / 2)
 st.append("</svg>")
 (OUT / "setup-steps.svg").write_text("\n".join(st) + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------- French
+# README.fr.md shows the same images in French: each English text is replaced
+# as a whole, and a text that is no longer drawn fails here instead of staying
+# in English.
+NBSP = " "
+FR: dict[str, dict[str, str]] = {
+    "highlights": {
+        "What Freebox Home brings to Home Assistant": (
+            "Ce que Freebox Home apporte à Home Assistant"
+        ),
+        "Presence": "Présence",
+        "Devices pushed": "Appareils poussés",
+        "in real time": "en temps réel",
+        "Alarm": "Alarme",
+        "Arm, disarm,": "Armement, capteurs,",
+        "sensors, keyfobs": "télécommandes",
+        "Shutters, cameras": "Volets, caméras",
+        "streams": "flux vidéo",
+        "Router": "Routeur",
+        "Connection, ports,": "Connexion, ports,",
+        "disks, Wi-Fi, calls": "disques, Wi-Fi, appels",
+        "Self-healing": "Autoréparation",
+        "Reboots the box when": "Redémarre la box quand",
+        "io-homecontrol hangs": "io-homecontrol bloque",
+    },
+    "supported-boxes": {
+        "Supported Freebox servers": "Freebox compatibles",
+        "The name shown in Freebox OS, the Freebox app and Home Assistant": (
+            "Le nom affiché dans Freebox OS, l'application Freebox et Home Assistant"
+        ),
+        "Devialet player": "Player Devialet",
+        "Android TV player": "Player Android TV",
+        "Starck design": "Design Starck",
+        "✓ Router, network, storage": "✓ Routeur, réseau, stockage",
+        "No Freebox Home": "Sans Freebox Home",
+    },
+    "setup-steps": {
+        "Setting up Freebox Home in three steps": (
+            "Configurer Freebox Home en trois étapes"
+        ),
+        "Add the integration": "Ajouter l'intégration",
+        "Settings → Devices &amp; services": "Paramètres → Appareils et services",
+        "Accept on the box": "Accepter sur la box",
+        "Front panel of the Server,": "Sur l'écran du Server,",
+        "or the Freebox Connect app": "ou l'app Freebox Connect",
+        "Grant permissions": "Donner les droits",
+        "Freebox OS → Access": "Freebox OS → Gestion des",
+        "management → Applications": "accès → Applications",
+    },
+    "update-flow": {
+        "How Home Assistant and the Freebox exchange data": (
+            "Comment Home Assistant et la Freebox échangent leurs données"
+        ),
+        "How updates reach Home Assistant": "Comment les données arrivent",
+        "Pushed when the box offers it, otherwise polled at its own rate, never in a burst": (
+            "Poussées quand la box le propose, sinon demandées chacune à son rythme,"
+            " jamais en rafale"
+        ),
+        "entities updated": "entités mises à jour",
+        "only on change": "si elles changent",
+        "Pushed over one WebSocket": "Poussé par un seul WebSocket",
+        "device presence, home events when offered": (
+            "présence des appareils, événements domotiques si proposés"
+        ),
+        "Polled, one request at a time": "Demandé, une requête à la fois",
+        "Alarm, sensors, keyfobs": "Alarme, capteurs, télécommandes",
+        "Alarm state": "État de l'alarme",
+        "Box state, LAN ports": "État de la box, ports LAN",
+        "Missed calls, Wi-Fi": "Appels manqués, Wi-Fi",
+        "Connected devices (safety net)": "Appareils connectés (secours)",
+        "Disks": "Disques",
+        "After a command: the device is followed": (
+            "Après une commande, l'appareil est suivi"
+        ),
+        "every 3 s, for up to 60 s": "toutes les 3 s, jusqu'à 60 s",
+    },
+    "requests-per-hour": {
+        "Requests sent to the Freebox per hour": "Requêtes envoyées à la Freebox par heure",
+        "Requests sent to the box per hour": "Requêtes envoyées à la box par heure",
+        "Alarm with sensors, default options, device presence pushed by the box;"
+        " 3.0.0 sends the same as 2.1.0": (
+            "Alarme avec capteurs, options par défaut, présence poussée par la box ;"
+            " la 3.0.0 en envoie autant que la 2.1.0"
+        ),
+        "1,000": f"1{NBSP}000",
+        "1,500": f"1{NBSP}500",
+        "1,654": f"1{NBSP}654",
+        "604  (−64 % vs 2.0.0)": f"604  (−64{NBSP}% par rapport à la 2.0.0)",
+        "Home automation list": "Liste domotique",
+        "Alarm detail": "Détail de l'alarme",
+        "Box state": "État de la box",
+        "LAN ports": "Ports LAN",
+        "Devices, calls, Wi-Fi, disks": "Appareils, appels, Wi-Fi, disques",
+    },
+    "io-homecontrol-watchdog": {
+        "How a hung io-homecontrol stack is detected": (
+            "Comment un blocage d'io-homecontrol est détecté"
+        ),
+        "Reboot when io-homecontrol hangs": "Redémarrer si io-homecontrol est bloqué",
+        "What happens after each move asked of an io-homecontrol shutter": (
+            "Ce qui suit chaque mouvement demandé à un volet io-homecontrol"
+        ),
+        "Shutter told to move": "Volet commandé",
+        "not already at its target": "pas déjà à sa cible",
+        "Followed every 3 s": "Suivi toutes les 3 s",
+        "for up to 60 s": "jusqu'à 60 s",
+        "Did it move?": f"A-t-il bougé{NBSP}?",
+        "Radio fine": "Radio en forme",
+        "failures and issue cleared": "échecs et alerte effacés",
+        "Second failure in a row": "Deuxième échec de suite",
+        "within an hour?": f"en moins d'une heure{NBSP}?",
+        "Failure recorded": "Échec noté",
+        "wait for the next move": "attente du prochain mouvement",
+        "Option on, box up": "Option active, box allumée",
+        "for 6 hours or more?": f"depuis 6 h ou plus{NBSP}?",
+        "Box rebooted": "Box redémarrée",
+        "and a repair issue says so": "et une alerte le signale",
+        "Repair issue": "Alerte de réparation",
+        "advises to reboot the box": "qui conseille de redémarrer",
+        "yes": "oui",
+        "no": "non",
+    },
+}
+FR_DESC = {
+    "highlights": "Présence des appareils poussée en temps réel ; l'alarme Freebox "
+    "avec ses capteurs et télécommandes ; volets io-homecontrol et RTS, flux des "
+    "caméras ; le routeur : connexion, ports, disques, Wi-Fi et appels ; et la box "
+    "redémarrée seule quand io-homecontrol bloque.",
+    "supported-boxes": "Freebox Ultra (2024, fbxgw9) et Freebox Delta (2018, "
+    "fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Pop (2020, "
+    "fbxgw8) et Freebox Revolution (2010, fbxgw-r) : routeur, réseau et stockage, "
+    "sans domotique.",
+    "setup-steps": "1. Ajouter Freebox Home dans Paramètres, Appareils et services. "
+    "2. Accepter la demande sur l'écran du Freebox Server ou dans l'app Freebox "
+    "Connect. 3. Donner les droits dans Freebox OS, Gestion des accès, Applications.",
+    "update-flow": "La Freebox pousse la présence des appareils et, quand elle les "
+    "propose, les événements domotiques par un seul WebSocket. Le reste est demandé "
+    "une requête à la fois : alarme et capteurs toutes les 10 s, état de l'alarme "
+    "toutes les 30 s, état de la box et ports LAN toutes les 2 min, appels manqués "
+    "et Wi-Fi toutes les 5 min, liste complète des appareils toutes les 10 min par "
+    "sécurité, disques toutes les 30 min. Après une commande, l'appareil est suivi "
+    "toutes les 3 s pendant 60 s au plus.",
+    "requests-per-hour": "Version 2.0.0 : 1 654 requêtes par heure (liste domotique "
+    "720, détail de l'alarme 720, état de la box 120, ports LAN 60, appareils, "
+    "appels, Wi-Fi et disques 34). Version 3.0.0, comme depuis la 2.1.0 : 604 par "
+    "heure (360, 120, 60, 30, 34), soit 64 % de moins.",
+    "io-homecontrol-watchdog": "Un volet qui n'est pas à sa cible reçoit l'ordre de "
+    "bouger et il est suivi. S'il bouge, la radio va bien et l'alerte éventuelle est "
+    "effacée. S'il ne bouge pas, un échec est noté ; un premier échec attend le "
+    "mouvement suivant. Un deuxième échec de suite en moins d'une heure signifie "
+    "que la radio est bloquée : si l'option est active et la box allumée depuis "
+    "6 heures ou plus, la box est redémarrée et une alerte le signale ; sinon une "
+    "alerte conseille de redémarrer.",
+}
+
+
+def write_french(name: str) -> None:
+    """Write ``name.fr.svg``, the French version of ``name.svg``."""
+    svg = (OUT / f"{name}.svg").read_text(encoding="utf-8")
+    for en, fr in FR[name].items():
+        found = False
+        for tag in ("text", "title"):
+            if f">{en}</{tag}>" in svg:
+                svg = svg.replace(f">{en}</{tag}>", f">{fr}</{tag}>")
+                found = True
+        if not found:
+            msg = f"{name}.svg: no text {en!r} to translate"
+            raise SystemExit(msg)
+    svg = re.sub(r"(<desc [^>]*>)[^<]*(</desc>)", rf"\g<1>{FR_DESC[name]}\g<2>", svg)
+    svg = svg.replace("<svg ", '<svg xml:lang="fr" ', 1)
+    (OUT / f"{name}.fr.svg").write_text(svg, encoding="utf-8")
+
+
+for svg_name in FR:
+    write_french(svg_name)

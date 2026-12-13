@@ -1,0 +1,64 @@
+<svg xml:lang="fr" xmlns="http://www.w3.org/2000/svg" width="760" height="150" viewBox="0 0 760 150" role="img" aria-labelledby="t6 t6d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t6">Configurer Freebox Home en trois étapes</title>
+<desc id="t6d">1. Ajouter Freebox Home dans Paramètres, Appareils et services. 2. Accepter la demande sur l'écran du Freebox Server ou dans l'app Freebox Connect. 3. Donner les droits dans Freebox OS, Gestion des accès, Applications.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="149" rx="8" class="surface"/>
+<rect x="24" y="22" width="212" height="106" rx="10" class="box" stroke-width="1.2"/>
+<circle cx="54" cy="52" r="14" class="dot"/>
+<text x="54" y="57" font-size="14" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="78.0" y="57.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Ajouter l'intégration</text>
+<text x="44.0" y="88.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">Paramètres → Appareils et services</text>
+<text x="44.0" y="105.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">→ Freebox Home</text>
+<line x1="242" y1="75.0" x2="268" y2="75.0" class="edge" stroke-width="1.5"/>
+<polygon points="268,75.0 259,70.0 259,80.0" class="arrow"/>
+<rect x="274" y="22" width="212" height="106" rx="10" class="box" stroke-width="1.2"/>
+<circle cx="304" cy="52" r="14" class="dot"/>
+<text x="304" y="57" font-size="14" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="328.0" y="57.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Accepter sur la box</text>
+<text x="294.0" y="88.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">Sur l'écran du Server,</text>
+<text x="294.0" y="105.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">ou l'app Freebox Connect</text>
+<line x1="492" y1="75.0" x2="518" y2="75.0" class="edge" stroke-width="1.5"/>
+<polygon points="518,75.0 509,70.0 509,80.0" class="arrow"/>
+<rect x="524" y="22" width="212" height="106" rx="10" class="box" stroke-width="1.2"/>
+<circle cx="554" cy="52" r="14" class="dot"/>
+<text x="554" y="57" font-size="14" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="578.0" y="57.0" class="ink" font-size="14" text-anchor="start" font-weight="600">Donner les droits</text>
+<text x="544.0" y="88.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">Freebox OS → Gestion des</text>
+<text x="544.0" y="105.0" class="ink2" font-size="12" text-anchor="start" font-weight="normal">accès → Applications</text>
+</svg>

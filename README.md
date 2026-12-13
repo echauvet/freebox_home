@@ -13,6 +13,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0"></a>
 </p>
 
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
 <p align="center">
   <img src="docs/images/highlights.svg" width="760"
        alt="Presence of devices pushed in real time; Freebox alarm with sensors and keyfobs; io-homecontrol and RTS shutters and camera streams; the router: connection, ports, disks, Wi-Fi and calls; self-healing: the box is rebooted when io-homecontrol hangs">

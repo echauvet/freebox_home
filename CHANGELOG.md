@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- README in French ([README.fr.md](README.fr.md)), with its images in French,
+  and links between the two languages.
+
 ## [3.0.0] - 2026-12-13
 
 A clean start: the conversion of 1.x entries is gone, and the code is split
@@ -383,6 +390,7 @@ are rebuilt.
 - Complete integration setup
 - Translation support for 28+ languages
 
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.0.0...HEAD
 [3.0.0]: https://github.com/echauvet/freebox_home/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/echauvet/freebox_home/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/echauvet/freebox_home/compare/1.4.0...v2.0.0

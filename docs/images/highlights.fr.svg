@@ -1,0 +1,79 @@
+<svg xml:lang="fr" xmlns="http://www.w3.org/2000/svg" width="760" height="176" viewBox="0 0 760 176" role="img" aria-labelledby="t5 t5d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t5">Ce que Freebox Home apporte à Home Assistant</title>
+<desc id="t5d">Présence des appareils poussée en temps réel ; l'alarme Freebox avec ses capteurs et télécommandes ; volets io-homecontrol et RTS, flux des caméras ; le routeur : connexion, ports, disques, Wi-Fi et appels ; et la box redémarrée seule quand io-homecontrol bloque.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="175" rx="8" class="surface"/>
+<rect x="20" y="18" width="136" height="140" rx="10" class="box" stroke-width="1.2"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M70.0,54 a26,26 0 0 1 36,0"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M77.0,61 a16,16 0 0 1 22,0"/>
+<circle cx="88.0" cy="69" r="3.5" class="dot"/>
+<text x="88.0" y="106.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Présence</text>
+<text x="88.0" y="126.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Appareils poussés</text>
+<text x="88.0" y="142.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">en temps réel</text>
+<rect x="166" y="18" width="136" height="140" rx="10" class="box" stroke-width="1.2"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M234.0,40 l15,6 v9 c0,10 -7,17 -15,21 c-8,-4 -15,-11 -15,-21 v-9 z"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M227.0,58 l5,5 l9,-10"/>
+<text x="234.0" y="106.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Alarme</text>
+<text x="234.0" y="126.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Armement, capteurs,</text>
+<text x="234.0" y="142.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">télécommandes</text>
+<rect x="312" y="18" width="136" height="140" rx="10" class="box" stroke-width="1.2"/>
+<rect class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x="363.0" y="40" width="34" height="36" rx="3"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="363.0" y1="46" x2="397.0" y2="46"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="363.0" y1="52" x2="397.0" y2="52"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="363.0" y1="58" x2="397.0" y2="58"/>
+<text x="380.0" y="106.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Volets, caméras</text>
+<text x="380.0" y="126.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">io-homecontrol, RTS,</text>
+<text x="380.0" y="142.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">flux vidéo</text>
+<rect x="458" y="18" width="136" height="140" rx="10" class="box" stroke-width="1.2"/>
+<rect class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x="507.0" y="62" width="38" height="14" rx="3"/>
+<circle cx="537.0" cy="69" r="2.5" class="dot"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="516.0" y1="56" x2="516.0" y2="50"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="526.0" y1="56" x2="526.0" y2="44"/>
+<line class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" x1="536.0" y1="56" x2="536.0" y2="38"/>
+<text x="526.0" y="106.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Routeur</text>
+<text x="526.0" y="126.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Connexion, ports,</text>
+<text x="526.0" y="142.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">disques, Wi-Fi, appels</text>
+<rect x="604" y="18" width="136" height="140" rx="10" class="box" stroke-width="1.2"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M688.0,52 a17,17 0 1 0 1,12"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M690.0,41 v11 h-11"/>
+<path class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M662.0,59 h5 l3,-6 l4,11 l3,-5 h5"/>
+<text x="672.0" y="106.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Autoréparation</text>
+<text x="672.0" y="126.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Redémarre la box quand</text>
+<text x="672.0" y="142.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">io-homecontrol bloque</text>
+</svg>

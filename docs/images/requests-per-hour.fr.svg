@@ -1,0 +1,89 @@
+<svg xml:lang="fr" xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t">Requêtes envoyées à la Freebox par heure</title>
+<desc id="d">Version 2.0.0 : 1 654 requêtes par heure (liste domotique 720, détail de l'alarme 720, état de la box 120, ports LAN 60, appareils, appels, Wi-Fi et disques 34). Version 3.0.0, comme depuis la 2.1.0 : 604 par heure (360, 120, 60, 30, 34), soit 64 % de moins.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="299" rx="8" class="surface"/>
+<text x="24.0" y="34.0" class="ink" font-size="17" text-anchor="start" font-weight="600">Requêtes envoyées à la box par heure</text>
+<text x="24.0" y="56.0" class="ink2" font-size="12.5" text-anchor="start" font-weight="normal">Alarme avec capteurs, options par défaut, présence poussée par la box ; la 3.0.0 en envoie autant que la 2.1.0</text>
+<line x1="80.0" y1="76" x2="80.0" y2="186" class="grid" stroke-width="1"/>
+<text x="80.0" y="202.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">0</text>
+<line x1="232.9" y1="76" x2="232.9" y2="186" class="grid" stroke-width="1"/>
+<text x="232.9" y="202.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">500</text>
+<line x1="385.9" y1="76" x2="385.9" y2="186" class="grid" stroke-width="1"/>
+<text x="385.9" y="202.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">1 000</text>
+<line x1="538.8" y1="76" x2="538.8" y2="186" class="grid" stroke-width="1"/>
+<text x="538.8" y="202.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">1 500</text>
+<text x="68.0" y="106.0" class="ink" font-size="14" text-anchor="end" font-weight="600">2.0.0</text>
+<rect class="s1" x="80.0" y="84" width="220.2" height="34"/>
+<rect class="s2" x="300.2" y="84" width="220.2" height="34"/>
+<line class="gap" x1="300.2" y1="84" x2="300.2" y2="118" stroke-width="2"/>
+<rect class="s3" x="520.5" y="84" width="36.7" height="34"/>
+<line class="gap" x1="520.5" y1="84" x2="520.5" y2="118" stroke-width="2"/>
+<rect class="s4" x="557.2" y="84" width="18.4" height="34"/>
+<line class="gap" x1="557.2" y1="84" x2="557.2" y2="118" stroke-width="2"/>
+<path class="s5" d="M575.5,84 h6.4 a4,4 0 0 1 4,4 v26 a4,4 0 0 1 -4,4 h-6.4 z"/>
+<line class="gap" x1="575.5" y1="84" x2="575.5" y2="118" stroke-width="2"/>
+<text x="595.9" y="106.0" class="ink" font-size="14" text-anchor="start" font-weight="600">1 654</text>
+<text x="68.0" y="166.0" class="ink" font-size="14" text-anchor="end" font-weight="600">3.0.0</text>
+<rect class="s1" x="80.0" y="144" width="110.1" height="34"/>
+<rect class="s2" x="190.1" y="144" width="36.7" height="34"/>
+<line class="gap" x1="190.1" y1="144" x2="190.1" y2="178" stroke-width="2"/>
+<rect class="s3" x="226.8" y="144" width="18.4" height="34"/>
+<line class="gap" x1="226.8" y1="144" x2="226.8" y2="178" stroke-width="2"/>
+<rect class="s4" x="245.2" y="144" width="9.2" height="34"/>
+<line class="gap" x1="245.2" y1="144" x2="245.2" y2="178" stroke-width="2"/>
+<path class="s5" d="M254.4,144 h6.4 a4,4 0 0 1 4,4 v26 a4,4 0 0 1 -4,4 h-6.4 z"/>
+<line class="gap" x1="254.4" y1="144" x2="254.4" y2="178" stroke-width="2"/>
+<text x="274.8" y="166.0" class="ink" font-size="14" text-anchor="start" font-weight="600">604  (−64 % par rapport à la 2.0.0)</text>
+<rect class="s1" x="24" y="220" width="12" height="12" rx="2"/>
+<text x="42.0" y="230.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Liste domotique</text>
+<text x="354.0" y="230.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="normal">720 → 360</text>
+<rect class="s2" x="400" y="220" width="12" height="12" rx="2"/>
+<text x="418.0" y="230.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Détail de l'alarme</text>
+<text x="730.0" y="230.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="normal">720 → 120</text>
+<rect class="s3" x="24" y="242" width="12" height="12" rx="2"/>
+<text x="42.0" y="252.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">État de la box</text>
+<text x="354.0" y="252.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="normal">120 → 60</text>
+<rect class="s4" x="400" y="242" width="12" height="12" rx="2"/>
+<text x="418.0" y="252.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Ports LAN</text>
+<text x="730.0" y="252.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="normal">60 → 30</text>
+<rect class="s5" x="24" y="264" width="12" height="12" rx="2"/>
+<text x="42.0" y="274.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Appareils, appels, Wi-Fi, disques</text>
+<text x="354.0" y="274.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="normal">34 → 34</text>
+</svg>
