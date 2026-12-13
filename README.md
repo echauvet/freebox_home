@@ -16,29 +16,38 @@
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.0">
+    <img src="https://img.shields.io/badge/version-3.2.0-2ea44f?style=for-the-badge"
+         alt="Version 3.2.0">
+  </a>
+</p>
+
+<p align="center">
   <img src="docs/images/highlights.svg" width="760"
        alt="Presence of devices pushed in real time; Freebox alarm with sensors and keyfobs; io-homecontrol and RTS shutters and camera streams; the router: connection, ports, disks, Wi-Fi and calls; self-healing: the box is rebooted when io-homecontrol hangs">
 </p>
 
-- **Real time**: the box pushes devices arriving and leaving its network.
-- **Gentle on the box**: one request at a time, each kind of data at its own
-  rate, about 600 requests an hour with an alarm, 64 % fewer than 2.0.0
-  ([Box endurance](#box-endurance)).
-- **Self-healing**: reboots the box when its io-homecontrol radio stops moving
-  the shutters, a known failure after a day or two (can be turned off).
-- **Translated**: English and French, following the language of Home Assistant.
+<table>
+<tr>
+<td><b>⚡ Real time</b><br>Devices arriving or leaving the network are pushed by the box.</td>
+<td><b>🛡️ Gentle on the box</b><br>One request at a time, about 600 requests/hour with an alarm.</td>
+</tr>
+<tr>
+<td><b>🔧 Self-healing</b><br>Reboots the box when io-homecontrol stops responding.</td>
+<td><b>🌍 Bilingual</b><br>English and French, matching Home Assistant.</td>
+</tr>
+</table>
 
-### What changed in 3.2.0
-
-- Removed disks, RAID arrays and LAN ports disappear from Home Assistant
-  instead of keeping stale entities.
-- New RAID arrays and LAN ports are added automatically.
-- A setup failure after connecting closes the API session cleanly.
+> [!TIP]
+> **New in 3.2.0:** removed devices no longer leave stale entities, new RAID
+> arrays and LAN ports are discovered automatically, and setup failures cleanly
+> close the API session.
 
 <p align="center">
   <a href="#supported-boxes">Supported boxes</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#configuration">Configuration</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#entities">Entities</a> ·
   <a href="#options">Options</a> ·
   <a href="#how-updates-work">How updates work</a> ·
@@ -46,6 +55,16 @@
   <a href="#examples">Examples</a> ·
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
+
+## Architecture
+
+<p align="center">
+  <img src="docs/images/architecture.svg" width="760"
+       alt="Architecture: Home Assistant, Freebox Home, one serialized API session, REST polling, WebSocket events, router state, change topics and entities">
+</p>
+
+The integration keeps one serialized API session, publishes only changed data,
+and lets every entity update without polling the box itself.
 
 ## Supported boxes
 
@@ -142,6 +161,11 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 | Device tracker | Devices connected to the Freebox network, and the router |
 | Sensor | Temperatures, fans, connection (state, rates, IPv4 and IPv6 addresses, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action |
 | Switch | Wi-Fi, boolean outputs of home automation devices |
+
+<p align="center">
+  <img src="docs/images/entity-map.svg" width="760"
+       alt="Entity map: router, Freebox Home, network and storage produce sensors, alarm, covers, cameras, trackers, LAN ports, disks and RAID entities">
+</p>
 
 <details>
 <summary><b>Naming, renaming and disabled entities</b></summary>

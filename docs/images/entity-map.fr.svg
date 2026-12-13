@@ -1,0 +1,91 @@
+<svg xml:lang="fr" xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" role="img" aria-labelledby="t8 t8d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t8">Carte des entités Freebox Home</title>
+<desc id="t8d">La Freebox Server fournit les données du routeur, de Freebox Home et du réseau ou du stockage. L'intégration les transforme en entités d'alarme, de volet, de caméra, de capteur, de bouton, d'interrupteur, de suivi et de port LAN.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="429" rx="8" class="surface"/>
+<text x="24.0" y="34.0" class="ink" font-size="17" text-anchor="start" font-weight="600">De la Freebox à Home Assistant</text>
+<text x="24.0" y="56.0" class="ink2" font-size="12.5" text-anchor="start" font-weight="normal">Une source de données, la bonne entité pour chaque fonctionnalité</text>
+<rect x="270" y="82" width="220" height="74" rx="14" class="good" stroke-width="1.6"/>
+<text x="380.0" y="112.0" class="ink" font-size="17" text-anchor="middle" font-weight="700">Freebox Server</text>
+<text x="380.0" y="135.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Routeur · Domotique · Réseau · Stockage</text>
+<rect x="24" y="194" width="150" height="58" rx="10" class="box" stroke-width="1.3"/>
+<rect x="24" y="194" width="150" height="7" rx="3" class="s1"/>
+<text x="99.0" y="231.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Routeur</text>
+<line x1="380" y1="156" x2="99.0" y2="194" class="edge" stroke-width="1.5"/>
+<polygon points="99.0,194 90.0,189 90.0,199" class="arrow"/>
+<rect x="205" y="194" width="150" height="58" rx="10" class="box" stroke-width="1.3"/>
+<rect x="205" y="194" width="150" height="7" rx="3" class="s2"/>
+<text x="280.0" y="231.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Freebox Home</text>
+<line x1="380" y1="156" x2="280.0" y2="194" class="edge" stroke-width="1.5"/>
+<polygon points="280.0,194 271.0,189 271.0,199" class="arrow"/>
+<rect x="386" y="194" width="150" height="58" rx="10" class="box" stroke-width="1.3"/>
+<rect x="386" y="194" width="150" height="7" rx="3" class="s3"/>
+<text x="461.0" y="231.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Réseau</text>
+<line x1="380" y1="156" x2="461.0" y2="194" class="edge" stroke-width="1.5"/>
+<polygon points="461.0,194 452.0,189 452.0,199" class="arrow"/>
+<rect x="567" y="194" width="169" height="58" rx="10" class="box" stroke-width="1.3"/>
+<rect x="567" y="194" width="169" height="7" rx="3" class="s4"/>
+<text x="651.5" y="231.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Stockage</text>
+<line x1="380" y1="156" x2="651.5" y2="194" class="edge" stroke-width="1.5"/>
+<polygon points="651.5,194 642.5,189 642.5,199" class="arrow"/>
+<rect x="24" y="292" width="150" height="88" rx="12" class="box" stroke-width="1.3"/>
+<rect x="24" y="292" width="150" height="7" rx="3" class="s1"/>
+<text x="99.0" y="331.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Capteurs</text>
+<text x="99.0" y="354.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">Débits · batterie · appels</text>
+<rect x="205" y="292" width="150" height="88" rx="12" class="box" stroke-width="1.3"/>
+<rect x="205" y="292" width="150" height="7" rx="3" class="s2"/>
+<text x="280.0" y="331.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Alarme et volets</text>
+<text x="280.0" y="354.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">Armer · bouger · arrêter</text>
+<rect x="386" y="292" width="150" height="88" rx="12" class="box" stroke-width="1.3"/>
+<rect x="386" y="292" width="150" height="7" rx="3" class="s3"/>
+<text x="461.0" y="331.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Caméras et suivis</text>
+<text x="461.0" y="354.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">Flux · présence</text>
+<rect x="567" y="292" width="169" height="88" rx="12" class="box" stroke-width="1.3"/>
+<rect x="567" y="292" width="169" height="7" rx="3" class="s4"/>
+<text x="651.5" y="331.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Ports et stockage</text>
+<text x="651.5" y="354.0" class="ink2" font-size="11" text-anchor="middle" font-weight="normal">Lien · trafic · RAID</text>
+<line x1="99" y1="252" x2="99" y2="292" class="edge" stroke-width="1.5"/>
+<polygon points="99,292 94,283 104,283" class="arrow"/>
+<line x1="280" y1="252" x2="280" y2="292" class="edge" stroke-width="1.5"/>
+<polygon points="280,292 275,283 285,283" class="arrow"/>
+<line x1="461" y1="252" x2="461" y2="292" class="edge" stroke-width="1.5"/>
+<polygon points="461,292 456,283 466,283" class="arrow"/>
+<line x1="651" y1="252" x2="651" y2="292" class="edge" stroke-width="1.5"/>
+<polygon points="651,292 646,283 656,283" class="arrow"/>
+</svg>

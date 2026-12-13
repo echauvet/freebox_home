@@ -16,31 +16,39 @@
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.0">
+    <img src="https://img.shields.io/badge/version-3.2.0-2ea44f?style=for-the-badge"
+         alt="Version 3.2.0">
+  </a>
+</p>
+
+<p align="center">
   <img src="docs/images/highlights.fr.svg" width="760"
        alt="Présence des appareils poussée en temps réel ; alarme Freebox avec détecteurs et télécommandes ; volets io-homecontrol et RTS, flux des caméras ; le routeur : connexion, ports, disques, Wi-Fi et appels ; autoréparation : la box est redémarrée quand io-homecontrol bloque">
 </p>
 
-- **Temps réel** : la box signale elle-même les appareils qui arrivent sur son
-  réseau ou le quittent.
-- **Douce avec la box** : une requête à la fois, chaque donnée à son rythme,
-  environ 600 requêtes par heure avec une alarme, 64 % de moins qu'en 2.0.0
-  ([Endurance de la box](#endurance-de-la-box)).
-- **Autoréparation** : redémarre la box quand sa radio io-homecontrol ne fait
-  plus bouger les volets, une panne connue après un ou deux jours (désactivable).
-- **Traduite** : français et anglais, selon la langue de Home Assistant.
+<table>
+<tr>
+<td><b>⚡ Temps réel</b><br>La box pousse les appareils qui arrivent ou quittent le réseau.</td>
+<td><b>🛡️ Douce avec la box</b><br>Une requête à la fois, environ 600 requêtes/heure avec une alarme.</td>
+</tr>
+<tr>
+<td><b>🔧 Autoréparation</b><br>Redémarre la box lorsque io-homecontrol ne répond plus.</td>
+<td><b>🌍 Bilingue</b><br>Français et anglais, selon la langue de Home Assistant.</td>
+</tr>
+</table>
 
-### Nouveautés de la 3.2.0
-
-- Les disques, RAID et ports LAN retirés de la Freebox disparaissent de Home
-  Assistant au lieu de conserver des entités obsolètes.
-- Les nouveaux RAID et ports LAN sont ajoutés automatiquement.
-- Une erreur de configuration après la connexion ferme proprement la session
-  API.
+> [!TIP]
+> **Nouveautés de la 3.2.0 :** les appareils retirés ne laissent plus
+> d'entités obsolètes, les nouveaux RAID et ports LAN sont détectés
+> automatiquement, et les erreurs de configuration ferment proprement la session
+> API.
 
 <p align="center">
   <a href="#box-compatibles">Box compatibles</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#configuration">Configuration</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#entités">Entités</a> ·
   <a href="#options">Options</a> ·
   <a href="#mises-à-jour-des-données">Mises à jour</a> ·
@@ -48,6 +56,16 @@
   <a href="#exemples">Exemples</a> ·
   <a href="#dépannage">Dépannage</a>
 </p>
+
+## Architecture
+
+<p align="center">
+  <img src="docs/images/architecture.fr.svg" width="760"
+       alt="Architecture : Home Assistant, Freebox Home, une session API sérialisée, interrogations REST, événements WebSocket, état du routeur, topics de changement et entités">
+</p>
+
+L'intégration conserve une seule session API sérialisée, publie uniquement les
+données modifiées et évite aux entités d'interroger directement la box.
 
 ## Box compatibles
 
@@ -144,6 +162,11 @@ git clone https://github.com/echauvet/freebox_home.git config/custom_components/
 | Suivi d'appareil | Appareils connectés au réseau de la Freebox, et le routeur |
 | Capteur | Températures, ventilateurs, connexion (état, débits, adresses IPv4 et IPv6, bande passante de la ligne), débit et trafic des ports LAN, appels manqués, espace libre des disques, niveaux de batterie, dernière action des télécommandes |
 | Interrupteur | Wi-Fi, sorties tout-ou-rien des équipements domotiques |
+
+<p align="center">
+  <img src="docs/images/entity-map.fr.svg" width="760"
+       alt="Carte des entités : routeur, Freebox Home, réseau et stockage produisent des capteurs, l'alarme, les volets, les caméras, les suivis, les ports LAN, les disques et les RAID">
+</p>
 
 <details>
 <summary><b>Noms, renommage et entités désactivées</b></summary>

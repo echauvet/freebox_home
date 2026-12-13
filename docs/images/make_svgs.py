@@ -638,6 +638,165 @@ st.append("</svg>")
 (OUT / "setup-steps.svg").write_text("\n".join(st) + "\n", encoding="utf-8")
 
 
+# ---------------------------------------------------------- architecture diagrams
+architecture = svg_open(
+    760,
+    360,
+    "t7",
+    "Freebox Home architecture",
+    "Home Assistant uses the Freebox Home integration, which keeps one serialized "
+    "API session. REST polling and WebSocket events update one router state; "
+    "change topics then update only the affected entities.",
+)
+architecture += [
+    text(24, 34, "One session, one state, only what changed", size=17, weight="600"),
+    text(
+        24,
+        56,
+        "REST and WebSocket data converge before reaching Home Assistant",
+        cls="ink2",
+        size=12.5,
+    ),
+]
+
+arch_boxes = [
+    (24, 96, 150, 88, "Home Assistant", "Entities and services", "s1"),
+    (216, 96, 150, 88, "Freebox Home", "Integration", "s2"),
+    (408, 96, 150, 88, "Freebox API", "Serialized session", "s3"),
+    (600, 96, 136, 88, "Freebox Server", "REST + WebSocket", "s4"),
+]
+for x, y, w, h, title, subtitle, cls in arch_boxes:
+    architecture.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" class="box" '
+        'stroke-width="1.4"/>'
+    )
+    architecture.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="8" rx="4" class="{cls}"/>'
+    )
+    architecture.append(
+        text(x + w / 2, y + 43, title, size=14, anchor="middle", weight="600")
+    )
+    architecture.append(
+        text(x + w / 2, y + 65, subtitle, cls="ink2", size=11.5, anchor="middle")
+    )
+
+architecture += arrow(174, 140, 216, 140, "commands")
+architecture += arrow(366, 140, 408, 140, "API calls")
+architecture += arrow(558, 140, 600, 140, "data")
+
+for x, y, w, h, title, subtitle, cls in [
+    (216, 226, 150, 88, "Router state", "Latest values", "s3"),
+    (408, 226, 150, 88, "Change topics", "Only changed data", "s1"),
+    (600, 226, 136, 88, "Entities", "Write state", "s5"),
+]:
+    architecture.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" class="box" '
+        'stroke-width="1.4"/>'
+    )
+    architecture.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="8" rx="4" class="{cls}"/>'
+    )
+    architecture.append(
+        text(x + w / 2, y + 43, title, size=14, anchor="middle", weight="600")
+    )
+    architecture.append(
+        text(x + w / 2, y + 65, subtitle, cls="ink2", size=11.5, anchor="middle")
+    )
+
+architecture += arrow(483, 184, 483, 226, "snapshot")
+architecture += arrow(366, 270, 408, 270, "publish")
+architecture += arrow(558, 270, 600, 270, "notify")
+architecture += arrow(668, 226, 99, 184, "state")
+architecture.append("</svg>")
+(OUT / "architecture.svg").write_text("\n".join(architecture) + "\n", encoding="utf-8")
+
+
+entity_map = svg_open(
+    760,
+    430,
+    "t8",
+    "Freebox Home entity map",
+    "The Freebox Server provides router, Freebox Home and network or storage "
+    "data. The integration turns them into alarm, cover, camera, sensor, "
+    "button, switch, tracker and LAN port entities.",
+)
+entity_map += [
+    text(24, 34, "From the Freebox to Home Assistant", size=17, weight="600"),
+    text(
+        24,
+        56,
+        "One source of data, the right entity for every capability",
+        cls="ink2",
+        size=12.5,
+    ),
+]
+
+entity_map.append(
+    '<rect x="270" y="82" width="220" height="74" rx="14" class="good" '
+    'stroke-width="1.6"/>'
+)
+entity_map.append(
+    text(380, 112, "Freebox Server", size=17, anchor="middle", weight="700")
+)
+entity_map.append(
+    text(
+        380,
+        135,
+        "Router · Home · Network · Storage",
+        cls="ink2",
+        size=12,
+        anchor="middle",
+    )
+)
+
+sources = [
+    (24, 194, 150, 58, "Router", "s1"),
+    (205, 194, 150, 58, "Freebox Home", "s2"),
+    (386, 194, 150, 58, "Network", "s3"),
+    (567, 194, 169, 58, "Storage", "s4"),
+]
+for x, y, w, h, label, cls in sources:
+    entity_map.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" class="box" '
+        'stroke-width="1.3"/>'
+    )
+    entity_map.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="7" rx="3" class="{cls}"/>'
+    )
+    entity_map.append(
+        text(x + w / 2, y + 37, label, size=13, anchor="middle", weight="600")
+    )
+    entity_map += arrow(380, 156, x + w / 2, y)
+
+groups = [
+    (24, 292, 150, 88, "Sensors", "Rates · battery · calls", "s1"),
+    (205, 292, 150, 88, "Alarm &amp; covers", "Arm · move · stop", "s2"),
+    (386, 292, 150, 88, "Cameras &amp; trackers", "Stream · presence", "s3"),
+    (567, 292, 169, 88, "Ports &amp; storage", "Link · traffic · RAID", "s4"),
+]
+for x, y, w, h, title, subtitle, cls in groups:
+    entity_map.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" class="box" '
+        'stroke-width="1.3"/>'
+    )
+    entity_map.append(
+        f'<rect x="{x}" y="{y}" width="{w}" height="7" rx="3" class="{cls}"/>'
+    )
+    entity_map.append(
+        text(x + w / 2, y + 39, title, size=13, anchor="middle", weight="600")
+    )
+    entity_map.append(
+        text(x + w / 2, y + 62, subtitle, cls="ink2", size=11, anchor="middle")
+    )
+
+entity_map += arrow(99, 252, 99, 292)
+entity_map += arrow(280, 252, 280, 292)
+entity_map += arrow(461, 252, 461, 292)
+entity_map += arrow(651, 252, 651, 292)
+entity_map.append("</svg>")
+(OUT / "entity-map.svg").write_text("\n".join(entity_map) + "\n", encoding="utf-8")
+
+
 # ---------------------------------------------------------------------- French
 # README.fr.md shows the same images in French: each English text is replaced
 # as a whole, and a text that is no longer drawn fails here instead of staying
@@ -686,6 +845,57 @@ FR: dict[str, dict[str, str]] = {
         "Grant permissions": "Donner les droits",
         "Freebox OS → Access": "Freebox OS → Gestion des",
         "management → Applications": "accès → Applications",
+    },
+    "architecture": {
+        "Freebox Home architecture": "Architecture de Freebox Home",
+        "One session, one state, only what changed": (
+            "Une session, un état, seulement ce qui change"
+        ),
+        "REST and WebSocket data converge before reaching Home Assistant": (
+            "Les données REST et WebSocket convergent avant Home Assistant"
+        ),
+        "Home Assistant": "Home Assistant",
+        "Entities and services": "Entités et services",
+        "Freebox Home": "Freebox Home",
+        "Integration": "Intégration",
+        "Freebox API": "API Freebox",
+        "Serialized session": "Session sérialisée",
+        "Freebox Server": "Freebox Server",
+        "REST + WebSocket": "REST + WebSocket",
+        "Router state": "État du routeur",
+        "Latest values": "Dernières valeurs",
+        "Change topics": "Topics de changement",
+        "Only changed data": "Seulement les données modifiées",
+        "Entities": "Entités",
+        "Write state": "Écrire l'état",
+        "commands": "commandes",
+        "API calls": "appels API",
+        "data": "données",
+        "snapshot": "instantané",
+        "publish": "publier",
+        "notify": "notifier",
+        "state": "état",
+    },
+    "entity-map": {
+        "Freebox Home entity map": "Carte des entités Freebox Home",
+        "From the Freebox to Home Assistant": "De la Freebox à Home Assistant",
+        "One source of data, the right entity for every capability": (
+            "Une source de données, la bonne entité pour chaque fonctionnalité"
+        ),
+        "Freebox Server": "Freebox Server",
+        "Router · Home · Network · Storage": "Routeur · Domotique · Réseau · Stockage",
+        "Router": "Routeur",
+        "Freebox Home": "Freebox Home",
+        "Network": "Réseau",
+        "Storage": "Stockage",
+        "Sensors": "Capteurs",
+        "Rates · battery · calls": "Débits · batterie · appels",
+        "Alarm &amp; covers": "Alarme et volets",
+        "Arm · move · stop": "Armer · bouger · arrêter",
+        "Cameras &amp; trackers": "Caméras et suivis",
+        "Stream · presence": "Flux · présence",
+        "Ports &amp; storage": "Ports et stockage",
+        "Link · traffic · RAID": "Lien · trafic · RAID",
     },
     "update-flow": {
         "How Home Assistant and the Freebox exchange data": (
@@ -773,6 +983,14 @@ FR_DESC = {
     "setup-steps": "1. Ajouter Freebox Home dans Paramètres, Appareils et services. "
     "2. Accepter la demande sur l'écran du Freebox Server ou dans l'app Freebox "
     "Connect. 3. Donner les droits dans Freebox OS, Gestion des accès, Applications.",
+    "architecture": "Home Assistant utilise l'intégration Freebox Home, qui conserve "
+    "une seule session API sérialisée. Les interrogations REST et les événements "
+    "WebSocket mettent à jour un état central ; les topics de changement actualisent "
+    "ensuite uniquement les entités concernées.",
+    "entity-map": "La Freebox Server fournit les données du routeur, de Freebox Home "
+    "et du réseau ou du stockage. L'intégration les transforme en entités d'alarme, "
+    "de volet, de caméra, de capteur, de bouton, d'interrupteur, de suivi et de port "
+    "LAN.",
     "update-flow": "La Freebox pousse la présence des appareils et, quand elle les "
     "propose, les événements domotiques par un seul WebSocket. Le reste est demandé "
     "une requête à la fois : alarme et capteurs toutes les 10 s, état de l'alarme "

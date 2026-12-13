@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" role="img" aria-labelledby="t7 t7d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t7">Freebox Home architecture</title>
+<desc id="t7d">Home Assistant uses the Freebox Home integration, which keeps one serialized API session. REST polling and WebSocket events update one router state; change topics then update only the affected entities.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="359" rx="8" class="surface"/>
+<text x="24.0" y="34.0" class="ink" font-size="17" text-anchor="start" font-weight="600">One session, one state, only what changed</text>
+<text x="24.0" y="56.0" class="ink2" font-size="12.5" text-anchor="start" font-weight="normal">REST and WebSocket data converge before reaching Home Assistant</text>
+<rect x="24" y="96" width="150" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="24" y="96" width="150" height="8" rx="4" class="s1"/>
+<text x="99.0" y="139.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Home Assistant</text>
+<text x="99.0" y="161.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Entities and services</text>
+<rect x="216" y="96" width="150" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="216" y="96" width="150" height="8" rx="4" class="s2"/>
+<text x="291.0" y="139.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Freebox Home</text>
+<text x="291.0" y="161.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Integration</text>
+<rect x="408" y="96" width="150" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="408" y="96" width="150" height="8" rx="4" class="s3"/>
+<text x="483.0" y="139.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Freebox API</text>
+<text x="483.0" y="161.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Serialized session</text>
+<rect x="600" y="96" width="136" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="600" y="96" width="136" height="8" rx="4" class="s4"/>
+<text x="668.0" y="139.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Freebox Server</text>
+<text x="668.0" y="161.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">REST + WebSocket</text>
+<line x1="174" y1="140" x2="216" y2="140" class="edge" stroke-width="1.5"/>
+<text x="195.0" y="132.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">commands</text>
+<polygon points="216,140 207,135 207,145" class="arrow"/>
+<line x1="366" y1="140" x2="408" y2="140" class="edge" stroke-width="1.5"/>
+<text x="387.0" y="132.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">API calls</text>
+<polygon points="408,140 399,135 399,145" class="arrow"/>
+<line x1="558" y1="140" x2="600" y2="140" class="edge" stroke-width="1.5"/>
+<text x="579.0" y="132.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">data</text>
+<polygon points="600,140 591,135 591,145" class="arrow"/>
+<rect x="216" y="226" width="150" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="216" y="226" width="150" height="8" rx="4" class="s3"/>
+<text x="291.0" y="269.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Router state</text>
+<text x="291.0" y="291.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Latest values</text>
+<rect x="408" y="226" width="150" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="408" y="226" width="150" height="8" rx="4" class="s1"/>
+<text x="483.0" y="269.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Change topics</text>
+<text x="483.0" y="291.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Only changed data</text>
+<rect x="600" y="226" width="136" height="88" rx="12" class="box" stroke-width="1.4"/>
+<rect x="600" y="226" width="136" height="8" rx="4" class="s5"/>
+<text x="668.0" y="269.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Entities</text>
+<text x="668.0" y="291.0" class="ink2" font-size="11.5" text-anchor="middle" font-weight="normal">Write state</text>
+<line x1="483" y1="184" x2="483" y2="226" class="edge" stroke-width="1.5"/>
+<text x="493.0" y="210.0" class="ink2" font-size="12" text-anchor="start" font-weight="600">snapshot</text>
+<polygon points="483,226 478,217 488,217" class="arrow"/>
+<line x1="366" y1="270" x2="408" y2="270" class="edge" stroke-width="1.5"/>
+<text x="387.0" y="262.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">publish</text>
+<polygon points="408,270 399,265 399,275" class="arrow"/>
+<line x1="558" y1="270" x2="600" y2="270" class="edge" stroke-width="1.5"/>
+<text x="579.0" y="262.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">notify</text>
+<polygon points="600,270 591,265 591,275" class="arrow"/>
+<line x1="668" y1="226" x2="99" y2="184" class="edge" stroke-width="1.5"/>
+<text x="383.5" y="218.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">state</text>
+<polygon points="99,184 90,179 90,189" class="arrow"/>
+</svg>
