@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" role="img" aria-labelledby="t3 d3" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t3">How Home Assistant and the Freebox exchange data</title>
+<desc id="d3">The Freebox pushes device presence and, when it offers them, home automation events over one WebSocket. Everything else is polled through one queue, one request at a time: alarm and sensors every 10 s, alarm state every 30 s, box state and LAN ports every 2 min, missed calls and Wi-Fi every 5 min, the full device list every 10 min as a safety net, disks every 30 min. After a command, the device is followed every 3 s for up to 60 s.</desc>
+
+<style>
+  svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
+  .surface { fill: #ffffff; stroke: #d0d7de; }
+  .ink { fill: #191919; }
+  .ink2 { fill: #666666; }
+  .grid { stroke: #e6e6e6; }
+  .s1 { fill: #257de0; } .s2 { fill: #f47230; } .s3 { fill: #00b894; }
+  .s4 { fill: #f2a600; } .s5 { fill: #ee7fac; }
+  .gap { stroke: #ffffff; }
+  .box { fill: #f6f8fa; stroke: #8c959f; }
+  .edge { stroke: #8c959f; fill: none; }
+  .arrow { fill: #8c959f; }
+  .good { fill: #e8f7ea; stroke: #0aac23; }
+  .serious { fill: #fdeee6; stroke: #f18a59; }
+  .warn { fill: #fff6e0; stroke: #f2a600; }
+  .icon { stroke: #257de0; fill: none; }
+  .dot { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #191919; stroke: #3d444d; }
+    .ink { fill: #efefef; }
+    .ink2 { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .s1 { fill: #338ced; } .s2 { fill: #e76624; } .s3 { fill: #00a888; }
+    .s4 { fill: #d28e05; } .s5 { fill: #e24d8b; }
+    .gap { stroke: #191919; }
+    .box { fill: #22272e; stroke: #768390; }
+    .edge { stroke: #768390; }
+    .arrow { fill: #768390; }
+    .good { fill: #13301a; stroke: #0aac23; }
+    .serious { fill: #3a2116; stroke: #f18a59; }
+    .warn { fill: #3a2e10; stroke: #d28e05; }
+    .icon { stroke: #338ced; }
+    .dot { fill: #338ced; }
+  }
+</style>
+
+<rect x="0.5" y="0.5" width="759" height="419" rx="8" class="surface"/>
+<text x="24.0" y="34.0" class="ink" font-size="17" text-anchor="start" font-weight="600">How updates reach Home Assistant</text>
+<text x="24.0" y="56.0" class="ink2" font-size="12.5" text-anchor="start" font-weight="normal">Pushed when the box offers it, otherwise polled at its own rate, never in a burst</text>
+<rect x="24" y="84" width="150" height="300" rx="8" class="box" stroke-width="1.5"/>
+<text x="99.0" y="221.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Home Assistant</text>
+<text x="99.0" y="239.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">entities updated</text>
+<text x="99.0" y="257.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">only on change</text>
+<rect x="586" y="84" width="150" height="300" rx="8" class="box" stroke-width="1.5"/>
+<text x="661.0" y="230.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Freebox</text>
+<text x="661.0" y="248.0" class="ink" font-size="13" text-anchor="middle" font-weight="normal">server</text>
+<line x1="586" y1="118" x2="178" y2="118" class="edge" stroke-width="1.5"/>
+<polygon points="174,118 183,113 183,123" class="arrow"/>
+<text x="380.0" y="108.0" class="ink" font-size="13" text-anchor="middle" font-weight="600">Pushed over one WebSocket</text>
+<text x="380.0" y="138.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">device presence, home events when offered</text>
+<rect x="200" y="162" width="360" height="178" rx="8" class="box" stroke-width="1.5"/>
+<text x="214.0" y="184.0" class="ink" font-size="13" text-anchor="start" font-weight="600">Polled, one request at a time</text>
+<text x="214.0" y="210.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Alarm, sensors, keyfobs</text>
+<text x="546.0" y="210.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">10 s</text>
+<text x="214.0" y="234.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Alarm state</text>
+<text x="546.0" y="234.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">30 s</text>
+<text x="214.0" y="258.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Box state, LAN ports</text>
+<text x="546.0" y="258.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">2 min</text>
+<text x="214.0" y="282.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Missed calls, Wi-Fi</text>
+<text x="546.0" y="282.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">5 min</text>
+<text x="214.0" y="306.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Connected devices (safety net)</text>
+<text x="546.0" y="306.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">10 min</text>
+<text x="214.0" y="330.0" class="ink" font-size="12.5" text-anchor="start" font-weight="normal">Disks</text>
+<text x="546.0" y="330.0" class="ink2" font-size="12.5" text-anchor="end" font-weight="600">30 min</text>
+<line x1="560" y1="251.0" x2="586" y2="251.0" class="edge" stroke-width="1.5"/>
+<polygon points="586,251.0 577,246.0 577,256.0" class="arrow"/>
+<line x1="200" y1="269.0" x2="178" y2="269.0" class="edge" stroke-width="1.5"/>
+<polygon points="174,269.0 183,264.0 183,274.0" class="arrow"/>
+<line x1="174" y1="233.0" x2="200" y2="233.0" class="edge" stroke-width="1.5"/>
+<polygon points="200,233.0 191,228.0 191,238.0" class="arrow"/>
+<text x="380.0" y="366.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">After a command: the device is followed</text>
+<text x="380.0" y="383.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">every 3 s, for up to 60 s</text>
+</svg>

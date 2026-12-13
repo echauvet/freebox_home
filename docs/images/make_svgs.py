@@ -29,6 +29,8 @@ STYLE = f"""
   .good {{ fill: #e8f7ea; stroke: #0aac23; }}
   .serious {{ fill: #fdeee6; stroke: #f18a59; }}
   .warn {{ fill: #fff6e0; stroke: #f2a600; }}
+  .icon {{ stroke: #257de0; fill: none; }}
+  .dot {{ fill: #257de0; }}
   @media (prefers-color-scheme: dark) {{
     .surface {{ fill: #191919; stroke: #3d444d; }}
     .ink {{ fill: #efefef; }}
@@ -43,6 +45,8 @@ STYLE = f"""
     .good {{ fill: #13301a; stroke: #0aac23; }}
     .serious {{ fill: #3a2116; stroke: #f18a59; }}
     .warn {{ fill: #3a2e10; stroke: #d28e05; }}
+    .icon {{ stroke: #338ced; }}
+    .dot {{ fill: #338ced; }}
   }}
 </style>
 """
@@ -76,11 +80,11 @@ SEGMENTS = [
 ]
 ROWS = [
     ("2.0.0", [720, 720, 120, 60, 34]),
-    ("2.1.0", [360, 120, 60, 30, 34]),
+    ("3.0.0", [360, 120, 60, 30, 34]),  # unchanged since 2.1.0
 ]
 
 W, H = 760, 300
-x0, plot_w, vmax = 80, 540, 1700
+x0, plot_w, vmax = 80, 520, 1700
 scale = plot_w / vmax
 bar_h, row_gap, top = 34, 26, 84
 
@@ -90,15 +94,16 @@ parts = [
     '<title id="t">Requests sent to the Freebox per hour</title>',
     '<desc id="d">Version 2.0.0: 1,654 requests an hour (home automation list '
     "720, alarm detail 720, box state 120, LAN ports 60, devices, calls, Wi-Fi "
-    "and disks 34). Version 2.1.0: 604 an hour (360, 120, 60, 30, 34), "
-    "64 % fewer.</desc>",
+    "and disks 34). Version 3.0.0, as since 2.1.0: 604 an hour (360, 120, 60, "
+    "30, 34), 64 % fewer.</desc>",
     STYLE,
     f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" class="surface"/>',
     text(24, 34, "Requests sent to the box per hour", size=17, weight="600"),
     text(
         24,
         56,
-        "Alarm with sensors, default options, device presence pushed by the box",
+        "Alarm with sensors, default options, device presence pushed by the box;"
+        " 3.0.0 sends the same as 2.1.0",
         cls="ink2",
         size=12.5,
     ),
@@ -151,7 +156,7 @@ for i, (label, values) in enumerate(ROWS):
                 f'y2="{y + bar_h}" stroke-width="2"/>'
             )
         x += w
-    note = f"{total:,}" if i == 0 else f"{total:,}  (−64 %)"
+    note = f"{total:,}" if i == 0 else f"{total:,}  (−64 % vs 2.0.0)"
     parts.append(text(x + 10, y + bar_h / 2 + 5, note, size=14, weight="600"))
 
 # Legend, with both values: identity never relies on color alone
@@ -310,3 +315,322 @@ for k, (question, branch, outcome, cls) in enumerate(checks):
         )
 p.append("</svg>")
 (OUT / "io-homecontrol-watchdog.svg").write_text("\n".join(p) + "\n", encoding="utf-8")
+
+
+def left_arrow(x1: float, x2: float, y: float) -> list[str]:
+    """A horizontal arrow pointing left, from x1 to x2 (x2 < x1)."""
+    tri = f"{x2},{y} {x2 + 9},{y - 5} {x2 + 9},{y + 5}"
+    return [
+        f'<line x1="{x1}" y1="{y}" x2="{x2 + 4}" y2="{y}" class="edge" stroke-width="1.5"/>',
+        f'<polygon points="{tri}" class="arrow"/>',
+    ]
+
+
+# ------------------------------------------------------------- update flow
+# What the box pushes and what is polled, one request at a time.
+W3, H3 = 760, 420
+LANES = [
+    ("Alarm, sensors, keyfobs", "10 s"),
+    ("Alarm state", "30 s"),
+    ("Box state, LAN ports", "2 min"),
+    ("Missed calls, Wi-Fi", "5 min"),
+    ("Connected devices (safety net)", "10 min"),
+    ("Disks", "30 min"),
+]
+q = [
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{W3}" height="{H3}" '
+    f'viewBox="0 0 {W3} {H3}" role="img" aria-labelledby="t3 d3" font-family="{FONT}">',
+    '<title id="t3">How Home Assistant and the Freebox exchange data</title>',
+    '<desc id="d3">The Freebox pushes device presence and, when it offers them, '
+    "home automation events over one WebSocket. Everything else is polled through "
+    "one queue, one request at a time: alarm and sensors every 10 s, alarm state "
+    "every 30 s, box state and LAN ports every 2 min, missed calls and Wi-Fi every "
+    "5 min, the full device list every 10 min as a safety net, disks every 30 min. "
+    "After a command, the device is followed every 3 s for up to 60 s.</desc>",
+    STYLE,
+    f'<rect x="0.5" y="0.5" width="{W3 - 1}" height="{H3 - 1}" rx="8" class="surface"/>',
+    text(24, 34, "How updates reach Home Assistant", size=17, weight="600"),
+    text(
+        24,
+        56,
+        "Pushed when the box offers it, otherwise polled at its own rate, never in a burst",
+        cls="ink2",
+        size=12.5,
+    ),
+]
+top3, side_w, side_h = 84, 150, 300
+q += node(
+    24, top3, side_w, side_h, ["Home Assistant", "entities updated", "only on change"]
+)
+q += node(W3 - 24 - side_w, top3, side_w, side_h, ["Freebox", "server"])
+mid_l, mid_r = 24 + side_w, W3 - 24 - side_w
+# Pushed
+q += left_arrow(mid_r, mid_l, top3 + 34)
+q.append(
+    text(
+        (mid_l + mid_r) / 2,
+        top3 + 24,
+        "Pushed over one WebSocket",
+        size=13,
+        anchor="middle",
+        weight="600",
+    )
+)
+q.append(
+    text(
+        (mid_l + mid_r) / 2,
+        top3 + 54,
+        "device presence, home events when offered",
+        cls="ink2",
+        size=12,
+        anchor="middle",
+    )
+)
+# Polled queue
+qx, qy, qw = mid_l + 26, top3 + 78, mid_r - mid_l - 52
+qh = 34 + 24 * len(LANES)
+q.append(
+    f'<rect x="{qx}" y="{qy}" width="{qw}" height="{qh}" rx="8" class="box" '
+    'stroke-width="1.5"/>'
+)
+q.append(text(qx + 14, qy + 22, "Polled, one request at a time", size=13, weight="600"))
+for k, (name, every) in enumerate(LANES):
+    ly = qy + 48 + 24 * k
+    q.append(text(qx + 14, ly, name, size=12.5))
+    q.append(
+        text(qx + qw - 14, ly, every, cls="ink2", size=12.5, anchor="end", weight="600")
+    )
+q += arrow(qx + qw, qy + qh / 2, mid_r, qy + qh / 2)
+q += left_arrow(qx, mid_l, qy + qh / 2 + 18)
+q += arrow(mid_l, qy + qh / 2 - 18, qx, qy + qh / 2 - 18)
+# Follow-up after a command
+fy = qy + qh + 26
+q.append(
+    text(
+        (mid_l + mid_r) / 2,
+        fy,
+        "After a command: the device is followed",
+        cls="ink2",
+        size=12,
+        anchor="middle",
+    )
+)
+q.append(
+    text(
+        (mid_l + mid_r) / 2,
+        fy + 17,
+        "every 3 s, for up to 60 s",
+        cls="ink2",
+        size=12,
+        anchor="middle",
+    )
+)
+q.append("</svg>")
+(OUT / "update-flow.svg").write_text("\n".join(q) + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------- supported boxes
+# Drawn here (no photo or logo of Free): one card per box, with what tells it
+# apart and what the integration offers on it.
+BOXES = [
+    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True),
+    ("Freebox Delta", "2018", "fbxgw7-r1", ["Devialet player"], True),
+    ("Freebox Pop", "2020", "fbxgw8-r1", ["Android TV player"], False),
+    ("Freebox Revolution", "2010", "fbxgw-r…", ["Starck design"], False),
+]
+W4, H4 = 760, 300
+cw, gap4 = 170, 16
+c = [
+    f'<svg xmlns="http://www.w3.org/2000/svg" width="{W4}" height="{H4}" '
+    f'viewBox="0 0 {W4} {H4}" role="img" aria-labelledby="t4 d4" font-family="{FONT}">',
+    '<title id="t4">Supported Freebox servers</title>',
+    '<desc id="d4">Freebox Ultra (2024, model fbxgw9) and Freebox Delta (2018, '
+    "fbxgw7): router, network, storage and Freebox Home. Freebox Pop (2020, "
+    "fbxgw8) and Freebox Revolution (2010, fbxgw-r): router, network and storage, "
+    "no home automation.</desc>",
+    STYLE,
+    f'<rect x="0.5" y="0.5" width="{W4 - 1}" height="{H4 - 1}" rx="8" class="surface"/>',
+    text(24, 34, "Supported Freebox servers", size=17, weight="600"),
+    text(
+        24,
+        56,
+        "The name shown in Freebox OS, the Freebox app and Home Assistant",
+        cls="ink2",
+        size=12.5,
+    ),
+]
+for k, (name, year, model, hints, home) in enumerate(BOXES):
+    bx = 24 + k * (cw + gap4)
+    by = 76
+    c.append(
+        f'<rect x="{bx}" y="{by}" width="{cw}" height="200" rx="10" class="box" '
+        'stroke-width="1.5"/>'
+    )
+    # Generic server glyph: a box with a status light
+    gx, gy = bx + cw / 2 - 28, by + 16
+    c.append(
+        f'<rect x="{gx}" y="{gy}" width="56" height="30" rx="5" class="edge" '
+        'stroke-width="1.5"/>'
+    )
+    c.append(f'<circle cx="{gx + 44}" cy="{gy + 15}" r="3" class="s3"/>')
+    c.append(
+        f'<line x1="{gx + 10}" y1="{gy + 15}" x2="{gx + 32}" y2="{gy + 15}" '
+        'class="edge" stroke-width="1.5"/>'
+    )
+    c.append(text(bx + cw / 2, by + 72, name, size=14, anchor="middle", weight="600"))
+    c.append(
+        text(
+            bx + cw / 2,
+            by + 92,
+            f"{year} · {model}",
+            cls="ink2",
+            size=12,
+            anchor="middle",
+        )
+    )
+    for h, hint in enumerate(hints):
+        c.append(
+            text(
+                bx + cw / 2,
+                by + 112 + 16 * h,
+                hint,
+                cls="ink2",
+                size=12,
+                anchor="middle",
+            )
+        )
+    rows = [("Router, network, storage", True), ("Freebox Home", home)]
+    for r, (label, ok) in enumerate(rows):
+        ry = by + 148 + 24 * r
+        cls = "good" if ok else "box"
+        c.append(
+            f'<rect x="{bx + 12}" y="{ry - 15}" width="{cw - 24}" height="21" '
+            f'rx="10" class="{cls}" stroke-width="1"/>'
+        )
+        shown = f"✓ {label}" if ok else f"No {label}"
+        c.append(text(bx + cw / 2, ry, shown, size=11.5, anchor="middle"))
+c.append("</svg>")
+(OUT / "supported-boxes.svg").write_text("\n".join(c) + "\n", encoding="utf-8")
+
+
+def svg_open(w: int, h: int, tid: str, title: str, desc: str) -> list[str]:
+    """Start of an SVG on its themed surface."""
+    return [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}" role="img" aria-labelledby="{tid} {tid}d" '
+        f'font-family="{FONT}">',
+        f'<title id="{tid}">{title}</title>',
+        f'<desc id="{tid}d">{desc}</desc>',
+        STYLE,
+        f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="8" class="surface"/>',
+    ]
+
+
+def icon(kind: str, cx: float, cy: float) -> list[str]:
+    """A line icon about 40 px wide, centred on (cx, cy)."""
+    a = 'class="icon" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
+    if kind == "presence":  # signal arcs over a dot
+        return [
+            f'<path {a} d="M{cx - 18},{cy - 4} a26,26 0 0 1 36,0"/>',
+            f'<path {a} d="M{cx - 11},{cy + 3} a16,16 0 0 1 22,0"/>',
+            f'<circle cx="{cx}" cy="{cy + 11}" r="3.5" class="dot"/>',
+        ]
+    if kind == "alarm":  # shield with a check
+        return [
+            f'<path {a} d="M{cx},{cy - 18} l15,6 v9 c0,10 -7,17 -15,21 '
+            f'c-8,-4 -15,-11 -15,-21 v-9 z"/>',
+            f'<path {a} d="M{cx - 7},{cy} l5,5 l9,-10"/>',
+        ]
+    if kind == "shutter":  # window with slats, half closed
+        out = [f'<rect {a} x="{cx - 17}" y="{cy - 18}" width="34" height="36" rx="3"/>']
+        out += [
+            f'<line {a} x1="{cx - 17}" y1="{cy - 18 + 6 * k}" x2="{cx + 17}" '
+            f'y2="{cy - 18 + 6 * k}"/>'
+            for k in range(1, 4)
+        ]
+        return out
+    if kind == "router":  # box with rising bars
+        return [
+            f'<rect {a} x="{cx - 19}" y="{cy + 4}" width="38" height="14" rx="3"/>',
+            f'<circle cx="{cx + 11}" cy="{cy + 11}" r="2.5" class="dot"/>',
+            f'<line {a} x1="{cx - 10}" y1="{cy - 2}" x2="{cx - 10}" y2="{cy - 8}"/>',
+            f'<line {a} x1="{cx}" y1="{cy - 2}" x2="{cx}" y2="{cy - 14}"/>',
+            f'<line {a} x1="{cx + 10}" y1="{cy - 2}" x2="{cx + 10}" y2="{cy - 20}"/>',
+        ]
+    # heal: circular arrow around a heart beat
+    return [
+        f'<path {a} d="M{cx + 16},{cy - 6} a17,17 0 1 0 1,12"/>',
+        f'<path {a} d="M{cx + 18},{cy - 17} v11 h-11"/>',
+        f'<path {a} d="M{cx - 10},{cy + 1} h5 l3,-6 l4,11 l3,-5 h5"/>',
+    ]
+
+
+# ------------------------------------------------------------------ highlights
+TILES = [
+    ("presence", "Presence", ["Devices pushed", "in real time"]),
+    ("alarm", "Alarm", ["Arm, disarm,", "sensors, keyfobs"]),
+    ("shutter", "Shutters, cameras", ["io-homecontrol, RTS,", "streams"]),
+    ("router", "Router", ["Connection, ports,", "disks, Wi-Fi, calls"]),
+    ("heal", "Self-healing", ["Reboots the box when", "io-homecontrol hangs"]),
+]
+W5, H5, tw, tg = 760, 176, 136, 10
+h5 = svg_open(
+    W5,
+    H5,
+    "t5",
+    "What Freebox Home brings to Home Assistant",
+    "Presence of devices pushed in real time; the Freebox alarm with its sensors "
+    "and keyfobs; io-homecontrol and RTS shutters and camera streams; the router: "
+    "connection, ports, disks, Wi-Fi and calls; and a box rebooted on its own when "
+    "io-homecontrol hangs.",
+)
+for k, (kind, title, lines) in enumerate(TILES):
+    tx = 20 + k * (tw + tg)
+    h5.append(
+        f'<rect x="{tx}" y="18" width="{tw}" height="{H5 - 36}" rx="10" class="box" '
+        'stroke-width="1.2"/>'
+    )
+    h5 += icon(kind, tx + tw / 2, 58)
+    h5.append(text(tx + tw / 2, 106, title, size=14, anchor="middle", weight="600"))
+    for n, line in enumerate(lines):
+        h5.append(
+            text(tx + tw / 2, 126 + 16 * n, line, cls="ink2", size=12, anchor="middle")
+        )
+h5.append("</svg>")
+(OUT / "highlights.svg").write_text("\n".join(h5) + "\n", encoding="utf-8")
+
+
+# ----------------------------------------------------------------- setup steps
+STEPS = [
+    ("Add the integration", ["Settings → Devices &amp; services", "→ Freebox Home"]),
+    ("Accept on the box", ["Front panel of the Server,", "or the Freebox Connect app"]),
+    ("Grant permissions", ["Freebox OS → Access", "management → Applications"]),
+]
+W6, H6, sw, sg = 760, 150, 212, 38
+st = svg_open(
+    W6,
+    H6,
+    "t6",
+    "Setting up Freebox Home in three steps",
+    "1. Add Freebox Home in Settings, Devices and services. 2. Accept the request "
+    "on the front panel of the Freebox Server or in the Freebox Connect app. "
+    "3. Grant the permissions in Freebox OS, Access management, Applications.",
+)
+for k, (title, lines) in enumerate(STEPS):
+    sx = 24 + k * (sw + sg)
+    st.append(
+        f'<rect x="{sx}" y="22" width="{sw}" height="{H6 - 44}" rx="10" class="box" '
+        'stroke-width="1.2"/>'
+    )
+    st.append(f'<circle cx="{sx + 30}" cy="52" r="14" class="dot"/>')
+    st.append(
+        f'<text x="{sx + 30}" y="57" font-size="14" font-weight="700" '
+        f'text-anchor="middle" fill="#ffffff">{k + 1}</text>'
+    )
+    st.append(text(sx + 54, 57, title, size=14, weight="600"))
+    for n, line in enumerate(lines):
+        st.append(text(sx + 20, 88 + 17 * n, line, cls="ink2", size=12))
+    if k < len(STEPS) - 1:
+        st += arrow(sx + sw + 6, H6 / 2, sx + sw + sg - 6, H6 / 2)
+st.append("</svg>")
+(OUT / "setup-steps.svg").write_text("\n".join(st) + "\n", encoding="utf-8")
