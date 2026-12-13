@@ -1,8 +1,7 @@
 """Freebox Players as media players (disabled by default).
 
-State, volume and media controls go through the box API; the player must
-be reachable and its "network control" allowed. Power is not exposed by the
-API (it needs the separate remote code).
+Needs a reachable player with "network control" allowed. No power control:
+the API lacks it (only the separate remote code can).
 """
 
 from __future__ import annotations
@@ -20,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import FREEBOX_ERRORS
 from .const import DOMAIN
 from .entity import FreeboxFeatureEntity, async_add_new_entities, command_error
 from .logic.features import (
@@ -32,7 +32,7 @@ from .logic.features import (
 from .logic.nodes import as_text
 from .logic.pubsub import TOPIC_SETTINGS, player_topic
 from .logic.utilities import player_device_identifier
-from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

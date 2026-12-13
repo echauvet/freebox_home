@@ -5,6 +5,7 @@ Each image is also written in French (``*.fr.svg``) for README.fr.md.
 The request counts come from the default polling intervals of each version.
 """  # noqa: INP001 - a standalone script, not a package
 
+import base64
 from pathlib import Path
 import re
 import sys
@@ -31,6 +32,7 @@ STYLE = f"""
   .good {{ fill: #e8f7ea; stroke: #0aac23; }}
   .serious {{ fill: #fdeee6; stroke: #f18a59; }}
   .warn {{ fill: #fff6e0; stroke: #f2a600; }}
+  .bad {{ fill: #fdecec; stroke: #d1242f; }}
   .icon {{ stroke: #257de0; fill: none; }}
   .dot {{ fill: #257de0; }}
   @media (prefers-color-scheme: dark) {{
@@ -47,6 +49,7 @@ STYLE = f"""
     .good {{ fill: #13301a; stroke: #0aac23; }}
     .serious {{ fill: #3a2116; stroke: #f18a59; }}
     .warn {{ fill: #3a2e10; stroke: #d28e05; }}
+    .bad {{ fill: #3b1a1c; stroke: #f85149; }}
     .icon {{ stroke: #338ced; }}
     .dot {{ fill: #338ced; }}
   }}
@@ -432,25 +435,81 @@ q.append("</svg>")
 
 
 # ---------------------------------------------------------- supported boxes
-# Drawn here (no photo or logo of Free): one card per box, with what tells it
-# apart and what the integration offers on it.
+def server_glyph(gx: float, gy: float) -> list[str]:
+    """Generic server glyph (a box with a status light), top left at (gx, gy)."""
+    return [
+        f'<rect x="{gx}" y="{gy}" width="56" height="30" rx="5" class="edge" '
+        'stroke-width="1.5"/>',
+        f'<circle cx="{gx + 44}" cy="{gy + 15}" r="3" class="s3"/>',
+        f'<line x1="{gx + 10}" y1="{gy + 15}" x2="{gx + 32}" y2="{gy + 15}" '
+        'class="edge" stroke-width="1.5"/>',
+    ]
+
+
+# One card per box: a freely licensed photo (docs/images/boxes: Wikimedia
+# Commons, credited in the README; cut out, colour-corrected) or a generic glyph, what tells it apart and
+# what the integration offers on it.
+# (name, year, model id, hints, Freebox Home, model-specific features, photo)
 BOXES = [
-    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True),
-    ("Freebox Delta", "2018", "fbxgw7-r1", ["Devialet player"], True),
-    ("Freebox Pop", "2020", "fbxgw8-r1", ["Android TV player"], False),
-    ("Freebox Revolution", "2010", "fbxgw-r…", ["Starck design"], False),
+    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True, [], None),
+    (
+        "Freebox Delta",
+        "2018",
+        "fbxgw7-r1",
+        ["Devialet player"],
+        True,
+        [("4G aggregation", True), ("Player control", True)],
+        None,
+    ),
+    (
+        "Freebox Pop",
+        "2020",
+        "fbxgw8-r1",
+        ["Android TV player"],
+        False,
+        [("Player control", True)],
+        "pop.png",
+    ),
+    (
+        "Freebox Revolution",
+        "2010",
+        "fbxgw-r…/full",
+        ["Starck design"],
+        False,
+        [("LCD screen brightness", True), ("4G aggregation", False)],
+        "revolution.png",
+    ),
+    (
+        "Freebox Mini 4K",
+        "2015",
+        "fbxgw-r…/mini",
+        ["Android TV player"],
+        False,
+        [],
+        "mini-4k.png",
+    ),
+    ("Freebox One", "2016", "fbxgw-r…/one", [], False, [], None),
 ]
-W4, H4 = 760, 300
-cw, gap4 = 170, 16
+COLS4, ch4 = 3, 342
+W4, H4 = 760, 76 + 2 * ch4 + 16 + 24
+gap4 = 16
+cw = (W4 - 48 - (COLS4 - 1) * gap4) / COLS4
 c = [
     f'<svg xmlns="http://www.w3.org/2000/svg" width="{W4}" height="{H4}" '
     f'viewBox="0 0 {W4} {H4}" role="img" aria-labelledby="t4 d4" font-family="{FONT}">',
     '<title id="t4">Supported Freebox servers</title>',
     '<desc id="d4">Freebox Ultra (2024, model fbxgw9) and Freebox Delta (2018, '
     "fbxgw7): router, network, storage and Freebox Home. Freebox Pop (2020, "
-    "fbxgw8) and Freebox Revolution (2010, fbxgw-r): router, network and storage, "
-    "no home automation.</desc>",
+    "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
+    "fbxgw-r…/mini) and Freebox One (2016, fbxgw-r…/one): router, network and "
+    "storage, no home automation. Every model: Wi-Fi networks, parental filters, "
+    "port forwards, shares, downloads and Wake-on-LAN. Delta: 4G aggregation and "
+    "Player control. Pop: Player control. Revolution: LCD screen brightness, no 4G "
+    "aggregation.</desc>",
     STYLE,
+    '<defs><radialGradient id="shadow"><stop offset="0" stop-color="#000" '
+    'stop-opacity="0.28"/><stop offset="1" stop-color="#000" stop-opacity="0"/>'
+    "</radialGradient></defs>",
     f'<rect x="0.5" y="0.5" width="{W4 - 1}" height="{H4 - 1}" rx="8" class="surface"/>',
     text(24, 34, "Supported Freebox servers", size=17, weight="600"),
     text(
@@ -461,29 +520,36 @@ c = [
         size=12.5,
     ),
 ]
-for k, (name, year, model, hints, home) in enumerate(BOXES):
-    bx = 24 + k * (cw + gap4)
-    by = 76
+for k, (name, year, model, hints, home, extras, photo) in enumerate(BOXES):
+    bx = 24 + (k % COLS4) * (cw + gap4)
+    by = 76 + (k // COLS4) * (ch4 + gap4)
     c.append(
-        f'<rect x="{bx}" y="{by}" width="{cw}" height="200" rx="10" class="box" '
+        f'<rect x="{bx}" y="{by}" width="{cw}" height="{ch4}" rx="10" class="box" '
         'stroke-width="1.5"/>'
     )
-    # Generic server glyph: a box with a status light
-    gx, gy = bx + cw / 2 - 28, by + 16
-    c.append(
-        f'<rect x="{gx}" y="{gy}" width="56" height="30" rx="5" class="edge" '
-        'stroke-width="1.5"/>'
-    )
-    c.append(f'<circle cx="{gx + 44}" cy="{gy + 15}" r="3" class="s3"/>')
-    c.append(
-        f'<line x1="{gx + 10}" y1="{gy + 15}" x2="{gx + 32}" y2="{gy + 15}" '
-        'class="edge" stroke-width="1.5"/>'
-    )
-    c.append(text(bx + cw / 2, by + 72, name, size=14, anchor="middle", weight="600"))
+    # Photo slot (150 x 96, bottom-aligned) on a ground shadow as wide as the box
+    sx, sy = bx + cw / 2, by + 104
+    if photo:  # embedded: GitHub does not load images linked from an SVG
+        png = (OUT / "boxes" / photo).read_bytes()
+        pw, ph = int.from_bytes(png[16:20]), int.from_bytes(png[20:24])
+        shown_w = pw * min(150 / pw, 96 / ph)
+        c.append(
+            f'<ellipse cx="{sx}" cy="{sy}" rx="{shown_w * 0.55:.0f}" ry="5" '
+            'fill="url(#shadow)"/>'
+        )
+        c.append(
+            f'<image x="{sx - 75}" y="{sy - 98}" width="150" height="96" '
+            'preserveAspectRatio="xMidYMax meet" '
+            f'href="data:image/png;base64,{base64.b64encode(png).decode()}"/>'
+        )
+    else:
+        c.append(f'<ellipse cx="{sx}" cy="{sy}" rx="36" ry="5" fill="url(#shadow)"/>')
+        c.extend(server_glyph(sx - 28, sy - 34))
+    c.append(text(bx + cw / 2, by + 122, name, size=14, anchor="middle", weight="600"))
     c.append(
         text(
             bx + cw / 2,
-            by + 92,
+            by + 140,
             f"{year} · {model}",
             cls="ink2",
             size=12,
@@ -494,22 +560,29 @@ for k, (name, year, model, hints, home) in enumerate(BOXES):
         c.append(
             text(
                 bx + cw / 2,
-                by + 112 + 16 * h,
+                by + 158 + 16 * h,
                 hint,
                 cls="ink2",
                 size=12,
                 anchor="middle",
             )
         )
-    rows = [("Router, network, storage", True), ("Freebox Home", home)]
+    rows = [
+        ("Router, network, storage", True),
+        ("Freebox Home", home),
+        ("Wi-Fi, parental control", True),
+        ("Port forwards, Wake-on-LAN", True),
+        ("Shares, downloads", True),
+        *extras,
+    ]
     for r, (label, ok) in enumerate(rows):
-        ry = by + 148 + 24 * r
-        cls = "good" if ok else "box"
+        ry = by + 186 + 24 * r
+        cls = "good" if ok else "bad"
         c.append(
             f'<rect x="{bx + 12}" y="{ry - 15}" width="{cw - 24}" height="21" '
             f'rx="10" class="{cls}" stroke-width="1"/>'
         )
-        shown = f"✓ {label}" if ok else f"No {label}"
+        shown = f"✓ {label}" if ok else f"✗ {label}"
         c.append(text(bx + cw / 2, ry, shown, size=11.5, anchor="middle"))
 c.append("</svg>")
 (OUT / "supported-boxes.svg").write_text("\n".join(c) + "\n", encoding="utf-8")
@@ -831,7 +904,13 @@ FR: dict[str, dict[str, str]] = {
         "Android TV player": "Player Android TV",
         "Starck design": "Design Starck",
         "✓ Router, network, storage": "✓ Routeur, réseau, stockage",
-        "No Freebox Home": "Sans Freebox Home",
+        "✓ 4G aggregation": "✓ Agrégation 4G",
+        "✗ 4G aggregation": "✗ Agrégation 4G",
+        "✓ LCD screen brightness": "✓ Luminosité écran LCD",
+        "✓ Player control": "✓ Pilotage du Player",
+        "✓ Wi-Fi, parental control": "✓ Wi-Fi, contrôle parental",
+        "✓ Port forwards, Wake-on-LAN": "✓ Redirections, réveil LAN",
+        "✓ Shares, downloads": "✓ Partages, téléchargements",
     },
     "setup-steps": {
         "Setting up Freebox Home in three steps": (
@@ -978,8 +1057,12 @@ FR_DESC = {
     "redémarrée seule quand io-homecontrol bloque.",
     "supported-boxes": "Freebox Ultra (2024, fbxgw9) et Freebox Delta (2018, "
     "fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Pop (2020, "
-    "fbxgw8) et Freebox Revolution (2010, fbxgw-r) : routeur, réseau et stockage, "
-    "sans domotique.",
+    "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
+    "fbxgw-r…/mini) et Freebox One (2016, fbxgw-r…/one) : routeur, réseau et "
+    "stockage, sans domotique. Tous les modèles : réseaux Wi-Fi, filtres parentaux, "
+    "redirections de ports, partages, téléchargements et réveil par le réseau. "
+    "Delta : agrégation 4G et pilotage du Player. Pop : pilotage du Player. "
+    "Revolution : luminosité de l'écran LCD, sans agrégation 4G.",
     "setup-steps": "1. Ajouter Freebox Home dans Paramètres, Appareils et services. "
     "2. Accepter la demande sur l'écran du Freebox Server ou dans l'app Freebox "
     "Connect. 3. Donner les droits dans Freebox OS, Gestion des accès, Applications.",

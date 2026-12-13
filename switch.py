@@ -1,7 +1,4 @@
-"""Switches: Wi-Fi, box settings, Wi-Fi networks, parental filters, forwards.
-
-Also one switch per boolean slot of a Freebox Home node.
-"""
+"""Switches: Wi-Fi, settings, Wi-Fi networks, parental filters, forwards, node slots."""
 
 from __future__ import annotations
 
@@ -14,6 +11,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import FREEBOX_ERRORS
 from .const import (
     SETTING_SWITCHES,
     FreeboxHomeCategory,
@@ -37,7 +35,7 @@ from .logic.features import (
 )
 from .logic.nodes import binary_state, find_endpoint_id
 from .logic.pubsub import TOPIC_SETTINGS, TOPIC_WIFI
-from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -51,10 +49,7 @@ async def async_setup_entry(
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create the Wi-Fi switch and one switch per boolean slot of each home node.
-
-    Shutters are skipped: they are handled by the cover platform.
-    """
+    """Create the router switches and one per boolean slot of each home node."""
     router = entry.runtime_data
     features = router.features
     async_add_entities(
@@ -90,7 +85,7 @@ async def async_setup_entry(
 def _node_entities(
     router: FreeboxRouter, node: Mapping[str, Any]
 ) -> list[FreeboxHomeNodeSwitch]:
-    """One switch per boolean slot of a node (shutters excepted)."""
+    """One switch per boolean slot of a node (shutters: cover platform)."""
     if node.get("category") == FreeboxHomeCategory.SHUTTER:
         return []
     return [
@@ -137,11 +132,7 @@ class FreeboxHomeNodeSwitch(FreeboxHomeEntity, SwitchEntity):
 
 
 class FreeboxWifiSwitch(FreeboxEntity, SwitchEntity):
-    """Global Wi-Fi of the router.
-
-    Beware: turning it off also disconnects Home Assistant if it reaches the
-    box over Wi-Fi.
-    """
+    """Global Wi-Fi (off also cuts Home Assistant if it reaches the box by Wi-Fi)."""
 
     _topics = (TOPIC_WIFI,)
     _attr_translation_key = "wifi"

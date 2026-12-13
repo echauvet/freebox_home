@@ -1,8 +1,4 @@
-"""Stop rule of the fast refresh that follows a device after a command.
-
-The router feeds the time and node snapshot after each poll and stops when
-:meth:`FastRefreshTracker.update` returns a reason.
-"""
+"""Stop rule of the fast refresh that follows a node after a command."""
 
 from __future__ import annotations
 
@@ -17,15 +13,12 @@ STOP_TIMEOUT = "max duration"
 
 @dataclass
 class FastRefreshTracker:
-    """Decide when to stop polling a node quickly.
+    """Decide when to stop polling a node quickly; first of these wins.
 
-    Polling stops at the first of:
-
-    * ``is_done()`` *and* the node unchanged since the previous poll: some
-      boxes echo the requested position before the motor has moved;
-    * with ``stop_when_stable``, no change for ``no_change_timeout`` seconds
-      *after a first change*: io-homecontrol motors may start late or report
-      only at the end of travel, so early stillness does not mean idle;
+    * ``is_done()`` *and* unchanged since the last poll: some boxes echo the
+      requested position before the motor moves;
+    * ``stop_when_stable``: ``no_change_timeout`` s still *after a first change*
+      (io-homecontrol motors may start late or report only at end of travel);
     * ``duration`` seconds after ``started``.
     """
 
@@ -39,7 +32,7 @@ class FastRefreshTracker:
     _last_change: float | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
-        """Start from the snapshot taken before the command."""
+        """Start from the signature taken before the command."""
         self._last_signature = self.initial_signature
 
     @property

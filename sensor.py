@@ -17,7 +17,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import UnitOfDataRate, UnitOfTemperature
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
@@ -77,7 +77,7 @@ async def async_setup_entry(
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create router, disk and home node sensors from the first poll."""
+    """Create the sensors; new partitions, ports, BSS and nodes add theirs later."""
     router = entry.runtime_data
     entities: list[SensorEntity] = [
         FreeboxSensor(
@@ -102,15 +102,6 @@ async def async_setup_entry(
         FreeboxFanSensor(router, fan_id, fan) for fan_id, fan in router.fans.items()
     )
     entities.extend(
-        FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR)
-        for port_id in router.lan_ports
-    )
-    entities.extend(
-        FreeboxLanPortTrafficSensor(router, port_id, description)
-        for port_id in router.lan_ports
-        for description in LAN_PORT_TRAFFIC_SENSORS
-    )
-    entities.extend(
         FreeboxCallSensor(router, description) for description in CALL_SENSORS
     )
     # Line details of the medium in use at startup
@@ -124,50 +115,31 @@ async def async_setup_entry(
     _LOGGER.debug("%s: %d router sensor(s)", router.name, len(entities))
     async_add_entities(entities)
 
-    # Disks and home nodes: now, then each new partition or node
-    known_partitions: set[tuple[Any, Any]] = set()
-
-    @callback
-    def _add_new_partitions() -> None:
-        new: list[SensorEntity] = []
-        for disk in list(router.disks.values()):
-            for partition in disk.get("partitions") or []:
-                if (key := (disk["id"], partition.get("id"))) in known_partitions:
-                    continue
-                known_partitions.add(key)
-                new.extend(
-                    FreeboxDiskSensor(router, disk, partition, description)
-                    for description in DISK_PARTITION_SENSORS
-                )
-        if new:
-            async_add_entities(new)
-
-    entry.async_on_unload(
-        router.signals.subscribe(TOPIC_DISK_LIST, _add_new_partitions)
+    # Partitions, LAN ports, BSS and nodes: now, then as they appear
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_DISK_LIST,
+        lambda: [
+            (disk_id, partition.get("id"))
+            for disk_id, disk in router.disks.items()
+            for partition in disk.get("partitions") or []
+        ],
+        lambda key: _partition_entities(router, *key),
     )
-    _add_new_partitions()
-
-    known_ports: set[int] = set(router.lan_ports)
-
-    @callback
-    def _add_new_ports() -> None:
-        new: list[SensorEntity] = []
-        for port_id in router.lan_ports:
-            if port_id in known_ports:
-                continue
-            known_ports.add(port_id)
-            new.append(
-                FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR)
-            )
-            new.extend(
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_LAN_PORTS,
+        lambda: router.lan_ports,
+        lambda port_id: [
+            FreeboxLanPortSpeedSensor(router, port_id, LAN_PORT_SPEED_SENSOR),
+            *(
                 FreeboxLanPortTrafficSensor(router, port_id, description)
                 for description in LAN_PORT_TRAFFIC_SENSORS
-            )
-        if new:
-            async_add_entities(new)
-
-    entry.async_on_unload(router.signals.subscribe(TOPIC_LAN_PORTS, _add_new_ports))
-    _add_new_ports()
+            ),
+        ],
+    )
     async_add_new_entities(
         entry,
         async_add_entities,
@@ -176,6 +148,20 @@ async def async_setup_entry(
         lambda bss_id: [FreeboxBssStationsSensor(router, bss_id)],
     )
     async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _partition_entities(
+    router: FreeboxRouter, disk_id: int, partition_id: Any
+) -> list[FreeboxDiskSensor]:
+    """Free space sensor of one disk partition."""
+    disk = router.disks[disk_id]
+    partition = next(
+        p for p in disk.get("partitions") or [] if p.get("id") == partition_id
+    )
+    return [
+        FreeboxDiskSensor(router, disk, partition, description)
+        for description in DISK_PARTITION_SENSORS
+    ]
 
 
 def _node_entities(
@@ -262,10 +248,7 @@ class FreeboxLanPortSpeedSensor(FreeboxLanPortEntity, SensorEntity):
 
 
 class FreeboxLanPortTrafficSensor(FreeboxLanPortEntity, SensorEntity):
-    """Traffic received or sent on a LAN port (disabled by default).
-
-    Its traffic is only requested from the box while this sensor is enabled.
-    """
+    """LAN port traffic in or out: disabled, requested only while enabled."""
 
     @override
     async def async_added_to_hass(self) -> None:

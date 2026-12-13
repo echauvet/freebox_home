@@ -27,6 +27,15 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
+from .api import (
+    FREEBOX_ERRORS,
+    async_close_api,
+    async_copy_token,
+    async_remove_token,
+    async_secure_token,
+    get_api,
+    get_hosts_list_if_supported,
+)
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -54,16 +63,7 @@ from .logic.validation import (
     validate_reboot_time,
 )
 from .open_helper import async_open_freebox
-from .router import (
-    FREEBOX_ERRORS,
-    FreeboxConfigEntry,
-    async_close_api,
-    async_copy_token,
-    async_remove_token,
-    async_secure_token,
-    get_api,
-    get_hosts_list_if_supported,
-)
+from .router import FreeboxConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,10 +137,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_connect(self) -> Freepybox:
-        """Open an authorised API session (asking the box for a token if needed).
-
-        The caller must close it with :func:`~.router.async_close_api`.
-        """
+        """Open an authorised API session (token asked if needed); caller closes it."""
         fbx = await get_api(self.hass, self._host, self._registration_name)
         try:
             await async_open_freebox(self.hass, fbx, self._host, self._port)
@@ -302,10 +299,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the host or port of the box (e.g. a new remote access domain).
-
-        The saved token is reused: it belongs to the box, not to its address.
-        """
+        """Change host or port, reusing the token (it is bound to the box)."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -431,10 +425,7 @@ def _options_schema(current: FreeboxOptions) -> probatio.Schema:
 
 
 class FreeboxOptionsFlowHandler(OptionsFlow):
-    """Polling, fast refresh, scheduled reboot and alarm code options.
-
-    Grouped in form sections but stored flat (pre-section format).
-    """
+    """Alarm code, polling, fast refresh and reboot options (sections, stored flat)."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

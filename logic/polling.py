@@ -29,7 +29,7 @@ HOME_EVENT_CANDIDATES: tuple[str, ...] = (
 )
 
 # ------------------------------------------------------- polling intervals (s)
-# Defaults of the polling options (see validation.py for their bounds).
+# Defaults of the polling options (bounds in validation.py).
 
 # Home nodes: one request for the whole list (plus the alarm detail).
 HOME_INTERVAL_ALARM = 10  # alarm sensors present: motion, door

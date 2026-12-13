@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+from custom_components.freebox_home.api import async_close_api
 from custom_components.freebox_home.const import APP_DESC
 from custom_components.freebox_home.open_helper import (
     AppTokenMissingError,
     async_open_freebox,
 )
-from custom_components.freebox_home.router import async_close_api
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import pytest

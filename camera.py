@@ -1,7 +1,6 @@
-"""Freebox Home cameras.
+"""Freebox Home cameras: HLS stream and JPEG snapshots over LAN HTTP.
 
-HLS stream and JPEG snapshots over LAN HTTP, with the login/password from the
-node properties. Credentials are never logged.
+Credentials come from the node properties and are never logged.
 """
 
 from __future__ import annotations

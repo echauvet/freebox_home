@@ -1,8 +1,7 @@
 """Detection of a hung io-homecontrol stack, and when the box may be rebooted.
 
 After a day or two some boxes still answer the API while their io-homecontrol
-radio (Somfy io, Velux...) moves nothing until the box reboots. Seen from
-here: commands followed by the fast refresh that get no reaction.
+radio (Somfy io, Velux...) moves nothing until reboot: commands get no reaction.
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ class IoHealth:
         self._failures.append(now)
 
     def hung(self, now: float) -> bool:
-        """True when recent commands all got no reaction."""
+        """True after ``IO_FAILURES_THRESHOLD`` unanswered commands in the window."""
         recent = [t for t in self._failures if now - t < IO_FAILURE_WINDOW]
         return len(recent) >= IO_FAILURES_THRESHOLD
 

@@ -1,8 +1,6 @@
-"""Topic based notifications from the router to the entities.
+"""Topic notifications from the router to the entities.
 
-Entities subscribe to the topics they read (a node, a host, router sensors);
-the router publishes only topics whose snapshot changed, so entities write
-their state only when there is something new.
+The router publishes only topics whose snapshot changed.
 """
 
 from __future__ import annotations
@@ -20,9 +18,9 @@ TOPIC_CALLS = "calls"
 TOPIC_WIFI = "wifi"
 TOPIC_STORAGE = "storage"
 TOPIC_LAN_PORTS = "lan_ports"  # LAN switch ports: link, speed, traffic
-TOPIC_HOST_LIST = "host_list"  # a new LAN host appeared
-TOPIC_NODE_LIST = "node_list"  # a new home node appeared
-TOPIC_DISK_LIST = "disk_list"  # a new disk partition appeared
+TOPIC_HOST_LIST = "host_list"  # the set of LAN hosts changed
+TOPIC_NODE_LIST = "node_list"  # the set of home nodes changed
+TOPIC_DISK_LIST = "disk_list"  # the set of disk partitions changed
 TOPIC_SETTINGS = "settings"  # optional settings, Wi-Fi BSS, filters, forwards
 TOPIC_LINE = "line"  # xDSL / FTTH details
 TOPIC_DOWNLOADS = "downloads"

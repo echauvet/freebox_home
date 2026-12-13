@@ -6,6 +6,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from custom_components.freebox_home.api import token_path
 from custom_components.freebox_home.config_flow import (
     API_VERSION_URL,
     SECTION_FAST_REFRESH,
@@ -23,7 +24,6 @@ from custom_components.freebox_home.logic.validation import (
     CONF_TEMP_REFRESH_INTERVAL,
     POLLING_OPTIONS,
 )
-from custom_components.freebox_home.router import token_path
 from freebox_api.exceptions import (
     AuthorizationError,
     HttpRequestError,

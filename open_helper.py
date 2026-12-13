@@ -1,8 +1,7 @@
 """Non-blocking replacement for ``Freepybox.open()`` (HTTPS session and app token).
 
-Upstream builds its SSL context and handles the token file synchronously,
-blocking the event loop. Those steps run in the executor here; the rest mirrors
-upstream, using a few private ``freebox_api`` helpers (``SLF001``).
+Upstream builds its SSL context and reads the token file in the event loop: here
+they run in the executor; the rest mirrors upstream via private helpers.
 """
 
 from __future__ import annotations
@@ -62,8 +61,8 @@ class AppTokenMissingError(AuthorizationError):
 def _build_ssl_context() -> ssl.SSLContext:
     """Trust the system CAs plus the Freebox CA bundle shipped with freebox_api.
 
-    Hostname verification stays on; ``VERIFY_X509_STRICT`` (Python 3.13+
-    default) is cleared because the Freebox CA certificates fail it.
+    ``VERIFY_X509_STRICT`` (Python 3.13+ default) is cleared: the Freebox CA
+    certificates fail it. Hostname verification stays on.
     """
     ctx = ssl.create_default_context()
     ctx.load_verify_locations(cafile=CERTIFICATES)
@@ -151,18 +150,14 @@ async def async_open_freebox(
 ) -> None:
     """Open ``api`` like ``Freepybox.open()``, without blocking the event loop.
 
-    Without a usable token, ``request_token`` shows an authorisation request
-    on the box: only for flows with the user present; at startup it is False
-    and :class:`AppTokenMissingError` is raised instead. A saved token is bound
-    to ``app_id`` only, so name/version changes keep it valid.
+    ``request_token`` (user present only) asks the box panel for a missing token.
+    A saved token is bound to ``app_id`` only. On error the session is closed.
 
     Raises:
         InvalidTokenError: the application descriptor is invalid.
         AppTokenMissingError: no usable token and ``request_token`` is False.
         AuthorizationError: the request was denied or timed out on the box.
         HttpRequestError, aiohttp.ClientError: the box could not be reached.
-
-    On error the HTTP session is closed and ``api`` must not be used.
     """
     if not api._is_app_desc_valid(api.app_desc):  # noqa: SLF001
         raise InvalidTokenError("Invalid application descriptor")

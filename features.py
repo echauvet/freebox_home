@@ -1,13 +1,8 @@
-"""Optional API groups of the box, fetched only while watched.
+"""Optional API groups of the box, fetched only while an entity watches them.
 
-Settings (shares, DMZ, UPnP, LCD, 4G...), Wi-Fi BSS, parental filters, port
-forwards, line details, downloads and Freebox Players. Their entities are
-disabled by default: each enabled entity watches its key, and a group sends
-no request while nothing watches it. Lists (BSS, filters, forwards, players)
-are read once at startup to create the entities.
-
-A request refused by the API (unknown function, missing permission) marks
-its key unsupported until the next reload: it is not asked again.
+Settings, Wi-Fi BSS, parental filters, port forwards, line, downloads, players.
+Lists are read once at startup to create the (disabled by default) entities.
+A key the API refuses is unsupported, and not asked again, until reload.
 """
 
 from __future__ import annotations
@@ -18,10 +13,10 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 import logging
 from typing import Any
 
-import aiohttp
 from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
+from freebox_api.exceptions import HttpRequestError
 
+from .api import FREEBOX_ERRORS
 from .logic.features import (
     DOWNLOADS_KEY,
     GROUP_DOWNLOADS,
@@ -44,15 +39,6 @@ from .logic.pubsub import (
 from .logic.utilities import error_text
 
 _LOGGER = logging.getLogger(__name__)
-
-# The box did not answer properly, including a refused login (see
-# logic.utilities.is_token_refused)
-FREEBOX_ERRORS: tuple[type[Exception], ...] = (
-    AuthorizationError,
-    HttpRequestError,
-    aiohttp.ClientError,
-    asyncio.TimeoutError,
-)
 
 # How long the phones ring when asked to (seconds)
 RING_DURATION = 10
@@ -199,7 +185,7 @@ class FreeboxFeatures:
         self.players = _by_id(await self._call("players", self._api.player.get_players))
 
     async def update_settings(self) -> None:
-        """Watched settings and lists."""
+        """Fetch the watched settings and lists."""
         for key in SETTING_KEYS:
             if self.watched(key):
                 await self._fetch_setting(key)
@@ -238,7 +224,7 @@ class FreeboxFeatures:
         }
 
     async def update_line(self) -> None:
-        """XDSL or FTTH details, depending on the connection medium."""
+        """Fetch xDSL or FTTH details, depending on the connection medium."""
         if not self.watched(LINE_KEY):
             return
         if self.media == "xdsl":
@@ -255,7 +241,7 @@ class FreeboxFeatures:
         return {TOPIC_LINE: (dict(self.line), LINE_KEY in self.unsupported)}
 
     async def update_downloads(self) -> None:
-        """Download manager statistics."""
+        """Fetch download manager statistics."""
         if self.watched(DOWNLOADS_KEY):
             stats = await self._call(
                 DOWNLOADS_KEY, self._api.download.get_download_stats
@@ -272,7 +258,7 @@ class FreeboxFeatures:
         }
 
     async def update_players(self) -> None:
-        """Player list, then the status and volume of the watched players."""
+        """Fetch the player list, then status and volume of watched players."""
         watched = [i for i in self.players if self.watched(player_key(i))]
         if not watched:
             return
@@ -314,7 +300,7 @@ class FreeboxFeatures:
         }
 
     # ---------------------------------------------------------------- commands
-    # Each takes the request lock, then reads the changed data back.
+    # Each takes the request lock; most read the changed data back.
 
     async def async_set_setting(self, key: str, data: dict[str, Any]) -> None:
         """Change fields of a setting."""
@@ -386,7 +372,7 @@ class FreeboxFeatures:
         task.add_done_callback(self.tasks.discard)
 
     async def async_set_throttling(self, mode: str) -> None:
-        """Download speed mode (normal, slow, hibernate, schedule)."""
+        """Set the download speed mode (normal, slow, hibernate, schedule)."""
         access = self._api._access  # noqa: SLF001 - no upstream method
         async with self._lock:
             await access.put("downloads/throttling", {"throttling": mode})

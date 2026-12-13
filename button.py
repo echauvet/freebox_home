@@ -16,10 +16,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import FREEBOX_ERRORS
 from .entity import FreeboxEntity, async_add_new_entities, command_error
 from .logic.features import bss_label
 from .logic.pubsub import TOPIC_HOST_LIST, TOPIC_SETTINGS
-from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,7 +44,7 @@ BUTTON_DESCRIPTIONS: tuple[FreeboxButtonEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         async_press=lambda router: router.async_mark_calls_as_read(),
     ),
-    # Find the handsets: ring for a few seconds (disabled by default)
+    # Ring the phones for RING_DURATION seconds (disabled by default)
     FreeboxButtonEntityDescription(
         key="ring_dect",
         translation_key="ring_dect",
@@ -90,7 +91,7 @@ async def async_setup_entry(
 
 
 class FreeboxButton(FreeboxEntity, ButtonEntity):
-    """Router action button (unavailable while the box does not answer)."""
+    """Router action button."""
 
     entity_description: FreeboxButtonEntityDescription
 
@@ -104,11 +105,7 @@ class FreeboxButton(FreeboxEntity, ButtonEntity):
 
     @override
     async def async_press(self) -> None:
-        """Run the action.
-
-        Raises:
-            HomeAssistantError: the box refused the action or did not answer.
-        """
+        """Run the action; HomeAssistantError if the box refuses it."""
         try:
             await self.entity_description.async_press(self._router)
         except FREEBOX_ERRORS as err:

@@ -1,8 +1,6 @@
-"""Optional API groups, requested only while one of their entities is enabled.
+"""Pure helpers for the optional API groups' JSON (Freebox OS field names).
 
-Pure helpers reading their JSON (settings, Wi-Fi BSS, parental filters, port
-forwards, line, downloads, players). Field names follow the Freebox OS API;
-every reader tolerates a missing or malformed field (returns None).
+Readers tolerate a missing or malformed field (None).
 """
 
 from __future__ import annotations
@@ -181,8 +179,7 @@ def parental_allowed(rule: Mapping[str, Any] | None) -> bool | None:
 def parental_payload(rule: Mapping[str, Any], allow: bool) -> dict[str, Any]:
     """Update allowing or denying access now.
 
-    Allowing drops the forced mode when the planning allows access anyway,
-    so the planning applies again; otherwise access is forced.
+    Allowing unforces when the planning allows anyway, so it applies again.
     """
     if not allow:
         return {"forced": True, "forced_mode": "denied"}

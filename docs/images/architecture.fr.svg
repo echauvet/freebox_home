@@ -17,6 +17,7 @@
   .good { fill: #e8f7ea; stroke: #0aac23; }
   .serious { fill: #fdeee6; stroke: #f18a59; }
   .warn { fill: #fff6e0; stroke: #f2a600; }
+  .bad { fill: #fdecec; stroke: #d1242f; }
   .icon { stroke: #257de0; fill: none; }
   .dot { fill: #257de0; }
   @media (prefers-color-scheme: dark) {
@@ -33,6 +34,7 @@
     .good { fill: #13301a; stroke: #0aac23; }
     .serious { fill: #3a2116; stroke: #f18a59; }
     .warn { fill: #3a2e10; stroke: #d28e05; }
+    .bad { fill: #3b1a1c; stroke: #f85149; }
     .icon { stroke: #338ced; }
     .dot { fill: #338ced; }
   }

@@ -11,6 +11,11 @@ import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from custom_components.freebox_home.api import (
+    async_close_api,
+    async_secure_token,
+    get_api,
+)
 from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.logic.nodes import node_signature
 from custom_components.freebox_home.logic.polling import (
@@ -20,11 +25,6 @@ from custom_components.freebox_home.logic.polling import (
 from custom_components.freebox_home.logic.validation import (
     CONF_POLL_CALLS_INTERVAL,
     CONF_POLL_HOSTS_INTERVAL,
-)
-from custom_components.freebox_home.router import (
-    async_close_api,
-    async_secure_token,
-    get_api,
 )
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
@@ -70,7 +70,7 @@ def _node(api: MagicMock, node_id: int) -> dict[str, Any]:
 async def test_get_api(hass: HomeAssistant, config_dir: Path) -> None:
     """The client is named after this machine unless a name is given."""
     with patch(
-        "custom_components.freebox_home.router.socket.gethostname",
+        "custom_components.freebox_home.api.socket.gethostname",
         return_value="ha-host",
     ):
         api = await get_api(hass, HOST)

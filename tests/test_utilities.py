@@ -82,6 +82,9 @@ class TestFreeboxModelName:
             ("fbxgw8-r1/full", "Freebox Pop"),
             ("fbxgw7-r1/full", "Freebox Delta"),
             ("fbxgw-r2/full", "Freebox Revolution"),
+            ("fbxgw-r1/full", "Freebox Revolution"),
+            ("fbxgw-r2/mini", "Freebox Mini 4K"),
+            ("fbxgw-r1/one", "Freebox One"),
         ],
     )
     def test_known_models(self, model_id, name):

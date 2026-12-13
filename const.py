@@ -1,7 +1,6 @@
-"""Constants, enumerations and entity descriptions for the Freebox Home integration.
+"""Constants, enumerations and entity descriptions.
 
-Option keys, bounds and defaults live in :mod:`.logic.validation`, which is kept free
-of Home Assistant imports so it can be unit tested.
+Options live in :mod:`.logic.validation` (no Home Assistant imports, unit tested).
 """
 
 from __future__ import annotations
@@ -37,31 +36,27 @@ from .logic.utilities import CONNECTION_STATES
 
 DOMAIN = "freebox_home"
 
-# Config entry version. Minor versions below 4 are entries of 1.x, which this
-# version no longer migrates (see async_migrate_entry).
+# Minor versions below 4 are 1.x entries, refused by async_migrate_entry.
 CONFIG_ENTRY_VERSION = 1
 CONFIG_ENTRY_MINOR_VERSION = 4
 SERVICE_REBOOT = "reboot"
 SERVICE_ADD_DOWNLOAD = "add_download"
 
-# Fast polling started after a command stops once the device state has changed,
-# then stayed the same for this many seconds.
+# Fast polling after a command stops once the state changed, then stayed
+# the same this many seconds.
 FAST_REFRESH_NO_CHANGE_TIMEOUT = 20
 
-# The application token grants API access with every permission the user
-# granted on the box: keep it readable by the owner only.
+# The token carries every permission granted on the box: owner-only access.
 TOKEN_FILE_MODE = 0o600
 TOKEN_DIR_MODE = 0o700
 
-# The token saved on the box is bound to ``app_id``: changing it invalidates
-# every saved token. The core ``freebox`` integration uses the same id.
+# Saved tokens are bound to ``app_id`` (same as core ``freebox``): never change it.
 APP_DESC = {
     "app_id": "hass",
     "app_name": "Home Assistant",
     "app_version": "0.109",
 }
-# Name shown for the application in Freebox OS (``device_name``); defaults to
-# the host name of the Home Assistant machine.
+# App name shown in Freebox OS (``device_name``); default: the HA host name.
 CONF_REGISTRATION_NAME = "registration_name"
 API_VERSION = "v6"
 
@@ -97,8 +92,7 @@ STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
 
 # Entity descriptions. Unique IDs are built from the *key*: never change a key.
-# Names come from ``translation_key`` (``entity`` in translations/*.json);
-# ``name=None`` gives the entity the name of its device.
+# Names come from ``translation_key``; ``name=None`` uses the device name.
 
 # Router sensors
 CONNECTION_SENSORS: tuple[SensorEntityDescription, ...] = (
@@ -299,7 +293,7 @@ TRACKER_HOST_TYPES = frozenset(
 
 
 # ------------------------------------------------------- optional API groups
-# Entities disabled by default: the box is only asked while one is enabled.
+# Disabled by default: the box is only asked while one is enabled.
 
 
 @dataclass(frozen=True, kw_only=True)

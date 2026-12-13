@@ -1,15 +1,8 @@
 """Base entities shared by every Freebox platform.
 
-Entities never poll: they read their state from :class:`~.router.FreeboxRouter`
-and subscribe to the topics they depend on (:mod:`.logic.pubsub`), so the state is
-written only when their own data changed, or when the box becomes reachable
-or unreachable. Interpreting the node data is left to :mod:`.logic.nodes` (pure,
-unit tested): entities stay thin.
-
-Entities are named the Home Assistant way (``has_entity_name``): the device
-name, followed by the translated entity name when the entity is not the main
-feature of its device. Unique IDs are built from stable keys, never from a
-display name.
+Entities never poll: they read the router and write their state when one of
+their topics (:mod:`.logic.pubsub`) is published. Node data is interpreted in
+:mod:`.logic.nodes`. Unique IDs come from stable keys, never display names.
 """
 
 from __future__ import annotations
@@ -27,6 +20,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import FREEBOX_ERRORS
 from .const import DOMAIN
 from .logic.nodes import (
     endpoint_value,
@@ -42,7 +36,7 @@ from .logic.pubsub import (
     node_topic,
 )
 from .logic.utilities import lan_port_name, node_device_identifier
-from .router import FREEBOX_ERRORS, FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -137,11 +131,7 @@ class FreeboxEntity(Entity):
 
 
 class FreeboxFeatureEntity(FreeboxEntity):
-    """Entity of an optional API group: disabled by default.
-
-    While enabled it watches ``_watch_key``, so the box is asked for that
-    data; available once the data is known.
-    """
+    """Entity of an optional API group: disabled, fetched only while enabled."""
 
     _attr_entity_registry_enabled_default = False
     _watch_key: str
@@ -244,11 +234,7 @@ class FreeboxHomeEntity(FreeboxEntity):
 
     @callback
     def _async_sync_device_name(self) -> None:
-        """Give the device the node's current label.
-
-        Only the default name changes: a name set by the user in Home
-        Assistant (``name_by_user``) is kept.
-        """
+        """Give the device the node's label (``name_by_user`` still wins)."""
         if (device := self.device_entry) is None:
             return
         label = node_label(self.node)
@@ -268,14 +254,12 @@ class FreeboxHomeEntity(FreeboxEntity):
         is_done: Callable[[], bool] | None = None,
         expect_change: bool = False,
     ) -> None:
-        """Send a value to an endpoint, then follow the device with fast polling.
+        """Send a value to an endpoint, then fast-poll the node.
 
-        See :meth:`FreeboxRouter.start_fast_refresh` for ``stop_when_stable``,
-        ``is_done`` and ``expect_change``.
+        Keyword arguments: see :meth:`FreeboxRouter.start_fast_refresh`.
 
         Raises:
-            HomeAssistantError: if the endpoint is unknown, the application
-                lacks permission, or the box does not answer.
+            HomeAssistantError: unknown endpoint, missing permission, no answer.
         """
         if endpoint_id is None:
             raise HomeAssistantError(
@@ -283,8 +267,8 @@ class FreeboxHomeEntity(FreeboxEntity):
                 translation_key="command_not_supported",
                 translation_placeholders={"entity_id": self.entity_id},
             )
-        # The fast refresh compares with the state *before* the command: the
-        # box may report the requested value right away.
+        # Compare with the state *before* the command: the box may report the
+        # requested value right away, not the real one.
         before = node_signature(self.node)
         try:
             await self._router.async_set_endpoint(self._node_id, endpoint_id, value)
@@ -292,8 +276,6 @@ class FreeboxHomeEntity(FreeboxEntity):
             raise command_error(err) from err
 
         await self._router.async_refresh_node(self._node_id)
-        # Always follow the device: what the box reports right after a
-        # command may be the requested value, not the real one.
         self._router.start_fast_refresh(
             self._node_id,
             stop_when_stable,

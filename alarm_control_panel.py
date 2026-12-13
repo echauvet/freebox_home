@@ -44,11 +44,9 @@ def _node_entities(
 
 
 class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
-    """Freebox Home alarm.
+    """Freebox Home alarm; the optional code (options) guards arm/disarm.
 
-    The optional code (integration options) guards arm/disarm. Commands use
-    ``stop_when_stable=False``: the exit delay can keep "arming" longer than
-    the stability timeout.
+    ``stop_when_stable=False``: the exit delay can outlast the stability timeout.
     """
 
     def __init__(self, router: FreeboxRouter, node: Mapping[str, Any]) -> None:

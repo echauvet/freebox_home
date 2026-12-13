@@ -1,19 +1,8 @@
-"""Pure helpers that interpret Freebox Home node JSON; entities only call them.
+"""Pure helpers interpreting Freebox Home node JSON.
 
-A home node looks like::
-
-    {
-        "id": 287, "label": "Cuisine", "category": "shutter",
-        "type": {"inherit": "node::ios", "endpoints": [...]},   # all endpoints
-        "show_endpoints": [                                        # with values
-            {"id": 1, "name": "position_set", "ep_type": "signal", "value": 0},
-            {"id": 2, "name": "position_set", "ep_type": "slot", "value": 0},
-            ...
-        ],
-        "props": {...},
-    }
-
-``slot`` endpoints are commands, ``signal`` endpoints report a value.
+A node has ``id``, ``label``, ``category``, ``type.inherit`` (``node::ios``...),
+``props`` and ``show_endpoints`` (with values): ``slot`` endpoints are commands,
+``signal`` endpoints report a ``value`` and its ``history``.
 """
 
 from __future__ import annotations
@@ -55,10 +44,7 @@ KEYFOB_BUTTONS: tuple[str, ...] = ("alarm_1_on", "alarm_off", "alarm_2_on", "not
 
 
 def as_text(value: Any) -> str | None:
-    """``value`` as a string, None when missing.
-
-    The box returns some versions/models as numbers; the device registry wants str.
-    """
+    """``value`` as a stripped str (the box sends some as numbers), None if empty."""
     if value is None:
         return None
     text = str(value).strip()
@@ -173,10 +159,7 @@ def alarm_state(value: Any) -> str | None:
 
 
 def keyfob_last_action(endpoint: Mapping[str, Any] | None) -> str | None:
-    """Return the last keyfob button pressed.
-
-    Read from the history: the endpoint value is unreliable when polling.
-    """
+    """Last keyfob button pressed, from the history (the value is unreliable)."""
     if endpoint is None:
         return None
     history = endpoint.get("history") or []

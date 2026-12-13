@@ -1,8 +1,7 @@
-"""Diagnostics: raw data the Freebox returns, to debug without guessing.
+"""Diagnostics: raw Freebox data, for the whole box or one home node.
 
-Download them from the integration page (whole box) or from a device page
-(one home node). Credentials, addresses, serial numbers and the alarm code
-are redacted; LAN host names are not included at all.
+Credentials, addresses, serials and the alarm code are redacted; LAN host
+names are left out entirely.
 """
 
 from __future__ import annotations

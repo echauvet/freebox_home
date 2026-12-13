@@ -218,7 +218,7 @@ class FreeboxOptions:
 
 
 def validate_bool(value: Any) -> bool:
-    """A boolean option.
+    """Validate a boolean option.
 
     Raises:
         TypeError: if ``value`` is not a boolean.

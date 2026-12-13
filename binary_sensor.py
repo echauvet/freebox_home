@@ -1,8 +1,4 @@
-"""Freebox binary sensors.
-
-Home nodes (motion, opening, tamper), LAN port links, degraded RAID arrays
-and the fibre (FTTH) link.
-"""
+"""Binary sensors: home nodes, LAN port links, degraded RAID, FTTH link."""
 
 from __future__ import annotations
 
@@ -13,7 +9,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import (
@@ -28,6 +24,7 @@ from .entity import (
     FreeboxFeatureEntity,
     FreeboxHomeEntity,
     FreeboxLanPortEntity,
+    async_add_new_entities,
     async_add_node_entities,
 )
 from .logic.features import LINE_KEY
@@ -44,61 +41,33 @@ async def async_setup_entry(
     entry: FreeboxConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create the router, LAN port and home node binary sensors.
-
-    Home nodes, from their signal endpoints:
-
-    * ``cover`` signal (any node): tamper detection of the case.
-    * ``trigger`` signal: motion for PIR sensors, opening for door/window sensors.
-    """
+    """Create the router (LAN port, RAID, FTTH) and home node binary sensors."""
     router = entry.runtime_data
-    entities: list[BinarySensorEntity] = [
-        FreeboxLanPortLinkSensor(router, port_id, LAN_PORT_LINK_SENSOR)
-        for port_id in router.lan_ports
-    ]
-    entities.extend(
-        FreeboxRaidDegradedSensor(router, raid) for raid in router.raids.values()
-    )
     if router.features.media == "ftth":
-        entities.append(FreeboxFtthLinkSensor(router))
-    async_add_entities(entities)
-
-    known_raids: set[int] = set(router.raids)
-
-    @callback
-    def _add_new_raids() -> None:
-        new = [
-            FreeboxRaidDegradedSensor(router, raid)
-            for raid_id, raid in router.raids.items()
-            if raid_id not in known_raids
-        ]
-        known_raids.update(raid["id"] for raid in router.raids.values())
-        if new:
-            async_add_entities(new)
-
-    entry.async_on_unload(router.signals.subscribe(TOPIC_STORAGE, _add_new_raids))
-
-    known_ports: set[int] = set(router.lan_ports)
-
-    @callback
-    def _add_new_ports() -> None:
-        new = [
+        async_add_entities([FreeboxFtthLinkSensor(router)])
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_STORAGE,
+        lambda: router.raids,
+        lambda raid_id: [FreeboxRaidDegradedSensor(router, router.raids[raid_id])],
+    )
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_LAN_PORTS,
+        lambda: router.lan_ports,
+        lambda port_id: [
             FreeboxLanPortLinkSensor(router, port_id, LAN_PORT_LINK_SENSOR)
-            for port_id in router.lan_ports
-            if port_id not in known_ports
-        ]
-        known_ports.update(router.lan_ports)
-        if new:
-            async_add_entities(new)
-
-    entry.async_on_unload(router.signals.subscribe(TOPIC_LAN_PORTS, _add_new_ports))
+        ],
+    )
     async_add_node_entities(entry, async_add_entities, _node_entities)
 
 
 def _node_entities(
     router: FreeboxRouter, node: Mapping[str, Any]
 ) -> list[FreeboxHomeNodeBinarySensor]:
-    """Binary sensors of the signal endpoints of a node."""
+    """``cover`` signal: case tamper; ``trigger``: motion (PIR) or opening (DWS)."""
     category = node.get("category")
     entities: list[FreeboxHomeNodeBinarySensor] = []
     for endpoint in node.get("show_endpoints") or []:

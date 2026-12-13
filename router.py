@@ -1,19 +1,8 @@
-"""Freebox router: API access, refresh scheduling and shared state.
+"""Freebox router: refresh scheduling and shared state (session in :mod:`.api`).
 
-:meth:`FreeboxRouter.async_setup` reads everything from the box once, at
-startup. Entities read their state from :class:`FreeboxRouter` and subscribe
-to the topics they depend on (:mod:`.logic.pubsub`): after each update the router
-publishes only the topics whose data changed.
-
-After startup, nothing refreshes "everything" (see :mod:`.logic.polling`):
-
-* the box pushes LAN host presence over its WebSocket (:mod:`.events`);
-* each data group is polled at its own rate (alarm sensors every few
-  seconds, disks every half hour...), one group at a time;
-* after a command, :meth:`FreeboxRouter.start_fast_refresh` follows the
-  affected home node for a short time.
-
-All requests go through one lock, so the box never gets a burst.
+Host presence is pushed (:mod:`.events`), each data group is polled at its own
+rate (:mod:`.logic.polling`), and only changed topics are published
+(:mod:`.logic.pubsub`). One lock serialises requests: never a burst on the box.
 """
 
 from __future__ import annotations
@@ -24,38 +13,35 @@ from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from datetime import timedelta
 import logging
-from pathlib import Path
-import shutil
-import socket
 import time
 from typing import Any
 
 from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
+from freebox_api.exceptions import HttpRequestError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
-from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util, slugify
+from homeassistant.util import dt as dt_util
 
+from .api import (
+    FREEBOX_ERRORS,
+    FreeboxAuthError,
+    FreeboxUnreachableError,
+    async_close_api,
+    async_get_system_config,
+    get_hosts_list_if_supported,
+)
 from .const import (
-    API_VERSION,
-    APP_DESC,
     CONNECTION_SENSORS_KEYS,
     DOMAIN,
     FAST_REFRESH_NO_CHANGE_TIMEOUT,
-    STORAGE_KEY,
-    STORAGE_VERSION,
-    TOKEN_DIR_MODE,
-    TOKEN_FILE_MODE,
     FreeboxHomeCategory,
 )
 from .events import FreeboxEventListener
-from .features import FREEBOX_ERRORS, FreeboxFeatures
+from .features import FreeboxFeatures
 from .logic.fast_refresh import FastRefreshTracker
 from .logic.features import (
     FEATURE_GROUPS,
@@ -91,11 +77,9 @@ from .logic.pubsub import (
     node_topic,
 )
 from .logic.utilities import (
-    api_error_code,
     disk_device_identifier,
     error_text,
     freebox_model_name,
-    is_token_refused,
     node_device_identifier,
     player_device_identifier,
     safe_get,
@@ -109,151 +93,6 @@ FreeboxConfigEntry = ConfigEntry["FreeboxRouter"]
 Snapshot = dict[str, Any]
 
 
-# Bound on the logout sent when closing: the box may be the reason we close.
-LOGOUT_TIMEOUT = 5
-
-
-class FreeboxUnreachableError(HomeAssistantError):
-    """The box does not answer (or the session is closed)."""
-
-
-class FreeboxAuthError(FreeboxUnreachableError):
-    """The box refuses the application token (revoked in Freebox OS)."""
-
-
-async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
-    """System configuration of the box, checked to identify it (``mac``).
-
-    Raises:
-        FreeboxAuthError: the application token is refused.
-        FreeboxUnreachableError: the box does not answer, refuses the login for
-            another reason (rate limit...), or answers garbage.
-    """
-    try:
-        config = await api.system.get_config()
-    except AuthorizationError as err:
-        if is_token_refused(err):
-            raise FreeboxAuthError(
-                f"Freebox refused the application token: {error_text(err)}"
-            ) from err
-        raise FreeboxUnreachableError(
-            f"Freebox login failed: {error_text(err)}"
-        ) from err
-    except FREEBOX_ERRORS as err:
-        raise FreeboxUnreachableError(
-            f"Error communicating with Freebox: {error_text(err)}"
-        ) from err
-    except (KeyError, ValueError) as err:
-        # Malformed JSON, or a reply without "success"
-        raise FreeboxUnreachableError(
-            f"Unexpected answer from Freebox: {err!r}"
-        ) from err
-    if not isinstance(config, Mapping) or not config.get("mac"):
-        raise FreeboxUnreachableError("Unexpected answer from Freebox (no system data)")
-    return config
-
-
-async def get_hosts_list_if_supported(
-    fbx_api: Freepybox,
-) -> tuple[bool, list[dict[str, Any]]]:
-    """Return ``(supported, hosts)``.
-
-    A box in bridge mode refuses the LAN hosts request with ``error_code``
-    ``nodev``: report it as unsupported instead of failing.
-
-    Raises:
-        HttpRequestError: for any other API error.
-    """
-    try:
-        hosts = await fbx_api.lan.get_hosts_list()
-    except HttpRequestError as err:
-        if api_error_code(err) == "nodev":
-            _LOGGER.warning("Hosts list not supported (bridge mode?)")
-            return False, []
-        raise
-    return True, hosts or []
-
-
-def _secure_token_storage(token_file: Path) -> None:
-    """Restrict the token folder and file to the owner (runs in the executor)."""
-    with suppress(OSError):
-        token_file.parent.chmod(TOKEN_DIR_MODE)
-    if token_file.exists():
-        try:
-            token_file.chmod(TOKEN_FILE_MODE)
-        except OSError as err:
-            _LOGGER.warning(
-                "Could not restrict permissions of %s: %s", token_file, error_text(err)
-            )
-
-
-def token_path(hass: HomeAssistant, host: str) -> Path:
-    """Application token file of ``host``, in ``.storage/freebox_home/``."""
-    return (
-        Path(Store(hass, STORAGE_VERSION, STORAGE_KEY).path) / f"{slugify(host)}.conf"
-    )
-
-
-async def get_api(
-    hass: HomeAssistant, host: str, registration_name: str | None = None
-) -> Freepybox:
-    """Create the Freepybox client of ``host`` (not opened yet).
-
-    ``registration_name`` is the name shown for the application in Freebox
-    OS; it defaults to the host name of this machine. It is descriptive only:
-    a saved token stays valid when it changes.
-    """
-    token_file = token_path(hass, host)
-    await hass.async_add_executor_job(
-        lambda: token_file.parent.mkdir(
-            mode=TOKEN_DIR_MODE, parents=True, exist_ok=True
-        )
-    )
-    app_desc = {**APP_DESC, "device_name": registration_name or socket.gethostname()}
-    return Freepybox(app_desc, token_file, API_VERSION)
-
-
-async def async_remove_token(hass: HomeAssistant, host: str) -> None:
-    """Delete the application token of ``host`` (refused by the box)."""
-    await hass.async_add_executor_job(token_path(hass, host).unlink, True)
-
-
-async def async_copy_token(hass: HomeAssistant, old_host: str, new_host: str) -> None:
-    """Reuse the application token of ``old_host`` for ``new_host`` (same box).
-
-    Nothing is copied when there is no token, or one already exists.
-    """
-    source, target = token_path(hass, old_host), token_path(hass, new_host)
-
-    def _copy() -> None:
-        if source.exists() and not target.exists():
-            shutil.copy2(source, target)
-
-    await hass.async_add_executor_job(_copy)
-
-
-async def async_close_api(api: Freepybox) -> None:
-    """Log out and close the HTTP session, whatever the state of the box.
-
-    ``Freepybox.close()`` logs out first and leaves the session open when the
-    box does not answer (or when the API was never fully opened): use this
-    instead. The logout is only sent for an open session, and bounded.
-    """
-    access = getattr(api, "_access", None)
-    if access is not None and access.session_token:
-        with suppress(Exception):  # the session is closed below anyway
-            async with asyncio.timeout(LOGOUT_TIMEOUT):
-                await access.post("login/logout")
-    session = getattr(api, "_session", None)
-    if session is not None and not session.closed:
-        await session.close()
-
-
-async def async_secure_token(hass: HomeAssistant, api: Freepybox) -> None:
-    """Make sure the application token of ``api`` is readable by its owner only."""
-    await hass.async_add_executor_job(_secure_token_storage, Path(api.token_file))
-
-
 class FreeboxRouter:
     """State and API access for one Freebox."""
 
@@ -265,7 +104,7 @@ class FreeboxRouter:
         freebox_config: Mapping[str, Any],
         options: FreeboxOptions,
     ) -> None:
-        """Initialise from the system configuration returned by the box."""
+        """Initialise from the box system configuration."""
         self.hass = hass
         self.config_entry = entry
         self.options = options
@@ -297,9 +136,8 @@ class FreeboxRouter:
         self.disks: dict[int, dict[str, Any]] = {}
         self.raids: dict[int, dict[str, Any]] = {}
         self.home_nodes: dict[int, dict[str, Any]] = {}
-        # Ids returned by the last successful home nodes request. A node that
-        # disappears keeps its last data (entities must not crash) but its
-        # entities become unavailable.
+        # Ids in the last node list: a vanished node keeps its data (entities
+        # must not crash) but goes unavailable.
         self.present_node_ids: set[int] = set()
         # Temperatures by sensor id, and their names (they vary by model)
         self.sensors_temperature: dict[str, Any] = {}
@@ -307,9 +145,8 @@ class FreeboxRouter:
         self.sensors_connection: dict[str, Any] = {}
         # Fans by id: {"id", "name", "value" (rpm)}
         self.fans: dict[str, dict[str, Any]] = {}
-        # LAN switch ports by id, and the traffic of the watched ones (None
-        # when the request failed). Traffic needs one request per port: it is
-        # only fetched for ports with an enabled traffic sensor.
+        # LAN ports, and traffic (None on failure) of watched ports only: one
+        # request per port.
         self.lan_ports: dict[int, dict[str, Any]] = {}
         self.lan_port_stats: dict[int, dict[str, Any] | None] = {}
         self._lan_port_watchers: Counter[int] = Counter()
@@ -322,7 +159,7 @@ class FreeboxRouter:
         self._background_tasks: list[asyncio.Task[None]] = []
         self._wake: dict[str, asyncio.Event] = {}
         self._failing_groups: set[str] = set()
-        # When the last pushed event of each LAN host was received
+        # Monotonic time of the last pushed event, by LAN host
         self._host_event_at: dict[str, float] = {}
         self.events = FreeboxEventListener(
             api,
@@ -332,11 +169,10 @@ class FreeboxRouter:
         )
         # A home endpoint value change was pushed on the current connection
         self._home_event_seen = False
-        # Nodes refreshed after a pushed event, and those with another event
-        # received during that refresh (refreshed once more afterwards)
+        # Nodes refreshing after an event, and those to refresh once more
         self._node_event_tasks: dict[int, asyncio.Task[None]] = {}
         self._node_event_pending: set[int] = set()
-        # When the alarm node detail was last fetched (monotonic seconds)
+        # Monotonic time of the last alarm node detail fetch
         self._alarm_detail_at: float | None = None
         # Box uptime (s) and when it was read (monotonic), for auto reboots
         self._uptime: tuple[float, float] | None = None
@@ -361,9 +197,7 @@ class FreeboxRouter:
     async def async_setup(self, syst_datas: Mapping[str, Any]) -> None:
         """Read every data set once, before the entities are created.
 
-        ``syst_datas`` is the system configuration the router was built from
-        (see :func:`async_get_system_config`). A failing request is logged:
-        the entities of its data set start empty or unknown.
+        A failing request is logged: its entities start empty or unknown.
         """
         async with self._api_lock:
             await self._update_device_trackers()
@@ -428,12 +262,7 @@ class FreeboxRouter:
 
     @property
     def poll_intervals(self) -> dict[str, float]:
-        """Current interval of each polled data group, in seconds.
-
-        The base intervals are options; home nodes and LAN hosts are polled
-        more slowly while the box pushes their changes. Groups the box does
-        not support are left out.
-        """
+        """Interval (s) of each supported group; home and hosts slower when pushed."""
         options = self.options
         intervals: dict[str, float] = {}
         if self.has_home_automation:
@@ -470,11 +299,7 @@ class FreeboxRouter:
         update: Callable[[], Awaitable[None]],
         snapshot: Callable[[], Snapshot],
     ) -> None:
-        """Run ``update`` at the group's interval, or sooner when woken.
-
-        The interval is read again before each wait: it follows what the box
-        pushes. Only the topics whose snapshot changed are published.
-        """
+        """Run ``update`` at the group's (current) interval, or sooner when woken."""
         # Already set if the group was woken before its loop started
         wake = self._wake.setdefault(name, asyncio.Event())
         while True:
@@ -506,11 +331,7 @@ class FreeboxRouter:
                         _LOGGER.info("Polling %s works again", name)
 
     def _wake_group(self, name: str) -> None:
-        """Poll a group now instead of waiting for its interval.
-
-        Before the loops start, the request is kept: the group then polls as
-        soon as its loop starts.
-        """
+        """Poll a group now (kept until its loop starts, if not running yet)."""
         self._wake.setdefault(name, asyncio.Event()).set()
 
     # ---------------------------------------------------------------- snapshots
@@ -603,11 +424,7 @@ class FreeboxRouter:
     # ---------------------------------------------------------- pushed events
 
     def _on_events_connection(self, connected: bool) -> None:
-        """The WebSocket connected or dropped: resynchronise what it covers.
-
-        Events may have been missed while it was down, and the polling
-        intervals depend on what is pushed.
-        """
+        """WebSocket up or down: resync (events may be missed, intervals change)."""
         if not connected:
             self._home_event_seen = False
         self._wake_group("hosts")
@@ -630,10 +447,10 @@ class FreeboxRouter:
         self.signals.publish(host_topic(mac), *((TOPIC_HOST_LIST,) if is_new else ()))
 
     def _on_home_event(self, event: str, result: Any) -> None:
-        """A home automation event: refresh the node it names, or the list.
+        """Refresh the node a home event names, or the whole list.
 
-        Home polling is only relaxed once endpoint value changes (sensor
-        triggers) are pushed: other home events do not cover them.
+        Home polling relaxes only once endpoint value changes (sensor triggers)
+        are pushed: other home events do not cover them.
         """
         if event == HOME_VALUE_EVENT and not self._home_event_seen:
             _LOGGER.info("The Freebox pushes home value changes: polling relaxed")
@@ -670,10 +487,9 @@ class FreeboxRouter:
                 del self._node_event_tasks[node_id]
 
     async def _update_device_trackers(self) -> None:
-        """Refresh LAN hosts, plus a synthetic entry for the router itself.
+        """Refresh LAN hosts plus a synthetic router entry.
 
-        In bridge mode the hosts list is unavailable: only the router entry is
-        kept, and the request is not retried until the next reload.
+        Bridge mode: only the router entry, not retried until the next reload.
         """
         hosts: list[dict[str, Any]] = []
         requested = time.monotonic()
@@ -782,10 +598,9 @@ class FreeboxRouter:
                 _LOGGER.warning("Error fetching RAID data: %s", error_text(err))
 
     async def _update_lan_ports(self) -> None:
-        """Refresh the LAN switch ports, then the traffic of the watched ones.
+        """Refresh LAN switch ports, then the traffic of the watched ones.
 
-        A box that refuses the request from the start (API error) is taken as
-        not supporting it: it is not asked again until the next reload.
+        An API error before any success means unsupported until the next reload.
         """
         if not self.supports_lan_ports:
             return
@@ -970,14 +785,11 @@ class FreeboxRouter:
         initial_signature: tuple[Any, ...] | None = None,
         expect_change: bool = False,
     ) -> None:
-        """Poll one node every ``temp_refresh_interval`` seconds until done.
+        """Poll one node every ``temp_refresh_interval`` s until done (restarts).
 
-        The stop rule is :class:`~.logic.fast_refresh.FastRefreshTracker`;
-        ``initial_signature`` is the node state before the command (default:
-        the current one). Starting it again for the same node restarts it.
-        Requests never overlap. With ``expect_change`` (a move was asked),
-        an io-homecontrol device that never reacts counts against the health
-        of its radio stack (see :mod:`.logic.health`).
+        ``initial_signature``: node state before the command (default: current).
+        With ``expect_change``, an io-homecontrol node that never reacts counts
+        against :mod:`.logic.health`.
         """
         self.stop_fast_refresh(node_id)
         if initial_signature is None:
@@ -1131,10 +943,9 @@ class FreeboxRouter:
         self._wake_group("wifi")
 
     async def close(self) -> None:
-        """Stop background work, wait for it to end, then close the API session.
+        """Cancel and await background work, then close the API session.
 
-        Waiting matters: a task blocked on the request lock would otherwise
-        resume on a closed session.
+        Awaiting keeps a task blocked on the lock from resuming on a closed session.
         """
         tasks = [
             *self._background_tasks,
@@ -1153,10 +964,7 @@ class FreeboxRouter:
     # -------------------------------------------------------------- properties
 
     def reports_device(self, device: dr.DeviceEntry) -> bool:
-        """True when ``device`` is the router or something the box still reports.
-
-        Used to tell stale devices (deletable by the user) from live ones.
-        """
+        """True when ``device`` is the router or still reported (else stale)."""
         identifiers = {
             ident for domain, ident in device.identifiers if domain == DOMAIN
         }

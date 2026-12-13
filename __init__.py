@@ -29,6 +29,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
+from .api import (
+    FREEBOX_ERRORS,
+    FreeboxAuthError,
+    FreeboxUnreachableError,
+    async_close_api,
+    async_get_system_config,
+    async_remove_token,
+    async_secure_token,
+    get_api,
+)
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -41,18 +51,7 @@ from .const import (
 from .logic.utilities import is_reboot_due, is_token_refused
 from .logic.validation import FreeboxOptions, sanitize_options
 from .open_helper import AppTokenMissingError, async_open_freebox
-from .router import (
-    FREEBOX_ERRORS,
-    FreeboxAuthError,
-    FreeboxConfigEntry,
-    FreeboxRouter,
-    FreeboxUnreachableError,
-    async_close_api,
-    async_get_system_config,
-    async_remove_token,
-    async_secure_token,
-    get_api,
-)
+from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -77,10 +76,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the domain actions."""
 
     async def async_reboot(call: ServiceCall) -> None:
-        """Deprecated action: reboot every configured Freebox.
-
-        Each use raises a repair issue pointing to the reboot button.
-        """
+        """Deprecated: reboot every loaded Freebox; raises a repair issue."""
         ir.async_create_issue(
             hass,
             DOMAIN,
@@ -131,12 +127,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> bool:
-    """Refuse an entry created by version 1.x; accept any newer minor version.
+    """Refuse a 1.x entry (minor version below 4); accept any newer one.
 
-    Entries of 1.x (minor version below 4) still have the unique IDs and device
-    identifiers of that version: 2.x up to 2.1 rewrote them, this version no
-    longer does. Loading one as is would duplicate every entity, so it is left
-    in "migration error" with a repair issue telling how to recover.
+    Only 2.0-2.1 rewrote 1.x unique IDs: loading one now would duplicate every
+    entity, so it stays in "migration error" with a repair issue.
     """
     if (
         entry.version == CONFIG_ENTRY_VERSION
@@ -169,18 +163,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
 
     api = await get_api(hass, host, entry.data.get(CONF_REGISTRATION_NAME))
     try:
-        # Never ask for a new token here: it would show a request on the box
-        # front panel nobody is waiting for. Reauthentication does it.
+        # No token request here: nobody watches the box panel. Reauth does it.
         await async_open_freebox(hass, api, host, port, request_token=False)
         await async_secure_token(hass, api)
         freebox_config = await async_get_system_config(api)
         router = FreeboxRouter(hass, entry, api, freebox_config, options)
         await router.async_setup(freebox_config)
     except BaseException as err:
-        # Never leak the HTTP session, whatever happened
         await async_close_api(api)
-        # Only a missing or refused token needs the user: a login refused
-        # for another reason (rate limit...) is retried.
+        # Only a missing or refused token needs the user; other login
+        # refusals (rate limit...) are retried.
         if isinstance(err, (AppTokenMissingError, FreeboxAuthError)) or (
             isinstance(err, AuthorizationError) and is_token_refused(err)
         ):
@@ -243,16 +235,14 @@ async def _async_setup_scheduled_reboot(
 ) -> None:
     """Reboot the box every ``reboot_interval_days`` days at ``reboot_time`` (local).
 
-    The date of the last reboot is persisted, so restarting Home Assistant
-    neither postpones nor skips a reboot. When the schedule is first enabled,
-    today becomes day 0 and the first reboot happens N days later.
+    The last reboot date is persisted: restarts neither postpone nor skip one.
+    Enabling the schedule makes today day 0.
     """
     store: Store[dict[str, str]] = Store(
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     )
     if options.reboot_interval_days <= 0:
-        # Forget the last reboot: enabling the schedule again starts at day 0
-        # instead of rebooting the same night.
+        # Re-enabling then starts at day 0, not with a reboot the same night.
         await store.async_remove()
         return
 
@@ -315,11 +305,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> None:
-    """Forget the reboot schedule and the application token of a deleted entry.
-
-    Without the token, adding the box again shows a new request on its front
-    panel instead of reusing a token that may have been revoked.
-    """
+    """Forget the reboot schedule and the token (re-adding requests a fresh one)."""
     await Store(
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     ).async_remove()
@@ -329,9 +315,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> 
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: FreeboxConfigEntry, device: DeviceEntry
 ) -> bool:
-    """Allow deleting a device the box no longer reports (stale device).
-
-    The router itself and the devices the box still reports are kept: they
-    would come back at the next update.
-    """
+    """Allow deleting only devices the box no longer reports (others come back)."""
     return not entry.runtime_data.reports_device(device)
