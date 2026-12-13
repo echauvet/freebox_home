@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-13
+
+### Changed
+
+- Reworked the English and French README introductions with a clearer release
+  badge, feature cards and a concise summary of the latest changes.
+- Added architecture and entity-map diagrams in both languages, generated from
+  the shared SVG source.
+
 ## [3.2.0] - 2026-12-13
 
 ### Added
@@ -400,7 +409,8 @@ are rebuilt.
 - Complete integration setup
 - Translation support for 28+ languages
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.2.1...HEAD
+[3.2.1]: https://github.com/echauvet/freebox_home/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/echauvet/freebox_home/compare/v3.0.0...v3.2.0
 [3.0.0]: https://github.com/echauvet/freebox_home/compare/v2.1.0...v3.0.0
 [2.1.0]: https://github.com/echauvet/freebox_home/compare/v2.0.0...v2.1.0

@@ -82,7 +82,7 @@ SEGMENTS = [
 ]
 ROWS = [
     ("2.0.0", [720, 720, 120, 60, 34]),
-    ("3.0.0", [360, 120, 60, 30, 34]),  # unchanged since 2.1.0
+    ("3.2.1", [360, 120, 60, 30, 34]),  # unchanged since 2.1.0
 ]
 
 W, H = 760, 300
@@ -96,7 +96,7 @@ parts = [
     '<title id="t">Requests sent to the Freebox per hour</title>',
     '<desc id="d">Version 2.0.0: 1,654 requests an hour (home automation list '
     "720, alarm detail 720, box state 120, LAN ports 60, devices, calls, Wi-Fi "
-    "and disks 34). Version 3.0.0, as since 2.1.0: 604 an hour (360, 120, 60, "
+    "and disks 34). Version 3.2.1, as since 2.1.0: 604 an hour (360, 120, 60, "
     "30, 34), 64 % fewer.</desc>",
     STYLE,
     f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" class="surface"/>',
@@ -105,7 +105,7 @@ parts = [
         24,
         56,
         "Alarm with sensors, default options, device presence pushed by the box;"
-        " 3.0.0 sends the same as 2.1.0",
+        " 3.2.1 sends the same as 2.1.0",
         cls="ink2",
         size=12.5,
     ),
@@ -928,9 +928,9 @@ FR: dict[str, dict[str, str]] = {
         "Requests sent to the Freebox per hour": "Requêtes envoyées à la Freebox par heure",
         "Requests sent to the box per hour": "Requêtes envoyées à la box par heure",
         "Alarm with sensors, default options, device presence pushed by the box;"
-        " 3.0.0 sends the same as 2.1.0": (
+        " 3.2.1 sends the same as 2.1.0": (
             "Alarme avec capteurs, options par défaut, présence poussée par la box ;"
-            " la 3.0.0 en envoie autant que la 2.1.0"
+            " la 3.2.1 en envoie autant que la 2.1.0"
         ),
         "1,000": f"1{NBSP}000",
         "1,500": f"1{NBSP}500",
@@ -1000,7 +1000,7 @@ FR_DESC = {
     "toutes les 3 s pendant 60 s au plus.",
     "requests-per-hour": "Version 2.0.0 : 1 654 requêtes par heure (liste domotique "
     "720, détail de l'alarme 720, état de la box 120, ports LAN 60, appareils, "
-    "appels, Wi-Fi et disques 34). Version 3.0.0, comme depuis la 2.1.0 : 604 par "
+    "appels, Wi-Fi et disques 34). Version 3.2.1, comme depuis la 2.1.0 : 604 par "
     "heure (360, 120, 60, 30, 34), soit 64 % de moins.",
     "io-homecontrol-watchdog": "Un volet qui n'est pas à sa cible reçoit l'ordre de "
     "bouger et il est suivi. S'il bouge, la radio va bien et l'alerte éventuelle est "

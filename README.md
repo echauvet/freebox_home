@@ -16,9 +16,9 @@
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.0">
-    <img src="https://img.shields.io/badge/version-3.2.0-2ea44f?style=for-the-badge"
-         alt="Version 3.2.0">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.1">
+    <img src="https://img.shields.io/badge/version-3.2.1-2ea44f?style=for-the-badge"
+         alt="Version 3.2.1">
   </a>
 </p>
 
@@ -39,9 +39,8 @@
 </table>
 
 > [!TIP]
-> **New in 3.2.0:** removed devices no longer leave stale entities, new RAID
-> arrays and LAN ports are discovered automatically, and setup failures cleanly
-> close the API session.
+> **New in 3.2.1:** the README now includes richer architecture and entity
+> diagrams in English and French.
 
 <p align="center">
   <a href="#supported-boxes">Supported boxes</a> ·
@@ -243,7 +242,7 @@ and reboots it itself when the radio hangs.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.2.0 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.2.1 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
 | | How |

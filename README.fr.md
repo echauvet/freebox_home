@@ -16,9 +16,9 @@
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.0">
-    <img src="https://img.shields.io/badge/version-3.2.0-2ea44f?style=for-the-badge"
-         alt="Version 3.2.0">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.2.1">
+    <img src="https://img.shields.io/badge/version-3.2.1-2ea44f?style=for-the-badge"
+         alt="Version 3.2.1">
   </a>
 </p>
 
@@ -39,10 +39,8 @@
 </table>
 
 > [!TIP]
-> **Nouveautés de la 3.2.0 :** les appareils retirés ne laissent plus
-> d'entités obsolètes, les nouveaux RAID et ports LAN sont détectés
-> automatiquement, et les erreurs de configuration ferment proprement la session
-> API.
+> **Nouveautés de la 3.2.1 :** les README proposent désormais des diagrammes
+> d'architecture et de carte des entités plus riches, en français et en anglais.
 
 <p align="center">
   <a href="#box-compatibles">Box compatibles</a> ·
@@ -250,7 +248,7 @@ quand la radio est bloquée.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.fr.svg" width="760"
-       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.2.0 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
+       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.2.1 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
 | | Comment |
