@@ -16,9 +16,9 @@
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.2">
-    <img src="https://img.shields.io/badge/version-3.3.2-2ea44f?style=for-the-badge"
-         alt="Version 3.3.2">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.3">
+    <img src="https://img.shields.io/badge/version-3.3.3-2ea44f?style=for-the-badge"
+         alt="Version 3.3.3">
   </a>
 </p>
 
@@ -28,7 +28,11 @@
 </p>
 
 > [!TIP]
-> **New in 3.3.2:** the Freebox Home icon and logo in Home Assistant, and the
+> **New in 3.3.3:** gentler on the box (67 % fewer requests than 2.0.0, kept-alive
+> connection, spaced requests), and box reboots handled cleanly: entities go
+> unavailable at once and come back as soon as the box answers.
+>
+> **3.3.2:** the Freebox Home icon and logo in Home Assistant, and the
 > quality scale complete up to platinum, with every line of code tested.
 >
 > **3.3.1:** the Mini 4K and the One are recognized, a guide per box model,

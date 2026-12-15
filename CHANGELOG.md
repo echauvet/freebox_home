@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-15
+
 ### Fixed
 
 - While the box restarts it answers with error pages instead of JSON:
@@ -304,7 +306,8 @@ rebuilt setup, recovery and options.
 ### Added
 - Initial release with documentation and translations.
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.2...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.3...HEAD
+[3.3.3]: https://github.com/echauvet/freebox_home/compare/v3.3.2...v3.3.3
 [3.3.2]: https://github.com/echauvet/freebox_home/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/echauvet/freebox_home/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/echauvet/freebox_home/compare/v3.2.1...v3.3.0

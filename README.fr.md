@@ -16,9 +16,9 @@
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.2">
-    <img src="https://img.shields.io/badge/version-3.3.2-2ea44f?style=for-the-badge"
-         alt="Version 3.3.2">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.3">
+    <img src="https://img.shields.io/badge/version-3.3.3-2ea44f?style=for-the-badge"
+         alt="Version 3.3.3">
   </a>
 </p>
 
@@ -28,9 +28,14 @@
 </p>
 
 > [!TIP]
-> **Nouveautés de la 3.3.2 :** l'icône et le logo Freebox Home dans Home
-> Assistant, et l'échelle de qualité complète jusqu'au niveau platine, avec
-> chaque ligne de code testée.
+> **Nouveautés de la 3.3.3 :** la box est davantage ménagée (67 % de requêtes
+> en moins qu'en 2.0.0, connexion maintenue, requêtes espacées), et ses
+> redémarrages sont gérés proprement : les entités deviennent indisponibles
+> aussitôt et reviennent dès que la box répond.
+>
+> **3.3.2 :** l'icône et le logo Freebox Home dans Home Assistant, et
+> l'échelle de qualité complète jusqu'au niveau platine, avec chaque ligne de
+> code testée.
 >
 > **3.3.1 :** la Mini 4K et la One sont reconnues, un guide par modèle de box,
 > et les mises à jour du firmware sont suivies sans redémarrage.
