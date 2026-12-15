@@ -56,6 +56,7 @@ from .logic.polling import (
     ALARM_CATEGORIES,
     ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
+    PERMISSIONS_RECHECK_INTERVAL,
     event_node_id,
     home_interval,
     host_mac,
@@ -174,6 +175,8 @@ class FreeboxRouter:
         self._node_event_pending: set[int] = set()
         # Monotonic time of the last alarm node detail fetch
         self._alarm_detail_at: float | None = None
+        # Monotonic time of the last permission check, while 'home' is missing
+        self._permissions_checked_at: float | None = None
         # Box uptime (s) and when it was read (monotonic), for auto reboots
         self._uptime: tuple[float, float] | None = None
         self.io_health = IoHealth()
@@ -674,6 +677,14 @@ class FreeboxRouter:
         if not self.has_home_automation:
             return
         if not self.home_granted:
+            # Not at every poll (every few seconds): once a minute is enough.
+            checked = self._permissions_checked_at
+            if (
+                checked is not None
+                and time.monotonic() - checked < PERMISSIONS_RECHECK_INTERVAL
+            ):
+                return
+            self._permissions_checked_at = time.monotonic()
             try:
                 permissions = await self._api.get_permissions()
             except FREEBOX_ERRORS as err:

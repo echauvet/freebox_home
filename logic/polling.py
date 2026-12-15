@@ -53,6 +53,9 @@ LINE_INTERVAL = 300  # xDSL / FTTH details
 DOWNLOADS_INTERVAL = 60
 PLAYERS_INTERVAL = 30
 
+# While the 'home' permission is missing, how often to check it again (s)
+PERMISSIONS_RECHECK_INTERVAL = 60
+
 # Node categories whose events must be seen quickly
 ALARM_CATEGORIES = frozenset({"alarm", "pir", "dws", "kfb"})
 

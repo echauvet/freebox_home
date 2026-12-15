@@ -5,6 +5,16 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Gentler on the box:
+  - the HTTPS connection is kept open 50 s between requests (was 15 s; the
+    box keeps it 60 s), sparing the box a TLS handshake for most requests;
+  - at least 0.25 s between two requests, so the bursts of startup and of the
+    return of the box after a reboot are spread out;
+  - while the *home* permission is missing, it is checked once a minute
+    instead of at every home poll (every 10 s by default).
+
 ## [3.3.2] - 2026-12-15
 
 ### Added

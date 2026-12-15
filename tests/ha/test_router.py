@@ -21,6 +21,7 @@ from custom_components.freebox_home.logic.nodes import node_signature
 from custom_components.freebox_home.logic.polling import (
     ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
+    PERMISSIONS_RECHECK_INTERVAL,
 )
 from custom_components.freebox_home.logic.validation import (
     CONF_POLL_CALLS_INTERVAL,
@@ -159,8 +160,9 @@ async def test_every_request_failing(
     assert not router.features.players
     assert {"bss", "players"} <= router.features.unsupported
 
-    # Permissions known, then the node list fails
+    # Permissions known (checked again a minute later), then the node list fails
     mock_api.get_permissions.side_effect = None
+    router._permissions_checked_at -= PERMISSIONS_RECHECK_INTERVAL
     mock_api.home.get_home_nodes.side_effect = TimeoutError
     await async_poll(hass, config_entry, "home")
     assert router.home_granted
@@ -218,8 +220,15 @@ async def test_home_permission_issue(
     assert issues.async_get_issue(DOMAIN, issue_id) is not None
     assert hass.states.get("cover.cuisine") is None
 
-    # Granted in Freebox OS: the issue goes, the devices come
+    # Granted in Freebox OS: not asked again within the minute
+    mock_api.get_permissions.reset_mock()
     mock_api.get_permissions.return_value = {"home": True}
+    await async_poll(hass, config_entry, "home")
+    mock_api.get_permissions.assert_not_awaited()
+    assert issues.async_get_issue(DOMAIN, issue_id) is not None
+
+    # A minute later: the issue goes, the devices come
+    config_entry.runtime_data._permissions_checked_at -= PERMISSIONS_RECHECK_INTERVAL
     await async_poll(hass, config_entry, "home")
     assert issues.async_get_issue(DOMAIN, issue_id) is None
     assert hass.states.get("cover.cuisine") is not None

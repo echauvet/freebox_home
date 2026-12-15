@@ -296,7 +296,9 @@ quand la radio est bloquée.
        alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.3.2 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
-- **Jamais de rafale** : une requête à la fois, chaque donnée à son rythme.
+- **Jamais de rafale** : une requête à la fois, espacées d'au moins 0,25 s
+  (après un redémarrage, les premières lectures sont étalées), chaque donnée à
+  son rythme.
 - **Poussé plutôt que demandé** : la présence des appareils arrive par le
   WebSocket, la liste complète n'est lue que toutes les 10 min. Le WebSocket est
   connecté en quelques secondes ; un événement refusé par la box coûte une
@@ -307,6 +309,10 @@ quand la radio est bloquée.
   plus redemandées.
 - **Une session, un WebSocket**, réutilisés jusqu'à expiration et fermés au
   déchargement.
+  La connexion HTTPS reste ouverte 50 s entre deux requêtes (la box la garde
+  60 s) : la box ne renégocie pas TLS à chaque requête.
+- **Droit manquant** : tant que le droit *home* manque, il est vérifié une fois
+  par minute, pas à chaque relevé.
 
 Gardez les intervalles par défaut ou plus longs (réduire l'un d'eux est la
 première chose à annuler si la box devient instable). La domotique à 5 s au lieu

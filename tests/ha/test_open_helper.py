@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+import time
 from unittest.mock import AsyncMock, patch
 
 from custom_components.freebox_home.api import async_close_api
 from custom_components.freebox_home.const import APP_DESC
+from custom_components.freebox_home.logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 from custom_components.freebox_home.open_helper import (
     AppTokenMissingError,
     async_open_freebox,
+    pacing_trace,
 )
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
@@ -34,9 +37,33 @@ async def test_open_with_saved_token(hass: HomeAssistant, tmp_path: Path) -> Non
         assert api._access.base_url == "https://box.fbxos.fr:443/api/v6/"
         assert api.home is not None
         assert api.system is not None
+        # One connection kept alive, requests spaced
+        assert api._session.connector._keepalive_timeout == KEEPALIVE_TIMEOUT
+        assert len(api._session.trace_configs) == 1
     finally:
         await async_close_api(api)
     assert api._session.closed
+
+
+async def test_pacing_trace() -> None:
+    """A request just after another waits for the gap; the end is recorded."""
+    pacer = RequestPacer(gap=10)
+    trace = pacing_trace(pacer)
+    with patch(
+        "custom_components.freebox_home.open_helper.asyncio.sleep", AsyncMock()
+    ) as sleep:
+        for hook in trace.on_request_start:
+            await hook(None, None, None)
+        sleep.assert_not_awaited()  # first request
+        for hook in trace.on_request_end:
+            await hook(None, None, None)
+        for hook in trace.on_request_start:
+            await hook(None, None, None)
+        sleep.assert_awaited_once()
+        assert 9 < sleep.await_args.args[0] <= 10
+        for hook in trace.on_request_exception:
+            await hook(None, None, None)
+    assert pacer.delay(time.monotonic() + 10) == 0  # gap over
 
 
 @pytest.mark.parametrize("content", [None, "not json", '{"app_desc": {}}'])

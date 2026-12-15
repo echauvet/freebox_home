@@ -281,14 +281,19 @@ box as little as possible, and reboots it when the radio hangs.
        alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.3.2 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
-- **No burst**: one request at a time, each kind of data at its own rate.
+- **No burst**: one request at a time, at least 0.25 s apart (after a reboot
+  the first reads are spread out), each kind of data at its own rate.
 - **Pushed, not polled**: device presence comes over the WebSocket, so the full
   device list is read every 10 min only. The WebSocket is up within seconds; an
   event the box refuses costs one immediate reconnection, not a growing delay.
 - **No useless request**: alarm detail every 30 s; LAN port traffic only for
   enabled sensors; features the box refuses (RAID, LAN ports, hosts in bridge
   mode, home events) are not asked again.
-- **One session, one WebSocket**, reused until expiry and closed on unload.
+- **One session, one WebSocket**, reused until expiry and closed on unload. The
+  HTTPS connection stays open for 50 s between requests (the box keeps it
+  60 s), so the box does not negotiate TLS again for each one.
+- **Missing permission**: while the *home* permission is missing, it is checked
+  once a minute, not at every poll.
 
 Keep intervals at their defaults or longer (lowering one is the first thing to
 undo if the box becomes unstable). Home automation at 5 s instead of 10 s about

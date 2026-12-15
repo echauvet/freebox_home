@@ -135,6 +135,7 @@ a new entity a translation key and an icon, and so on).
 | `logic/fast_refresh.py` | Stop rule of the fast polling after a command | no |
 | `logic/health.py` | io-homecontrol hang detection and when the box may be rebooted | no |
 | `logic/polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
+| `logic/pacing.py` | Minimum gap between two HTTP requests, keep-alive duration | no |
 | `logic/pubsub.py` | Topic notifications router → entities, snapshot diff | no |
 | `open_helper.py` | Opens the API session without blocking the event loop | yes |
 | `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |

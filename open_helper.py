@@ -10,9 +10,17 @@ import asyncio
 import logging
 from pathlib import Path
 import ssl
+import time
 from typing import Any
 
-from aiohttp import ClientSession, TCPConnector
+from aiohttp import (
+    ClientSession,
+    TCPConnector,
+    TraceConfig,
+    TraceRequestEndParams,
+    TraceRequestExceptionParams,
+    TraceRequestStartParams,
+)
 from freebox_api import aiofreepybox
 from freebox_api.aiofreepybox import (
     Access,
@@ -47,6 +55,8 @@ from freebox_api.aiofreepybox import (
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 
 from homeassistant.core import HomeAssistant
+
+from .logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -108,6 +118,29 @@ async def _async_request_token(
     )
     _LOGGER.info("Application token obtained from the Freebox and saved")
     return app_token
+
+
+def pacing_trace(pacer: RequestPacer) -> TraceConfig:
+    """Hooks keeping ``pacer``'s gap between two HTTP requests to the box."""
+    trace = TraceConfig()
+
+    async def _before(
+        _session: ClientSession, _ctx: Any, _params: TraceRequestStartParams
+    ) -> None:
+        if (delay := pacer.delay(time.monotonic())) > 0:
+            await asyncio.sleep(delay)
+
+    async def _after(
+        _session: ClientSession,
+        _ctx: Any,
+        _params: TraceRequestEndParams | TraceRequestExceptionParams,
+    ) -> None:
+        pacer.finished(time.monotonic())
+
+    trace.on_request_start.append(_before)
+    trace.on_request_end.append(_after)
+    trace.on_request_exception.append(_after)
+    return trace
 
 
 def _attach_sub_apis(api: Freepybox, access: Access) -> None:
@@ -181,7 +214,11 @@ async def async_open_freebox(
     if not token_usable and not request_token:
         raise AppTokenMissingError(f"No valid application token for {host}")
 
-    session = ClientSession(connector=TCPConnector(ssl=ssl_ctx))
+    # One kept-alive connection, requests spaced: see logic/pacing.py
+    session = ClientSession(
+        connector=TCPConnector(ssl=ssl_ctx, keepalive_timeout=KEEPALIVE_TIMEOUT),
+        trace_configs=[pacing_trace(RequestPacer())],
+    )
     api._session = session  # noqa: SLF001 - read by Freepybox.close()
     base_url = api._get_base_url(host, str(port), api.api_version)  # noqa: SLF001
     _LOGGER.debug("Connecting to Freebox at %s", base_url)
