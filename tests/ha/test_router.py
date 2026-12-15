@@ -11,7 +11,7 @@ import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.freebox_home.api import (
+from custom_components.freebox_home.box.api import (
     async_close_api,
     async_secure_token,
     get_api,
@@ -74,7 +74,7 @@ def _node(api: MagicMock, node_id: int) -> dict[str, Any]:
 async def test_get_api(hass: HomeAssistant, config_dir: Path) -> None:
     """The client is named after this machine unless a name is given."""
     with patch(
-        "custom_components.freebox_home.api.socket.gethostname",
+        "custom_components.freebox_home.box.api.socket.gethostname",
         return_value="ha-host",
     ):
         api = await get_api(hass, HOST)
@@ -165,11 +165,11 @@ async def test_every_request_failing(
 
     # Permissions known (checked again a minute later), then the node list fails
     mock_api.get_permissions.side_effect = None
-    router._permissions_checked_at -= PERMISSIONS_RECHECK_INTERVAL
+    router.home._permissions_checked_at -= PERMISSIONS_RECHECK_INTERVAL
     mock_api.home.get_home_nodes.side_effect = TimeoutError
     await async_poll(hass, config_entry, "home")
-    assert router.home_granted
-    assert not router.home_nodes
+    assert router.home.granted
+    assert not router.home.nodes
 
 
 async def test_lan_ports_refused_after_startup(
@@ -231,7 +231,9 @@ async def test_home_permission_issue(
     assert issues.async_get_issue(DOMAIN, issue_id) is not None
 
     # A minute later: the issue goes, the devices come
-    config_entry.runtime_data._permissions_checked_at -= PERMISSIONS_RECHECK_INTERVAL
+    config_entry.runtime_data.home._permissions_checked_at -= (
+        PERMISSIONS_RECHECK_INTERVAL
+    )
     await async_poll(hass, config_entry, "home")
     assert issues.async_get_issue(DOMAIN, issue_id) is None
     assert hass.states.get("cover.cuisine") is not None
@@ -461,7 +463,7 @@ async def test_poll_waiting_while_the_box_goes_down(
     router = init_integration.runtime_data
     mock_api.home.get_home_nodes.reset_mock()
     async with router._api_lock:
-        router._wake_group("home")
+        router.wake_group("home")
         for _ in range(3):
             await asyncio.sleep(0)  # the home loop now waits for the lock
         router.available = False
@@ -541,13 +543,13 @@ async def test_home_events(
     mock_api.home.get_home_node.reset_mock()
     async with router._api_lock:  # the refresh waits for the box
         router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
-        assert PIR_ID in router._node_event_tasks
+        assert PIR_ID in router.home._node_event_tasks
         # A second event during the refresh: refreshed once more, same task
         router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
-        assert len(router._node_event_tasks) == 1
+        assert len(router.home._node_event_tasks) == 1
     assert router.home_pushed
-    await asyncio.gather(*router._node_event_tasks.values())
-    assert not router._node_event_tasks
+    await asyncio.gather(*router.home._node_event_tasks.values())
+    assert not router.home._node_event_tasks
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.detecteur").state == "on"
     assert mock_api.home.get_home_node.await_count == 2
@@ -583,7 +585,7 @@ async def test_alarm_detail_spared(
 
     # 30 s later, without any change: fetched again.
     mock_api.home.get_home_node.reset_mock()
-    router._alarm_detail_at -= ALARM_DETAIL_INTERVAL
+    router.home._alarm_detail_at -= ALARM_DETAIL_INTERVAL
     await async_poll(hass, init_integration, "home")
     mock_api.home.get_home_node.assert_awaited_once_with(ALARM_ID)
 
@@ -597,9 +599,9 @@ async def test_node_refresh_errors(
     """A failing node refresh is logged and never raises."""
     router = init_integration.runtime_data
     mock_api.home.get_home_node.side_effect = HttpRequestError("busy")
-    await router.async_refresh_node(PIR_ID)
+    await router.home.async_refresh_node(PIR_ID)
     mock_api.home.get_home_node.side_effect = RuntimeError("bug")
-    await router.async_refresh_node(PIR_ID)
+    await router.home.async_refresh_node(PIR_ID)
     assert "Unexpected error refreshing home node" in caplog.text
 
 
@@ -632,22 +634,22 @@ async def test_fast_refresh(
         {"entity_id": "cover.cuisine", "position": 0},
         blocking=True,
     )
-    assert router.fast_refresh_node_ids == [SHUTTER_ID]
+    assert router.home.fast_refresh_node_ids == [SHUTTER_ID]
     _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 100
-    task = router._fast_refresh_tasks[SHUTTER_ID]
+    task = router.home._fast_refresh_tasks[SHUTTER_ID]
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=3))
     await task
     await hass.async_block_till_done()
-    assert router.fast_refresh_node_ids == []
+    assert router.home.fast_refresh_node_ids == []
     assert hass.states.get("cover.cuisine").state == "closed"
 
     # Started without a command: compares with the current state
-    router.start_fast_refresh(PIR_ID)
-    router.start_fast_refresh(PIR_ID)  # restarts
-    assert router.fast_refresh_node_ids == [PIR_ID]
-    router.stop_fast_refresh(PIR_ID)
+    router.home.start_fast_refresh(PIR_ID)
+    router.home.start_fast_refresh(PIR_ID)  # restarts
+    assert router.home.fast_refresh_node_ids == [PIR_ID]
+    router.home.stop_fast_refresh(PIR_ID)
     await asyncio.sleep(0)
-    assert router.fast_refresh_node_ids == []
+    assert router.home.fast_refresh_node_ids == []
 
 
 async def test_unknown_router_data_left_empty(
@@ -659,6 +661,12 @@ async def test_unknown_router_data_left_empty(
     attributes = hass.states.get("device_tracker.freebox_delta").attributes
     assert attributes["IPv4"] is None
     assert attributes["connection_type"] is None
+
+    # No connection data at all: the last known values are kept
+    router = init_integration.runtime_data
+    mock_api.connection.get_status.return_value = None
+    await async_poll(hass, init_integration, "system")
+    assert router.sensors_connection["state"] == "up"
 
 
 async def test_translated_device_names(
@@ -683,14 +691,14 @@ async def test_io_homecontrol_hang_reported(
     router = init_integration.runtime_data
     issue_id = f"io_homecontrol_{init_integration.entry_id}"
     issues = ir.async_get(hass)
-    await router._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
     assert issues.async_get_issue(DOMAIN, issue_id) is None
-    await router._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
     issue = issues.async_get_issue(DOMAIN, issue_id)
     assert issue.translation_key == "io_homecontrol_unresponsive"
     mock_api.system.reboot.assert_not_awaited()
     # A device reacts again: the issue goes away.
-    await router._record_io_command(SHUTTER_ID, True)
+    await router.home._record_io_command(SHUTTER_ID, True)
     assert issues.async_get_issue(DOMAIN, issue_id) is None
 
 
@@ -708,8 +716,8 @@ async def test_io_homecontrol_hang_reboots(
     router = init_integration.runtime_data
     router.options = replace(router.options, auto_reboot=True)
     router._uptime = None if uptime is None else (uptime, time.monotonic())
-    await router._record_io_command(SHUTTER_ID, False)
-    await router._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
     issue = ir.async_get(hass).async_get_issue(
         DOMAIN, f"io_homecontrol_{init_integration.entry_id}"
     )
@@ -717,7 +725,7 @@ async def test_io_homecontrol_hang_reboots(
         "io_homecontrol_rebooted" if rebooted else "io_homecontrol_unresponsive"
     )
     assert mock_api.system.reboot.await_count == int(rebooted)
-    assert router.io_health.hung(time.monotonic()) is not rebooted
+    assert router.home.io_health.hung(time.monotonic()) is not rebooted
 
 
 async def test_io_homecontrol_reboot_failure(
@@ -731,8 +739,8 @@ async def test_io_homecontrol_reboot_failure(
     router.options = replace(router.options, auto_reboot=True)
     router._uptime = (48 * 3600, time.monotonic())
     mock_api.system.reboot.side_effect = HttpRequestError("busy")
-    await router._record_io_command(SHUTTER_ID, False)
-    await router._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(SHUTTER_ID, False)
     assert "Automatic reboot of Freebox" in caplog.text
 
 
@@ -764,14 +772,14 @@ async def test_fast_refresh_records_io_reactions(
             _node(mock_api, node_id)["show_endpoints"][0]["value"] = 55
 
     with (
-        patch.object(router, "_record_io_command", record),
-        patch("custom_components.freebox_home.router.asyncio.sleep", _sleep),
+        patch.object(router.home, "_record_io_command", record),
+        patch("custom_components.freebox_home.box.home.asyncio.sleep", _sleep),
     ):
-        await router._fast_refresh_loop(
+        await router.home._fast_refresh_loop(
             node_id,
             True,
             None,
-            node_signature(router.home_nodes[node_id]),
+            node_signature(router.home.nodes[node_id]),
             expect_change,
         )
     assert [call.args[1] for call in record.await_args_list] == recorded

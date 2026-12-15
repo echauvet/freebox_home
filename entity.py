@@ -20,7 +20,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import FREEBOX_ERRORS
+from .box.api import FREEBOX_ERRORS
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOMAIN
 from .logic.nodes import (
     endpoint_value,
@@ -36,7 +37,6 @@ from .logic.pubsub import (
     node_topic,
 )
 from .logic.utilities import lan_port_name, node_device_identifier
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -91,8 +91,8 @@ def async_add_node_entities(
         entry,
         async_add_entities,
         TOPIC_NODE_LIST,
-        lambda: router.home_nodes,
-        lambda node_id: build(router, router.home_nodes[node_id]),
+        lambda: router.home.nodes,
+        lambda node_id: build(router, router.home.nodes[node_id]),
     )
 
 
@@ -193,15 +193,15 @@ class FreeboxHomeEntity(FreeboxEntity):
     @property
     def node(self) -> Mapping[str, Any]:
         """Latest data of the node."""
-        return self._router.home_nodes.get(self._node_id, self._initial_node)
+        return self._router.home.nodes.get(self._node_id, self._initial_node)
 
     @property
     @override
     def available(self) -> bool:
         """Unavailable when the box is unreachable or no longer reports the node."""
         return super().available and (
-            not self._router.present_node_ids
-            or self._node_id in self._router.present_node_ids
+            not self._router.home.present_node_ids
+            or self._node_id in self._router.home.present_node_ids
         )
 
     @property
@@ -255,7 +255,7 @@ class FreeboxHomeEntity(FreeboxEntity):
     ) -> None:
         """Send a value to an endpoint, then fast-poll the node.
 
-        Keyword arguments: see :meth:`FreeboxRouter.start_fast_refresh`.
+        Keyword arguments: see :meth:`FreeboxHome.start_fast_refresh`.
 
         Raises:
             HomeAssistantError: unknown endpoint, missing permission, no answer.
@@ -270,12 +270,14 @@ class FreeboxHomeEntity(FreeboxEntity):
         # requested value right away, not the real one.
         before = node_signature(self.node)
         try:
-            await self._router.async_set_endpoint(self._node_id, endpoint_id, value)
+            await self._router.home.async_set_endpoint(
+                self._node_id, endpoint_id, value
+            )
         except FREEBOX_ERRORS as err:
             raise command_error(err) from err
 
-        await self._router.async_refresh_node(self._node_id)
-        self._router.start_fast_refresh(
+        await self._router.home.async_refresh_node(self._node_id)
+        self._router.home.start_fast_refresh(
             self._node_id,
             stop_when_stable,
             is_done,
@@ -286,5 +288,5 @@ class FreeboxHomeEntity(FreeboxEntity):
     @override
     async def async_will_remove_from_hass(self) -> None:
         """Stop the fast refresh of this node."""
-        self._router.stop_fast_refresh(self._node_id)
+        self._router.home.stop_fast_refresh(self._node_id)
         await super().async_will_remove_from_hass()

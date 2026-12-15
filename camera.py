@@ -18,9 +18,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -128,8 +128,27 @@ a new entity a translation key and an icon, and so on).
 
 ## 🏗️ Architecture
 
+Three levels, from Home Assistant down to pure code:
+
+```
+freebox_home/
+├── __init__.py, config_flow.py, diagnostics.py   setup, flows, diagnostics
+├── entity.py, sensor.py, cover.py, …             platforms (must stay at the top)
+├── const.py
+├── box/       everything that talks to the box (one session, one request lock)
+└── logic/     pure decisions, unit tested without Home Assistant
+```
+
 | Module | Role | Needs HA |
 |---|---|---|
+| `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
+| `diagnostics.py` | Redacted raw data for debugging | yes |
+| `box/open_helper.py` | Opens the API session without blocking the event loop; pacing and keep-alive | yes |
+| `box/api.py` | Session, token, error classes, system config | yes |
+| `box/router.py` | Per-group polling, availability, hosts, system, calls, storage, LAN ports, Wi-Fi | yes |
+| `box/home.py` | Home automation: nodes, alarm, commands, fast refresh, io-homecontrol health | yes |
+| `box/events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
+| `box/features.py` | Optional API groups (settings, line, downloads, players) | yes |
 | `logic/validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
 | `logic/nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
 | `logic/fast_refresh.py` | Stop rule of the fast polling after a command | no |
@@ -137,12 +156,12 @@ a new entity a translation key and an icon, and so on).
 | `logic/polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
 | `logic/pacing.py` | Minimum gap between two HTTP requests, keep-alive duration | no |
 | `logic/pubsub.py` | Topic notifications router → entities, snapshot diff | no |
-| `open_helper.py` | Opens the API session without blocking the event loop | yes |
-| `events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
+| `logic/features.py` | Readers of the optional API groups' JSON (Freebox OS field names) | no |
 | `logic/utilities.py` | Small helpers (`safe_get`, device identifiers, reboot schedule, model names) | no |
-| `router.py` | API access, per-group polling, change publication, fast refresh loop | yes |
-| `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
-| `diagnostics.py` | Redacted raw data for debugging | yes |
+
+Modules under `box/` import the rest of the integration absolutely
+(`custom_components.freebox_home.const`): Home Assistant's ruff rules forbid
+relative imports from a parent package.
 
 Rule: put any logic that reads Freebox data in a pure module and test it;
 platforms should only map its result to Home Assistant properties.

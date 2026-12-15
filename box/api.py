@@ -12,15 +12,7 @@ import socket
 from typing import Any
 
 import aiohttp
-from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
-
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.storage import Store
-from homeassistant.util import slugify
-
-from .const import (
+from custom_components.freebox_home.const import (
     API_VERSION,
     APP_DESC,
     STORAGE_KEY,
@@ -28,7 +20,18 @@ from .const import (
     TOKEN_DIR_MODE,
     TOKEN_FILE_MODE,
 )
-from .logic.utilities import api_error_code, error_text, is_token_refused
+from custom_components.freebox_home.logic.utilities import (
+    api_error_code,
+    error_text,
+    is_token_refused,
+)
+from freebox_api import Freepybox
+from freebox_api.exceptions import AuthorizationError, HttpRequestError
+
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
+from homeassistant.util import slugify
 
 _LOGGER = logging.getLogger(__name__)
 

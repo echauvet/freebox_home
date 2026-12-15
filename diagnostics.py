@@ -15,10 +15,10 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
+from .box.router import FreeboxConfigEntry
 from .const import DOMAIN
 from .logic.utilities import node_device_identifier
 from .logic.validation import CONF_ALARM_CODE
-from .router import FreeboxConfigEntry
 
 TO_REDACT = {
     CONF_HOST,
@@ -64,17 +64,17 @@ def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
         "supports_hosts": router.supports_hosts,
         "supports_raid": router.supports_raid,
         "supports_lan_ports": router.supports_lan_ports,
-        "home_granted": router.home_granted,
+        "home_granted": router.home.granted,
         "hosts_count": len(router.devices),
         "temperature_sensors": router.sensors_temperature,
         "connection_sensors": async_redact_data(router.sensors_connection, TO_REDACT),
         "fans": list(router.fans.values()),
         "wifi_enabled": router.wifi_enabled,
-        "present_node_ids": sorted(router.present_node_ids),
-        "fast_refresh_node_ids": router.fast_refresh_node_ids,
+        "present_node_ids": sorted(router.home.present_node_ids),
+        "fast_refresh_node_ids": router.home.fast_refresh_node_ids,
         "poll_intervals": router.poll_intervals,
         "box_uptime": router.uptime,
-        "io_homecontrol_hung": router.io_health.hung(time.monotonic()),
+        "io_homecontrol_hung": router.home.io_health.hung(time.monotonic()),
         "features": {
             "watched_groups": sorted(router.features.watched_groups),
             "unsupported": sorted(router.features.unsupported),
@@ -106,7 +106,7 @@ async def async_get_config_entry_diagnostics(
             "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "router": _router_summary(entry),
-        "home_nodes": async_redact_data(list(router.home_nodes.values()), TO_REDACT),
+        "home_nodes": async_redact_data(list(router.home.nodes.values()), TO_REDACT),
         "disks": async_redact_data(list(router.disks.values()), TO_REDACT),
         "raids": async_redact_data(list(router.raids.values()), TO_REDACT),
         "lan_ports": async_redact_data(list(router.lan_ports.values()), TO_REDACT),
@@ -121,9 +121,9 @@ async def async_get_device_diagnostics(
     router = entry.runtime_data
     wanted = {ident for domain, ident in device.identifiers if domain == DOMAIN}
     node_ids = sorted(
-        i for i in router.home_nodes if node_device_identifier(router.mac, i) in wanted
+        i for i in router.home.nodes if node_device_identifier(router.mac, i) in wanted
     )
-    nodes = [router.home_nodes[i] for i in node_ids]
+    nodes = [router.home.nodes[i] for i in node_ids]
     return {
         "router": _router_summary(entry),
         "device_identifiers": node_ids,

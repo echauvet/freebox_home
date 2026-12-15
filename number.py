@@ -8,11 +8,11 @@ from homeassistant.components.number import NumberEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import FREEBOX_ERRORS
+from .box.api import FREEBOX_ERRORS
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import SETTING_NUMBERS, FreeboxSettingNumberDescription
 from .entity import FreeboxFeatureEntity, command_error
 from .logic.pubsub import TOPIC_SETTINGS
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

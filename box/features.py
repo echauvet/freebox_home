@@ -13,11 +13,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 import logging
 from typing import Any
 
-from freebox_api import Freepybox
-from freebox_api.exceptions import HttpRequestError
-
-from .api import FREEBOX_ERRORS
-from .logic.features import (
+from custom_components.freebox_home.logic.features import (
     DOWNLOADS_KEY,
     GROUP_DOWNLOADS,
     LINE_KEY,
@@ -29,14 +25,18 @@ from .logic.features import (
     player_power,
     xdsl_values,
 )
-from .logic.pubsub import (
+from custom_components.freebox_home.logic.pubsub import (
     TOPIC_DOWNLOADS,
     TOPIC_LINE,
     TOPIC_SETTINGS,
     PubSub,
     player_topic,
 )
-from .logic.utilities import error_text
+from custom_components.freebox_home.logic.utilities import error_text
+from freebox_api import Freepybox
+from freebox_api.exceptions import HttpRequestError
+
+from .api import FREEBOX_ERRORS
 
 _LOGGER = logging.getLogger(__name__)
 

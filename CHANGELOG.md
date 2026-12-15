@@ -5,6 +5,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Code organisation, no change in behaviour: the modules that talk to the box
+  moved to `box/` (session, router, WebSocket, optional groups), and home
+  automation (nodes, alarm, commands, fast refresh, io-homecontrol health)
+  left the router for its own module, `box/home.py`. The router drops from
+  1,085 to about 780 lines, and its two most complex functions (home node
+  update, system update) are split into short steps.
+
 ## [3.3.3] - 2026-12-15
 
 ### Fixed

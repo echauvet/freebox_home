@@ -196,7 +196,7 @@ def mock_api(config_dir: Path) -> Generator[MagicMock]:
         patch(f"{PACKAGE}.config_flow.get_api", side_effect=_get_api),
         patch(f"{PACKAGE}.async_open_freebox", AsyncMock()) as open_setup,
         patch(f"{PACKAGE}.config_flow.async_open_freebox", AsyncMock()) as open_flow,
-        patch(f"{PACKAGE}.router.FreeboxEventListener.run", _no_events),
+        patch(f"{PACKAGE}.box.router.FreeboxEventListener.run", _no_events),
     ):
         api.open_setup = open_setup
         api.open_flow = open_flow
@@ -232,7 +232,7 @@ async def async_poll(hass: HomeAssistant, entry: MockConfigEntry, *groups: str) 
     """Run the polling loops of ``groups`` now and wait for them to finish."""
     router = entry.runtime_data
     for group in groups:
-        router._wake_group(group)
+        router.wake_group(group)
     # The loops run as background tasks, which block_till_done does not wait.
     for _ in range(3):
         await hass.async_block_till_done()

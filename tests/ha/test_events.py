@@ -8,8 +8,8 @@ from typing import Any, Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
-from custom_components.freebox_home import events as events_module
-from custom_components.freebox_home.events import FreeboxEventListener
+from custom_components.freebox_home.box import events as events_module
+from custom_components.freebox_home.box.events import FreeboxEventListener
 from custom_components.freebox_home.logic.polling import (
     HOME_EVENT_CANDIDATES,
     HOME_VALUE_EVENT,

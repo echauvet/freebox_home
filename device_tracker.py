@@ -13,10 +13,10 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, Device
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import TRACKER_HOST_TYPES
 from .entity import FreeboxEntity
 from .logic.pubsub import TOPIC_HOST_LIST, host_topic
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

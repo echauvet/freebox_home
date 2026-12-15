@@ -18,6 +18,7 @@ from homeassistant.components.cover import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import HOME_NODES_COVERS, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
 from .logic.nodes import (
@@ -27,7 +28,6 @@ from .logic.nodes import (
     ha_to_freebox_position,
     position_reached,
 )
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

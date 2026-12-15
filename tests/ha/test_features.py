@@ -158,14 +158,14 @@ async def test_buttons(
     await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} wol {HOST_MAC}"))
     mock_api.lan.wake_lan_host.assert_awaited_with({"mac": HOST_MAC, "password": ""})
 
-    with patch("custom_components.freebox_home.features.RING_DURATION", 0):
+    with patch("custom_components.freebox_home.box.features.RING_DURATION", 0):
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_dect"))
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_fxs"))
         await hass.async_block_till_done()
     mock_api.phone.start_dect_page.assert_awaited_once()
     mock_api.phone.stop_dect_page.assert_awaited_once()
     mock_api.phone.stop_fxs_ring.side_effect = HttpRequestError("gone")
-    with patch("custom_components.freebox_home.features.RING_DURATION", 0):
+    with patch("custom_components.freebox_home.box.features.RING_DURATION", 0):
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_fxs"))
         await hass.async_block_till_done()
 

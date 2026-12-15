@@ -7,13 +7,13 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home import async_remove_config_entry_device
-from custom_components.freebox_home.api import token_path
+from custom_components.freebox_home.box.api import token_path
+from custom_components.freebox_home.box.open_helper import AppTokenMissingError
 from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
 from custom_components.freebox_home.logic.validation import (
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
 )
-from custom_components.freebox_home.open_helper import AppTokenMissingError
 from freebox_api.exceptions import AuthorizationError, HttpRequestError
 from freezegun.api import FrozenDateTimeFactory
 import pytest
@@ -75,7 +75,7 @@ async def test_setup_failure_after_open_closes_api(
             AsyncMock(side_effect=RuntimeError("setup failed")),
         ),
         patch(
-            "custom_components.freebox_home.router.async_close_api",
+            "custom_components.freebox_home.box.router.async_close_api",
             AsyncMock(),
         ) as close_api,
     ):
@@ -104,7 +104,7 @@ async def test_setup_failure_cleanup_errors_logged(
             AsyncMock(side_effect=RuntimeError("unload failed")),
         ),
         patch(
-            "custom_components.freebox_home.router.async_close_api",
+            "custom_components.freebox_home.box.router.async_close_api",
             AsyncMock(side_effect=RuntimeError("close failed")),
         ),
     ):

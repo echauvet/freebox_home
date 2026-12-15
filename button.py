@@ -16,11 +16,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import FREEBOX_ERRORS
+from .box.api import FREEBOX_ERRORS
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .entity import FreeboxEntity, async_add_new_entities, command_error
 from .logic.features import bss_label
 from .logic.pubsub import TOPIC_HOST_LIST, TOPIC_SETTINGS
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -27,7 +27,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .api import (
+from .box.api import (
     FREEBOX_ERRORS,
     async_close_api,
     async_copy_token,
@@ -36,6 +36,8 @@ from .api import (
     get_api,
     get_hosts_list_if_supported,
 )
+from .box.open_helper import async_open_freebox
+from .box.router import FreeboxConfigEntry
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -62,8 +64,6 @@ from .logic.validation import (
     validate_host,
     validate_reboot_time,
 )
-from .open_helper import async_open_freebox
-from .router import FreeboxConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 

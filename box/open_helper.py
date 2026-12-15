@@ -23,6 +23,7 @@ from aiohttp import (
     TraceRequestExceptionParams,
     TraceRequestStartParams,
 )
+from custom_components.freebox_home.logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 from freebox_api import aiofreepybox
 from freebox_api.aiofreepybox import (
     Access,
@@ -57,8 +58,6 @@ from freebox_api.aiofreepybox import (
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 
 from homeassistant.core import HomeAssistant
-
-from .logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 
 _LOGGER = logging.getLogger(__name__)
 

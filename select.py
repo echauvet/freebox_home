@@ -9,12 +9,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import FREEBOX_ERRORS
+from .box.api import FREEBOX_ERRORS
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOWNLOAD_THROTTLING_OPTIONS
 from .entity import FreeboxFeatureEntity, command_error
 from .logic.features import DOWNLOADS_KEY
 from .logic.pubsub import TOPIC_DOWNLOADS
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

@@ -7,15 +7,15 @@ import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp import ClientResponse, ClientResponseError
-from custom_components.freebox_home.api import async_close_api
-from custom_components.freebox_home.const import APP_DESC
-from custom_components.freebox_home.logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
-from custom_components.freebox_home.open_helper import (
+from custom_components.freebox_home.box.api import async_close_api
+from custom_components.freebox_home.box.open_helper import (
     AppTokenMissingError,
     CheckedAccess,
     async_open_freebox,
     pacing_trace,
 )
+from custom_components.freebox_home.const import APP_DESC
+from custom_components.freebox_home.logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 from freebox_api import Freepybox
 from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import pytest
@@ -75,7 +75,7 @@ async def test_pacing_trace() -> None:
     pacer = RequestPacer(gap=10)
     trace = pacing_trace(pacer)
     with patch(
-        "custom_components.freebox_home.open_helper.asyncio.sleep", AsyncMock()
+        "custom_components.freebox_home.box.open_helper.asyncio.sleep", AsyncMock()
     ) as sleep:
         for hook in trace.on_request_start:
             await hook(None, None, None)
@@ -130,7 +130,7 @@ async def test_request_token_granted(hass: HomeAssistant, tmp_path: Path) -> Non
             AsyncMock(side_effect=["pending", "pending", "granted"]),
         ),
         patch(
-            "custom_components.freebox_home.open_helper.asyncio.sleep", AsyncMock()
+            "custom_components.freebox_home.box.open_helper.asyncio.sleep", AsyncMock()
         ) as sleep,
     ):
         await async_open_freebox(hass, api, "box.fbxos.fr", 443)

@@ -6,7 +6,7 @@ from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from custom_components.freebox_home.api import token_path
+from custom_components.freebox_home.box.api import token_path
 from custom_components.freebox_home.config_flow import (
     API_VERSION_URL,
     SECTION_FAST_REFRESH,

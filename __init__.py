@@ -29,7 +29,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .api import (
+from .box.api import (
     FREEBOX_ERRORS,
     FreeboxAuthError,
     FreeboxUnreachableError,
@@ -39,6 +39,8 @@ from .api import (
     async_secure_token,
     get_api,
 )
+from .box.open_helper import AppTokenMissingError, async_open_freebox
+from .box.router import FreeboxConfigEntry, FreeboxRouter, events_store
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -50,8 +52,6 @@ from .const import (
 )
 from .logic.utilities import is_reboot_due, is_token_refused
 from .logic.validation import FreeboxOptions, sanitize_options
-from .open_helper import AppTokenMissingError, async_open_freebox
-from .router import FreeboxConfigEntry, FreeboxRouter, events_store
 
 _LOGGER = logging.getLogger(__name__)
 

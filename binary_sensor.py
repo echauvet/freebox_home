@@ -12,6 +12,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import (
     FTTH_LINK_SENSOR,
     HOME_NODES_BINARY_SENSORS,
@@ -30,7 +31,6 @@ from .entity import (
 from .logic.features import LINE_KEY
 from .logic.nodes import binary_state
 from .logic.pubsub import TOPIC_LAN_PORTS, TOPIC_LINE, TOPIC_STORAGE
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0

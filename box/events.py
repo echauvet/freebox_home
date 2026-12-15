@@ -17,10 +17,7 @@ import time
 from typing import Any
 
 import aiohttp
-from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
-
-from .logic.polling import (
+from custom_components.freebox_home.logic.polling import (
     HOME_EVENT_CANDIDATES,
     LAN_HOST_EVENTS,
     MSG_HOME,
@@ -30,6 +27,8 @@ from .logic.polling import (
     classify_message,
     ws_event_url,
 )
+from freebox_api import Freepybox
+from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
 _LOGGER = logging.getLogger(__name__)
 

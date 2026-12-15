@@ -106,7 +106,7 @@ async def test_position_cover(
     mock_api.home.set_home_endpoint_value.assert_awaited_with(
         SHUTTER_ID, 2, {"value": 60}
     )
-    assert router.fast_refresh_node_ids == [SHUTTER_ID]
+    assert router.home.fast_refresh_node_ids == [SHUTTER_ID]
 
     await _call(hass, "cover", "open_cover", "cover.cuisine")
     mock_api.home.set_home_endpoint_value.assert_awaited_with(
@@ -225,11 +225,11 @@ async def test_alarm_without_code(
 
     router = init_integration.runtime_data
     _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "alarm1_armed"
-    router._alarm_detail_at = None  # the alarm detail is due
+    router.home._alarm_detail_at = None  # the alarm detail is due
     await async_poll(hass, init_integration, "home")
     assert hass.states.get(entity_id).state == AlarmControlPanelState.ARMED_AWAY
     _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "unexpected"
-    router._alarm_detail_at = None
+    router.home._alarm_detail_at = None
     await async_poll(hass, init_integration, "home")
     assert hass.states.get(entity_id).state == STATE_UNKNOWN
 

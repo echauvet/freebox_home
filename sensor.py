@@ -23,6 +23,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import (
     BSS_STATIONS_SENSOR,
     CALL_SENSORS,
@@ -64,7 +65,6 @@ from .logic.pubsub import (
     TOPIC_SYSTEM,
 )
 from .logic.utilities import connection_state, disk_device_identifier, lan_port_speed
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -11,7 +11,8 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import FREEBOX_ERRORS
+from .box.api import FREEBOX_ERRORS
+from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import (
     SETTING_SWITCHES,
     FreeboxHomeCategory,
@@ -35,7 +36,6 @@ from .logic.features import (
 )
 from .logic.nodes import binary_state, find_endpoint_id
 from .logic.pubsub import TOPIC_SETTINGS, TOPIC_WIFI
-from .router import FreeboxConfigEntry, FreeboxRouter
 
 _LOGGER = logging.getLogger(__name__)
 
