@@ -60,7 +60,7 @@ Wikipedia (in French).
 | **Freebox Pop** | 2020 | Android TV player (Player Pop) |
 | **Freebox Revolution** | 2010 | Black server designed by Philippe Starck, clock on the front |
 | **Freebox Mini 4K** | 2015 | Small server, Android TV player |
-| **Freebox One** | 2018 | Released with the Delta; same server as the Mini 4K |
+| **Freebox One** | 2018 | A single box (server and player together), display on the front. Service ended by Free in late 2025 |
 
 The model is also shown in Freebox OS, in the Freebox app and, once the box is
 added, on its page in Home Assistant.

@@ -59,7 +59,7 @@ et [Freebox One](https://fr.wikipedia.org/wiki/Freebox#Freebox_One) sur Wikipéd
 | **Freebox Pop** | 2020 | Player Android TV (Player Pop) |
 | **Freebox Revolution** | 2010 | Server noir dessiné par Philippe Starck, horloge en façade |
 | **Freebox Mini 4K** | 2015 | Petit Server, Player Android TV |
-| **Freebox One** | 2018 | Sortie avec la Delta ; même Server que la Mini 4K |
+| **Freebox One** | 2018 | Un seul boîtier (Server et Player réunis), écran en façade. Service arrêté par Free fin 2025 |
 
 Le modèle s'affiche aussi dans Freebox OS, dans l'application Freebox et, une
 fois la box ajoutée, sur sa page dans Home Assistant.
