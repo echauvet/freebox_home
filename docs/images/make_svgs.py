@@ -491,16 +491,19 @@ BOX_DRAWINGS = {
         '<rect x="-12" y="-44" width="40" height="10" rx="5" fill="#1c1c1e"/>',
         '<circle cx="24" cy="-39" r="6.5" fill="#2b2b2e" stroke="#5a5a5f"/>',
     ],
-    # Taupe metal wedge, clock on the front face
+    # White rounded triangle, amber dot clock shining through the front band
     "delta": [
-        _gradient("delta-top", "#c4bfb7", "#a39e95"),
-        _gradient("delta-front", "#8f8a83", "#5a5651"),
-        '<path d="M-66 -44 L-50 -58 H58 L66 -44 Z" fill="url(#delta-top)" '
-        'stroke="#857f77" stroke-linejoin="round"/>',
-        '<path d="M-66 -44 H66 L62 -8 Q61 -6 58 -6 H-58 Q-61 -6 -62 -8 Z" '
-        'fill="url(#delta-front)" stroke="#4d4a45" stroke-linejoin="round"/>',
-        _shine(-64, 64, -43),
-        _display(-30, -34, 60, 18, ("12:44", "#e8b56a")),
+        _gradient("delta-top", "#ffffff", "#e9eaec"),
+        _gradient("delta-front", "#f1f2f3", "#c3c5c9"),
+        '<path d="M-67 -45 V-18 C-67 -10 -63 -7 -56 -7 H56 C63 -7 67 -10 67 -18 '
+        'V-45 C68 -41 64 -39 57 -39 H-57 C-64 -39 -68 -41 -67 -45 Z" '
+        'fill="url(#delta-front)" stroke="#a9acb0"/>',
+        '<path d="M-57 -39 H57 C70 -39 70 -49 58 -54 C40 -62 20 -72 2 -72 '
+        'C-18 -72 -40 -62 -58 -54 C-70 -49 -70 -39 -57 -39 Z" fill="url(#delta-top)" '
+        'stroke="#b9bcc0" stroke-linejoin="round"/>',
+        '<text x="-52" y="-16" font-size="16" font-weight="700" fill="#f0a24f" '
+        'font-family="monospace" letter-spacing="2" stroke="#f3f4f5" '
+        'stroke-width="0.9" stroke-dasharray="1.2 1.2">12:44</text>',
     ],
     # Light grey disc, small black display on top, a light on the front
     "pop": [
@@ -556,7 +559,7 @@ BOX_DRAWINGS = {
 # offers on it.
 # (name, year, model id, hints, Freebox Home, model-specific features, drawing)
 BOXES = [
-    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True, [], "ultra"),
+    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], False, [], "ultra"),
     (
         "Freebox Delta",
         "2018",
@@ -603,8 +606,8 @@ c = [
     f'<svg xmlns="http://www.w3.org/2000/svg" width="{W4}" height="{H4}" '
     f'viewBox="0 0 {W4} {H4}" role="img" aria-labelledby="t4 d4" font-family="{FONT}">',
     '<title id="t4">Supported Freebox servers</title>',
-    '<desc id="d4">Freebox Ultra (2024, model fbxgw9) and Freebox Delta (2018, '
-    "fbxgw7): router, network, storage and Freebox Home. Freebox Pop (2020, "
+    '<desc id="d4">Freebox Delta (2018, model fbxgw7): router, network, storage '
+    "and Freebox Home. Freebox Ultra (2024, fbxgw9), Freebox Pop (2020, "
     "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
     "fbxgw-r…/mini) and Freebox One (2018, fbxgw-r…/one): router, network and "
     "storage, no home automation. Every model: Wi-Fi networks, parental filters, "
@@ -1148,8 +1151,8 @@ FR_DESC = {
     "avec ses capteurs et télécommandes ; volets io-homecontrol et RTS, flux des "
     "caméras ; le routeur : connexion, ports, disques, Wi-Fi et appels ; et la box "
     "redémarrée seule quand io-homecontrol bloque.",
-    "supported-boxes": "Freebox Ultra (2024, fbxgw9) et Freebox Delta (2018, "
-    "fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Pop (2020, "
+    "supported-boxes": "Freebox Delta (2018, fbxgw7) : routeur, réseau, stockage "
+    "et Freebox Home. Freebox Ultra (2024, fbxgw9), Freebox Pop (2020, "
     "fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, "
     "fbxgw-r…/mini) et Freebox One (2018, fbxgw-r…/one) : routeur, réseau et "
     "stockage, sans domotique. Tous les modèles : réseaux Wi-Fi, filtres parentaux, "

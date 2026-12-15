@@ -1,6 +1,6 @@
 <svg xml:lang="fr" xmlns="http://www.w3.org/2000/svg" width="760" height="800" viewBox="0 0 760 800" role="img" aria-labelledby="t4 d4" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
 <title id="t4">Freebox compatibles</title>
-<desc id="d4">Freebox Ultra (2024, fbxgw9) et Freebox Delta (2018, fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Pop (2020, fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, fbxgw-r…/mini) et Freebox One (2018, fbxgw-r…/one) : routeur, réseau et stockage, sans domotique. Tous les modèles : réseaux Wi-Fi, filtres parentaux, redirections de ports, partages, téléchargements et réveil par le réseau. Delta : agrégation 4G et pilotage du Player. Pop : pilotage du Player. Revolution : luminosité de l'écran LCD, sans agrégation 4G.</desc>
+<desc id="d4">Freebox Delta (2018, fbxgw7) : routeur, réseau, stockage et Freebox Home. Freebox Ultra (2024, fbxgw9), Freebox Pop (2020, fbxgw8), Freebox Revolution (2010, fbxgw-r…/full), Freebox Mini 4K (2015, fbxgw-r…/mini) et Freebox One (2018, fbxgw-r…/one) : routeur, réseau et stockage, sans domotique. Tous les modèles : réseaux Wi-Fi, filtres parentaux, redirections de ports, partages, téléchargements et réveil par le réseau. Delta : agrégation 4G et pilotage du Player. Pop : pilotage du Player. Revolution : luminosité de l'écran LCD, sans agrégation 4G.</desc>
 
 <style>
   svg { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif; }
@@ -61,8 +61,8 @@
 <text x="137.3" y="234.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">Wi-Fi 7</text>
 <rect x="36.0" y="247" width="202.66666666666666" height="21" rx="10" class="good" stroke-width="1"/>
 <text x="137.3" y="262.0" class="ink" font-size="11.5" text-anchor="middle" font-weight="normal">✓ Routeur, réseau, stockage</text>
-<rect x="36.0" y="271" width="202.66666666666666" height="21" rx="10" class="good" stroke-width="1"/>
-<text x="137.3" y="286.0" class="ink" font-size="11.5" text-anchor="middle" font-weight="normal">✓ Freebox Home</text>
+<rect x="36.0" y="271" width="202.66666666666666" height="21" rx="10" class="bad" stroke-width="1"/>
+<text x="137.3" y="286.0" class="ink" font-size="11.5" text-anchor="middle" font-weight="normal">✗ Freebox Home</text>
 <rect x="36.0" y="295" width="202.66666666666666" height="21" rx="10" class="good" stroke-width="1"/>
 <text x="137.3" y="310.0" class="ink" font-size="11.5" text-anchor="middle" font-weight="normal">✓ Wi-Fi, contrôle parental</text>
 <rect x="36.0" y="319" width="202.66666666666666" height="21" rx="10" class="good" stroke-width="1"/>
@@ -72,12 +72,11 @@
 <rect x="266.66666666666663" y="76" width="226.66666666666666" height="342" rx="10" class="box" stroke-width="1.5"/>
 <ellipse cx="379.99999999999994" cy="180" rx="74" ry="5" fill="url(#shadow)"/>
 <g transform="translate(380.0,180)">
-<linearGradient id="delta-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#c4bfb7"/><stop offset="1.00" stop-color="#a39e95"/></linearGradient>
-<linearGradient id="delta-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#8f8a83"/><stop offset="1.00" stop-color="#5a5651"/></linearGradient>
-<path d="M-66 -44 L-50 -58 H58 L66 -44 Z" fill="url(#delta-top)" stroke="#857f77" stroke-linejoin="round"/>
-<path d="M-66 -44 H66 L62 -8 Q61 -6 58 -6 H-58 Q-61 -6 -62 -8 Z" fill="url(#delta-front)" stroke="#4d4a45" stroke-linejoin="round"/>
-<line x1="-64" y1="-43" x2="64" y2="-43" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1"/>
-<rect x="-30" y="-34" width="60" height="18" rx="3" fill="#121214"/><text x="-24" y="-21.65" font-size="11.0" font-weight="700" fill="#e8b56a" font-family="monospace">12:44</text>
+<linearGradient id="delta-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#ffffff"/><stop offset="1.00" stop-color="#e9eaec"/></linearGradient>
+<linearGradient id="delta-front" x1="0" y1="0" x2="0" y2="1"><stop offset="0.00" stop-color="#f1f2f3"/><stop offset="1.00" stop-color="#c3c5c9"/></linearGradient>
+<path d="M-67 -45 V-18 C-67 -10 -63 -7 -56 -7 H56 C63 -7 67 -10 67 -18 V-45 C68 -41 64 -39 57 -39 H-57 C-64 -39 -68 -41 -67 -45 Z" fill="url(#delta-front)" stroke="#a9acb0"/>
+<path d="M-57 -39 H57 C70 -39 70 -49 58 -54 C40 -62 20 -72 2 -72 C-18 -72 -40 -62 -58 -54 C-70 -49 -70 -39 -57 -39 Z" fill="url(#delta-top)" stroke="#b9bcc0" stroke-linejoin="round"/>
+<text x="-52" y="-16" font-size="16" font-weight="700" fill="#f0a24f" font-family="monospace" letter-spacing="2" stroke="#f3f4f5" stroke-width="0.9" stroke-dasharray="1.2 1.2">12:44</text>
 </g>
 <text x="380.0" y="198.0" class="ink" font-size="14" text-anchor="middle" font-weight="600">Freebox Delta</text>
 <text x="380.0" y="216.0" class="ink2" font-size="12" text-anchor="middle" font-weight="normal">2018 · fbxgw7-r1</text>

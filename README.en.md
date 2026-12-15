@@ -38,7 +38,7 @@
 
 <p align="center">
   <img src="docs/images/supported-boxes.svg" width="760"
-       alt="Supported Freeboxes: Ultra and Delta with Freebox Home; Pop, Revolution, Mini 4K and One without. Every model: router, network, storage, Wi-Fi, parental control, port forwarding, Wake-on-LAN, shares, downloads.">
+       alt="Supported Freeboxes: Delta with Freebox Home; Ultra, Pop, Revolution, Mini 4K and One without. Every model: router, network, storage, Wi-Fi, parental control, port forwarding, Wake-on-LAN, shares, downloads.">
   <br><sub>Boxes drawn for this README, after their real shapes and colours.</sub>
 </p>
 
@@ -63,7 +63,7 @@ hardware or plan, detected automatically.
 | Feature | Ultra | Delta | Pop | Revolution | Mini 4K | One |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Router, network devices, Wi-Fi, calls, disks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Freebox Home: alarm, sensors, shutters, cameras | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Freebox Home: alarm, sensors, shutters, cameras | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Wi-Fi networks, parental control, port forwarding, shares, downloads, waking devices | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Line details (ADSL/VDSL or fibre) | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
 | 4G backup | *auto* | ✅ | *auto* | ❌ | *auto* | *auto* |
@@ -71,9 +71,11 @@ hardware or plan, detected automatically.
 | Ringing the phones | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
 | Freebox Player (not the Apple TV) | *auto* | ✅ | ✅ | *auto* | *auto* | *auto* |
 
-**Freebox Home** (Ultra and Delta): alarm, motion and opening sensors, keyfobs,
+**Freebox Home** (Delta only): alarm, motion and opening sensors, keyfobs,
 cameras, io-homecontrol shutters and windows (Somfy io, Velux…), Somfy RTS
-shutters and paired plugs or relays.
+shutters and paired plugs or relays. The Security Pack does not exist
+on the Ultra; the Qiara alarm offered instead goes through its own app, not
+through the Freebox, so it does not show here.
 
 ## Installation
 

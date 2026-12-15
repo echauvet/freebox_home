@@ -38,7 +38,7 @@
 
 <p align="center">
   <img src="docs/images/supported-boxes.fr.svg" width="760"
-       alt="Freebox compatibles : Ultra et Delta avec Freebox Home ; Pop, Revolution, Mini 4K et One sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements.">
+       alt="Freebox compatibles : Delta avec Freebox Home ; Ultra, Pop, Revolution, Mini 4K et One sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements.">
   <br><sub>Box dessinées pour ce README, d'après leurs vraies formes et couleurs.</sub>
 </p>
 
@@ -63,7 +63,7 @@ matériel ou votre abonnement, détecté tout seul.
 | Fonction | Ultra | Delta | Pop | Revolution | Mini 4K | One |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | Routeur, appareils du réseau, Wi-Fi, appels, disques | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Freebox Home : alarme, détecteurs, volets, caméras | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Freebox Home : alarme, détecteurs, volets, caméras | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Réseaux Wi-Fi, contrôle parental, redirections de ports, partages, téléchargements, réveil des appareils | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Détails de la ligne (ADSL/VDSL ou fibre) | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
 | Secours 4G | *auto* | ✅ | *auto* | ❌ | *auto* | *auto* |
@@ -71,9 +71,11 @@ matériel ou votre abonnement, détecté tout seul.
 | Faire sonner les téléphones | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
 | Freebox Player (pas l'Apple TV) | *auto* | ✅ | ✅ | *auto* | *auto* | *auto* |
 
-**Freebox Home** (Ultra et Delta) : alarme, détecteurs de mouvement et
+**Freebox Home** (Delta uniquement) : alarme, détecteurs de mouvement et
 d'ouverture, télécommandes, caméras, volets et fenêtres io-homecontrol (Somfy
-io, Velux…), volets Somfy RTS et prises ou relais appairés.
+io, Velux…), volets Somfy RTS et prises ou relais appairés. Le Pack Sécurité n'existe pas
+sur l'Ultra ; l'alarme Qiara proposée à la place passe par sa propre
+application, pas par la Freebox, et n'apparaît donc pas ici.
 
 ## Installation
 
