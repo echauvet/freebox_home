@@ -39,18 +39,11 @@
 <p align="center">
   <img src="docs/images/supported-boxes.fr.svg" width="760"
        alt="Freebox compatibles : Ultra et Delta avec Freebox Home ; Pop, Revolution, Mini 4K et One sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements.">
-  <br><sub>Photos de Wikimedia Commons, détourées : Pop par
-  <a href="https://commons.wikimedia.org/wiki/File:Freebox_Pop_Server_V8.jpg">AmineDu60</a>,
-  Revolution par <a href="https://commons.wikimedia.org/wiki/File:Freebox_v6_-1010617.jpg">Weweje</a> (CC BY-SA 3.0),
-  Mini 4K par <a href="https://commons.wikimedia.org/wiki/File:Freebox_mini_4k.jpg">Weweje</a>,
-  Delta par <a href="https://commons.wikimedia.org/wiki/File:Freebox-deltat-avant.jpg">Siyan38</a> ;
-  CC BY-SA 4.0 sauf mention.</sub>
+  <br><sub>Box dessinées pour ce README, d'après leurs vraies formes et couleurs.</sub>
 </p>
 
-Pas encore de photo libre de l'Ultra ni de la One ; pour les voir :
-[Freebox Ultra sur free.fr](https://www.free.fr/freebox/freebox-ultra) ·
-[Freebox Ultra](https://fr.wikipedia.org/wiki/Freebox#Neuvième_génération_:_Freebox_Ultra)
-et [Freebox One](https://fr.wikipedia.org/wiki/Freebox#Freebox_One) sur Wikipédia.
+Pour les voir en photo : [Freebox Ultra sur free.fr](https://www.free.fr/freebox/freebox-ultra)
+· [toutes les Freebox sur Wikipédia](https://fr.wikipedia.org/wiki/Freebox).
 
 | Votre box | Sortie | Comment la reconnaître |
 |---|:---:|---|

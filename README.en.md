@@ -39,19 +39,11 @@
 <p align="center">
   <img src="docs/images/supported-boxes.svg" width="760"
        alt="Supported Freeboxes: Ultra and Delta with Freebox Home; Pop, Revolution, Mini 4K and One without. Every model: router, network, storage, Wi-Fi, parental control, port forwarding, Wake-on-LAN, shares, downloads.">
-  <br><sub>Photos from Wikimedia Commons, cut out: Pop by
-  <a href="https://commons.wikimedia.org/wiki/File:Freebox_Pop_Server_V8.jpg">AmineDu60</a>,
-  Revolution by <a href="https://commons.wikimedia.org/wiki/File:Freebox_v6_-1010617.jpg">Weweje</a> (CC BY-SA 3.0),
-  Mini 4K by <a href="https://commons.wikimedia.org/wiki/File:Freebox_mini_4k.jpg">Weweje</a>,
-  Delta by <a href="https://commons.wikimedia.org/wiki/File:Freebox-deltat-avant.jpg">Siyan38</a>;
-  CC BY-SA 4.0 unless stated.</sub>
+  <br><sub>Boxes drawn for this README, after their real shapes and colours.</sub>
 </p>
 
-No free photo of the Ultra or the One yet; to see them:
-[Freebox Ultra on free.fr](https://www.free.fr/freebox/freebox-ultra) ·
-[Freebox Ultra](https://fr.wikipedia.org/wiki/Freebox#Neuvième_génération_:_Freebox_Ultra)
-and [Freebox One](https://fr.wikipedia.org/wiki/Freebox#Freebox_One) on
-Wikipedia (in French).
+To see them in photos: [Freebox Ultra on free.fr](https://www.free.fr/freebox/freebox-ultra)
+· [every Freebox on Wikipedia](https://fr.wikipedia.org/wiki/Freebox) (in French).
 
 | Your box | Released | How to recognise it |
 |---|:---:|---|

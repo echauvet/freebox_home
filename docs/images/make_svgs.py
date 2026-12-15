@@ -6,7 +6,6 @@ README.en.md uses the English ones).
 The request counts come from the default polling intervals of each version.
 """  # noqa: INP001 - a standalone script, not a package
 
-import base64
 from pathlib import Path
 import re
 import sys
@@ -436,23 +435,128 @@ q.append("</svg>")
 
 
 # ---------------------------------------------------------- supported boxes
-def server_glyph(gx: float, gy: float) -> list[str]:
-    """Generic server glyph (a box with a status light), top left at (gx, gy)."""
-    return [
-        f'<rect x="{gx}" y="{gy}" width="56" height="30" rx="5" class="edge" '
-        'stroke-width="1.5"/>',
-        f'<circle cx="{gx + 44}" cy="{gy + 15}" r="3" class="s3"/>',
-        f'<line x1="{gx + 10}" y1="{gy + 15}" x2="{gx + 32}" y2="{gy + 15}" '
-        'class="edge" stroke-width="1.5"/>',
-    ]
+def _gradient(gid: str, *stops: str) -> str:
+    """Vertical linear gradient, stops spread evenly from top to bottom."""
+    last = max(len(stops) - 1, 1)
+    return (
+        f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1">'
+        + "".join(
+            f'<stop offset="{i / last:.2f}" stop-color="{color}"/>'
+            for i, color in enumerate(stops)
+        )
+        + "</linearGradient>"
+    )
 
 
-# One card per box: a freely licensed photo (docs/images/boxes: Wikimedia
-# Commons, credited in the README; cut out, colour-corrected) or a generic glyph, what tells it apart and
-# what the integration offers on it.
-# (name, year, model id, hints, Freebox Home, model-specific features, photo)
+def _digits(x: float, y: float, value: str, color: str, size: float = 9) -> str:
+    """Digits of a box clock display."""
+    return (
+        f'<text x="{x}" y="{y}" font-size="{size}" font-weight="700" fill="{color}" '
+        f'font-family="monospace">{value}</text>'
+    )
+
+
+def _display(x: float, y: float, w: float, h: float, *lines: tuple[str, str]) -> str:
+    """Dark front display, each line (text, colour) in a clock-like font."""
+    parts = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="#121214"/>']
+    size = min(11.0, (h - 4) / max(len(lines), 1))
+    for i, (value, color) in enumerate(lines):
+        parts.append(_digits(x + 6, y + 3 + size * (i + 0.85), value, color, size))
+    return "".join(parts)
+
+
+def _shine(x1: float, x2: float, y: float) -> str:
+    """Light catching the front top edge."""
+    return (
+        f'<line x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" stroke="#ffffff" '
+        'stroke-opacity="0.45" stroke-width="1"/>'
+    )
+
+
+# Each box drawn around (0, 0), the middle of the ground line, at most 150 x 96,
+# all the same way: seen from the front and slightly above, light top face,
+# darker front face, thin outline. Inspired by the real shapes and colours, with
+# no logo or brand name.
+BOX_DRAWINGS = {
+    # White pebble, black strip with a round key on top
+    "ultra": [
+        _gradient("ultra-top", "#ffffff", "#e6e8eb"),
+        _gradient("ultra-front", "#d9dbde", "#a4a7ac"),
+        '<path d="M-48 -34 H48 A20 13 0 0 1 48 -8 H-48 A20 13 0 0 1 -48 -34 Z" '
+        'fill="url(#ultra-front)" stroke="#9b9ea3"/>',
+        '<rect x="-68" y="-39" width="136" height="18" fill="url(#ultra-front)"/>',
+        '<path d="M-68 -39 V-21 M68 -39 V-21" stroke="#9b9ea3"/>',
+        '<path d="M-48 -52 H48 A20 13 0 0 1 48 -26 H-48 A20 13 0 0 1 -48 -52 Z" '
+        'fill="url(#ultra-top)" stroke="#b9bcc0"/>',
+        '<rect x="-12" y="-44" width="40" height="10" rx="5" fill="#1c1c1e"/>',
+        '<circle cx="24" cy="-39" r="6.5" fill="#2b2b2e" stroke="#5a5a5f"/>',
+    ],
+    # Taupe metal wedge, clock on the front face
+    "delta": [
+        _gradient("delta-top", "#c4bfb7", "#a39e95"),
+        _gradient("delta-front", "#8f8a83", "#5a5651"),
+        '<path d="M-66 -44 L-50 -58 H58 L66 -44 Z" fill="url(#delta-top)" '
+        'stroke="#857f77" stroke-linejoin="round"/>',
+        '<path d="M-66 -44 H66 L62 -8 Q61 -6 58 -6 H-58 Q-61 -6 -62 -8 Z" '
+        'fill="url(#delta-front)" stroke="#4d4a45" stroke-linejoin="round"/>',
+        _shine(-64, 64, -43),
+        _display(-30, -34, 60, 18, ("12:44", "#e8b56a")),
+    ],
+    # Light grey disc, small black display on top, a light on the front
+    "pop": [
+        _gradient("pop-top", "#f6f5f3", "#d9d6d1"),
+        _gradient("pop-front", "#cbc8c2", "#8e8b85"),
+        '<path d="M-64 -38 V-20 A64 13 0 0 0 64 -20 V-38 Z" fill="url(#pop-front)" '
+        'stroke="#86837d"/>',
+        '<ellipse cx="0" cy="-38" rx="64" ry="13" fill="url(#pop-top)" stroke="#b5b2ac"/>',
+        '<rect x="-4" y="-44" width="38" height="9" rx="4.5" fill="#1c1c1e"/>',
+        '<circle cx="0" cy="-12" r="1.6" fill="#ffffff"/>',
+    ],
+    # Black upright slab on a ring stand, yellow clock on the front
+    "revolution": [
+        _gradient("rev-top", "#6a6a70", "#4a4a50"),
+        _gradient("rev-front", "#3a3a3e", "#111113"),
+        '<ellipse cx="0" cy="-11" rx="30" ry="6" fill="none" stroke="#a3a7ad" '
+        'stroke-width="3"/>',
+        '<path d="M-18 -84 L-12 -92 H12 L18 -84 Z" fill="url(#rev-top)" '
+        'stroke="#2a2a2e" stroke-linejoin="round"/>',
+        '<rect x="-18" y="-84" width="36" height="70" rx="2" fill="url(#rev-front)" '
+        'stroke="#2a2a2e"/>',
+        _shine(-16, 16, -83),
+        _display(-11, -62, 22, 26, ("11", "#f2c200"), ("42", "#f2c200")),
+        '<circle cx="0" cy="-20" r="1.6" fill="#e5484d"/>',
+    ],
+    # Flat black box, yellow clock on the left, arrow keys
+    "mini-4k": [
+        _gradient("mini-top", "#4a4a4f", "#323236"),
+        _gradient("mini-front", "#26262a", "#0b0b0c"),
+        '<path d="M-66 -38 L-58 -48 H58 L66 -38 Z" fill="url(#mini-top)" '
+        'stroke="#1e1e21" stroke-linejoin="round"/>',
+        '<rect x="-66" y="-38" width="132" height="32" rx="3" fill="url(#mini-front)" '
+        'stroke="#1e1e21"/>',
+        _shine(-64, 64, -37),
+        _display(-58, -33, 26, 22, ("13", "#f2c200"), ("37", "#f2c200")),
+        '<circle cx="6" cy="-22" r="7" fill="none" stroke="#77777c" stroke-width="1.2"/>',
+        '<circle cx="6" cy="-22" r="1.5" fill="#77777c"/>',
+    ],
+    # Brushed silver box, clock display on the front
+    "one": [
+        _gradient("one-top", "#fbfcfd", "#e0e3e6"),
+        _gradient("one-front", "#e8eaed", "#a9adb2"),
+        '<path d="M-66 -40 L-58 -50 H58 L66 -40 Z" fill="url(#one-top)" '
+        'stroke="#a7abb0" stroke-linejoin="round"/>',
+        '<rect x="-66" y="-40" width="132" height="34" rx="6" fill="url(#one-front)" '
+        'stroke="#9a9ea4"/>',
+        _shine(-62, 62, -39),
+        _display(-40, -34, 64, 22, ("13", "#f26d6d"), ("37", "#f6f6f6")),
+    ],
+}
+
+# One card per box: its drawing, what tells it apart and what the integration
+# offers on it.
+# (name, year, model id, hints, Freebox Home, model-specific features, drawing)
 BOXES = [
-    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True, [], None),
+    ("Freebox Ultra", "2024", "fbxgw9-r1", ["Wi-Fi 7"], True, [], "ultra"),
     (
         "Freebox Delta",
         "2018",
@@ -460,7 +564,7 @@ BOXES = [
         ["Wi-Fi 5"],
         True,
         [("4G aggregation", True), ("Player control", True)],
-        "delta.png",
+        "delta",
     ),
     (
         "Freebox Pop",
@@ -469,7 +573,7 @@ BOXES = [
         ["Wi-Fi 5, 6 or 7"],
         False,
         [("Player control", True)],
-        "pop.png",
+        "pop",
     ),
     (
         "Freebox Revolution",
@@ -478,7 +582,7 @@ BOXES = [
         ["Wi-Fi 4, 5 from r3"],
         False,
         [("LCD screen brightness", True), ("4G aggregation", False)],
-        "revolution.png",
+        "revolution",
     ),
     (
         "Freebox Mini 4K",
@@ -487,9 +591,9 @@ BOXES = [
         ["Wi-Fi 4, 5 on r2"],
         False,
         [],
-        "mini-4k.png",
+        "mini-4k",
     ),
-    ("Freebox One", "2018", "fbxgw-r…/one", ["Wi-Fi 4"], False, [], None),
+    ("Freebox One", "2018", "fbxgw-r…/one", ["Wi-Fi 4"], False, [], "one"),
 ]
 COLS4, ch4 = 3, 342
 W4, H4 = 760, 76 + 2 * ch4 + 16 + 24
@@ -521,31 +625,19 @@ c = [
         size=12.5,
     ),
 ]
-for k, (name, year, model, hints, home, extras, photo) in enumerate(BOXES):
+for k, (name, year, model, hints, home, extras, drawing) in enumerate(BOXES):
     bx = 24 + (k % COLS4) * (cw + gap4)
     by = 76 + (k // COLS4) * (ch4 + gap4)
     c.append(
         f'<rect x="{bx}" y="{by}" width="{cw}" height="{ch4}" rx="10" class="box" '
         'stroke-width="1.5"/>'
     )
-    # Photo slot (150 x 96, bottom-aligned) on a ground shadow as wide as the box
+    # Drawing (150 x 96, standing on the ground line) over a ground shadow
     sx, sy = bx + cw / 2, by + 104
-    if photo:  # embedded: GitHub does not load images linked from an SVG
-        png = (OUT / "boxes" / photo).read_bytes()
-        pw, ph = int.from_bytes(png[16:20]), int.from_bytes(png[20:24])
-        shown_w = pw * min(150 / pw, 96 / ph)
-        c.append(
-            f'<ellipse cx="{sx}" cy="{sy}" rx="{shown_w * 0.55:.0f}" ry="5" '
-            'fill="url(#shadow)"/>'
-        )
-        c.append(
-            f'<image x="{sx - 75}" y="{sy - 98}" width="150" height="96" '
-            'preserveAspectRatio="xMidYMax meet" '
-            f'href="data:image/png;base64,{base64.b64encode(png).decode()}"/>'
-        )
-    else:
-        c.append(f'<ellipse cx="{sx}" cy="{sy}" rx="36" ry="5" fill="url(#shadow)"/>')
-        c.extend(server_glyph(sx - 28, sy - 34))
+    c.append(f'<ellipse cx="{sx}" cy="{sy}" rx="74" ry="5" fill="url(#shadow)"/>')
+    c.append(f'<g transform="translate({sx:.1f},{sy})">')
+    c.extend(BOX_DRAWINGS[drawing])
+    c.append("</g>")
     c.append(text(bx + cw / 2, by + 122, name, size=14, anchor="middle", weight="600"))
     c.append(
         text(
