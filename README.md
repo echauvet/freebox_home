@@ -1,5 +1,7 @@
 <p align="center">
-  <b>🇫🇷 Français</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English version</a>
+  <a href="README.md"><img src="docs/images/lang-fr-on.svg" height="48" alt="Français (version affichée)"></a>
+  &nbsp;
+  <a href="README.en.md"><img src="docs/images/lang-en-off.svg" height="48" alt="Read in English"></a>
 </p>
 
 <h1 align="center">Freebox Home pour Home Assistant</h1>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="48" viewBox="0 0 230 48" role="img" aria-label="Français (version affichée)">
+<title>Français (version affichée)</title>
+<rect x="1" y="1" width="228" height="46" rx="10" fill="#0969da" stroke="#0969da" stroke-width="2"/>
+<g transform="translate(18,12)"><rect width="12" height="24" fill="#0055A4"/><rect x="12" width="12" height="24" fill="#FFFFFF"/><rect x="24" width="12" height="24" fill="#EF4135"/><rect width="36" height="24" fill="none" stroke="#8c959f" stroke-width="1"/></g>
+<text x="68" y="23" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff">Français</text>
+<text x="68" y="39" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" fill="#dbeafe">✓ vous lisez cette version</text>
+</svg>
