@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: 📚 Documentation
-    url: https://github.com/echauvet/freebox_home/blob/main/README.md
+    url: https://github.com/echauvet/freebox_home/blob/master/README.md
     about: Check the documentation for installation and configuration help
   - name: 💬 GitHub Discussions
     url: https://github.com/echauvet/freebox_home/discussions
