@@ -460,7 +460,7 @@ BOXES = [
         ["Wi-Fi 5"],
         True,
         [("4G aggregation", True), ("Player control", True)],
-        None,
+        "delta.png",
     ),
     (
         "Freebox Pop",

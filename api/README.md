@@ -18,6 +18,27 @@ each one tested.
 Tests: [`tests/test_api.py`](../tests/test_api.py), against a fake box served
 locally. No Freebox is needed, so they hold for any model.
 
+## Why not `freebox-api` any more
+
+Until 3.3, the integration used `freebox-api`, the library of Home Assistant's
+Freebox integration. Since 3.4 it talks to the box itself:
+
+```
+Before:  Home Assistant ─▶ Freebox Home ─▶ freebox-api ─▶ Freebox
+3.4:     Home Assistant ─▶ Freebox Home ─▶ api/ ───────▶ Freebox
+```
+
+The library evolved slowly and needed workarounds: blocking file and SSL work
+in the event loop, refusals only readable by parsing their message, non-JSON
+answers while the box restarts, a new authorization asked for when the token
+file was unreadable. The integration uses only about sixty calls, so owning
+them was simpler and safer: each one is tested here, with the same paths and
+payloads as `freebox-api` 1.3.1, and the same token file (no new
+authorization when upgrading).
+
+Thanks to `freebox-api`, which this builds on; the improvements were offered
+back to it ([hacf-fr/freebox-api#1108](https://github.com/hacf-fr/freebox-api/pull/1108)).
+
 ## How a request goes
 
 ```

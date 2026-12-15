@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="240" height="64" viewBox="0 0 240 64" role="img" aria-label="Supported boxes: Which Freebox?">
+<title>Supported boxes: Which Freebox?</title>
+<rect x="1" y="1" width="238" height="62" rx="12" fill="#ffffff" stroke="#8c959f" stroke-width="2"/>
+<circle cx="34" cy="32" r="20" fill="#0969da"/>
+<g transform="translate(34,32)"><rect x="-11" y="-6" width="22" height="12" rx="2.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-5" cy="0" r="1.8" fill="#ffffff"/><path d="M2 0h5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="66" y="29" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#24292f">Supported boxes</text>
+<text x="66" y="47" font-family="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#57606a">Which Freebox?</text>
+</svg>
