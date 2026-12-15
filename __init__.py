@@ -10,7 +10,6 @@ from __future__ import annotations
 from datetime import date, datetime
 import logging
 
-from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import probatio
 
 from homeassistant.config_entries import ConfigEntryState
@@ -29,7 +28,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
-from .box.api import (
+from .api import AppTokenMissingError, AuthorizationError, InvalidTokenError
+from .box.connect import (
     FREEBOX_ERRORS,
     FreeboxAuthError,
     FreeboxUnreachableError,
@@ -39,8 +39,8 @@ from .box.api import (
     async_secure_token,
     get_api,
 )
-from .box.open_helper import AppTokenMissingError, async_open_freebox
 from .box.router import FreeboxConfigEntry, FreeboxRouter, events_store
+from .box.session import async_open_freebox
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,

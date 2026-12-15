@@ -12,7 +12,7 @@ import copy
 from pathlib import Path
 import sys
 import tempfile
-from typing import Any
+from typing import Any, get_type_hints
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -25,6 +25,7 @@ _ROOT = Path(tempfile.mkdtemp(prefix="freebox_home_tests_"))
 sys.path.insert(0, str(_ROOT))
 
 # pylint: disable=wrong-import-position
+from custom_components.freebox_home.api import FreeboxClient, endpoints  # noqa: E402
 from custom_components.freebox_home.const import DOMAIN  # noqa: E402
 from pytest_homeassistant_custom_component.common import MockConfigEntry  # noqa: E402
 
@@ -73,11 +74,14 @@ def config_dir(hass: HomeAssistant, tmp_path: Path) -> Path:
 
 
 def build_api(token_file: Path) -> MagicMock:
-    """Mocked ``Freepybox`` answering like a Freebox Delta."""
-    api = MagicMock()
-    api.token_file = str(token_file)
-    api._access = None
-    api._session = None
+    """Mocked ``FreeboxClient`` answering like a Freebox Delta."""
+    api = MagicMock(spec=FreeboxClient)
+    # Each API group only accepts the methods it really has
+    for name, group in get_type_hints(FreeboxClient).items():
+        if isinstance(group, type) and issubclass(group, endpoints.Group):
+            setattr(api, name, MagicMock(spec_set=group))
+    api.token_file = token_file
+    api.session = None
     api.app_desc = {"app_id": "hass"}
     api.system.get_config = AsyncMock(return_value=copy.deepcopy(SYSTEM_CONFIG))
     api.system.reboot = AsyncMock()
@@ -115,16 +119,12 @@ def build_api(token_file: Path) -> MagicMock:
 SETTING_CALLS: dict[str, tuple[str, str, str]] = {
     "wifi_planning": ("wifi", "get_wifi_planning", "set_wifi_planning"),
     "dmz": ("fw", "get_dmz_configuration", "set_dmz_configuration"),
-    "upnpigd": ("upnpigd", "get_configuration", "update_configuration"),
+    "upnpigd": ("upnpigd", "get_configuration", "set_configuration"),
     "samba": ("netshare", "get_samba_configuration", "set_samba_configuration"),
     "afp": ("netshare", "get_afp_configuration", "set_afp_configuration"),
-    "ftp": ("ftp", "get_ftp_configuration", "set_ftp_configuration"),
+    "ftp": ("ftp", "get_configuration", "set_configuration"),
     "upnpav": ("upnpav", "get_configuration", "set_configuration"),
-    "airmedia": (
-        "airmedia",
-        "get_airmedia_configuration",
-        "set_airmedia_configuration",
-    ),
+    "airmedia": ("airmedia", "get_configuration", "set_configuration"),
     "lcd": ("lcd", "get_configuration", "set_configuration"),
     "lte": ("connection", "get_lte_config", "set_lte_config"),
 }
@@ -165,6 +165,7 @@ def _mock_features(api: MagicMock) -> None:
     api.connection.get_xdsl = AsyncMock(return_value={})
     api.download.get_download_stats = AsyncMock(return_value=dict(DOWNLOAD_STATS))
     api.download.add_download_task_from_url = AsyncMock()
+    api.download.set_download_throttling = AsyncMock()
     api.lan.wake_lan_host = AsyncMock()
     for method in (
         "start_dect_page",

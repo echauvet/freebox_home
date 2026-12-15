@@ -11,8 +11,6 @@ from collections.abc import Callable, Hashable, Iterable, Mapping
 import logging
 from typing import Any, override
 
-from freebox_api.exceptions import InsufficientPermissionsError
-
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
@@ -20,7 +18,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .box.api import FREEBOX_ERRORS
+from .api import InsufficientPermissionsError
+from .box.connect import FREEBOX_ERRORS
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOMAIN
 from .logic.nodes import (

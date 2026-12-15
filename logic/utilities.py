@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from datetime import date
-import json
-import re
 from typing import Any
 
 
@@ -114,10 +112,6 @@ def lan_port_speed(port: dict[str, Any] | None) -> int | None:
 
 # ---------------------------------------------------------------- API errors
 
-# freebox-api errors end with the JSON answer of the box:
-# "Request failed (APIResponse: {...})"
-_API_RESPONSE = re.compile(r"\(APIResponse: (\{.*\})\)$", re.DOTALL)
-
 # Login error codes refusing the token itself (revoked, box reset, never
 # validated): only a new authorisation helps. Other codes are transient.
 TOKEN_ERROR_CODES = frozenset({"invalid_token", "pending_token"})
@@ -129,15 +123,8 @@ def error_text(error: BaseException) -> str:
 
 
 def api_error_code(error: Exception) -> str | None:
-    """``error_code`` of the box answer embedded in a freebox-api error."""
-    match = _API_RESPONSE.search(str(error))
-    if match is None:
-        return None
-    try:
-        answer = json.loads(match.group(1))
-    except ValueError:
-        return None
-    code = answer.get("error_code") if isinstance(answer, dict) else None
+    """``error_code`` sent by the box with a refusal (``api.FreeboxError``)."""
+    code = getattr(error, "error_code", None)
     return code if isinstance(code, str) else None
 
 

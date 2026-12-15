@@ -12,6 +12,11 @@ import socket
 from typing import Any
 
 import aiohttp
+from custom_components.freebox_home.api import (
+    AuthorizationError,
+    FreeboxClient,
+    HttpRequestError,
+)
 from custom_components.freebox_home.const import (
     API_VERSION,
     APP_DESC,
@@ -25,8 +30,6 @@ from custom_components.freebox_home.logic.utilities import (
     error_text,
     is_token_refused,
 )
-from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -50,9 +53,6 @@ CONNECTION_ERRORS: tuple[type[Exception], ...] = (
     asyncio.TimeoutError,
 )
 
-# Bound on the logout sent when closing: the box may be the reason we close.
-LOGOUT_TIMEOUT = 5
-
 
 class FreeboxUnreachableError(HomeAssistantError):
     """The box does not answer (or the session is closed)."""
@@ -62,7 +62,7 @@ class FreeboxAuthError(FreeboxUnreachableError):
     """The box refuses the application token (revoked in Freebox OS)."""
 
 
-async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
+async def async_get_system_config(api: FreeboxClient) -> Mapping[str, Any]:
     """System configuration of the box (must contain its ``mac``).
 
     Raises:
@@ -94,7 +94,7 @@ async def async_get_system_config(api: Freepybox) -> Mapping[str, Any]:
 
 
 async def get_hosts_list_if_supported(
-    fbx_api: Freepybox,
+    fbx_api: FreeboxClient,
 ) -> tuple[bool, list[dict[str, Any]]]:
     """Return ``(supported, hosts)``; bridge mode (``nodev``) means unsupported.
 
@@ -133,8 +133,8 @@ def token_path(hass: HomeAssistant, host: str) -> Path:
 
 async def get_api(
     hass: HomeAssistant, host: str, registration_name: str | None = None
-) -> Freepybox:
-    """Create the (unopened) Freepybox client of ``host``.
+) -> FreeboxClient:
+    """Create the (unopened) client of ``host``.
 
     ``registration_name`` (default: this machine's host name) only labels the
     app in Freebox OS: a saved token stays valid when it changes.
@@ -146,7 +146,7 @@ async def get_api(
         )
     )
     app_desc = {**APP_DESC, "device_name": registration_name or socket.gethostname()}
-    return Freepybox(app_desc, token_file, API_VERSION)
+    return FreeboxClient(app_desc, token_file, API_VERSION)
 
 
 async def async_remove_token(hass: HomeAssistant, host: str) -> None:
@@ -165,21 +165,14 @@ async def async_copy_token(hass: HomeAssistant, old_host: str, new_host: str) ->
     await hass.async_add_executor_job(_copy)
 
 
-async def async_close_api(api: Freepybox) -> None:
-    """Log out (bounded) and close the HTTP session, whatever the box state.
-
-    ``Freepybox.close()`` leaves the session open when the box does not answer.
-    """
-    access = getattr(api, "_access", None)
-    if access is not None and access.session_token:
-        with suppress(Exception):  # the session is closed below anyway
-            async with asyncio.timeout(LOGOUT_TIMEOUT):
-                await access.post("login/logout")
-    session = getattr(api, "_session", None)
+async def async_close_api(api: FreeboxClient) -> None:
+    """Log out (bounded) and close the HTTP session, whatever the box state."""
+    session = api.session
+    await api.close()
     if session is not None and not session.closed:
         await session.close()
 
 
-async def async_secure_token(hass: HomeAssistant, api: Freepybox) -> None:
+async def async_secure_token(hass: HomeAssistant, api: FreeboxClient) -> None:
     """Make sure the application token of ``api`` is readable by its owner only."""
     await hass.async_add_executor_job(_secure_token_storage, Path(api.token_file))

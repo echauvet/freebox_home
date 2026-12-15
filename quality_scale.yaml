@@ -23,7 +23,12 @@ rules:
   common-modules: done
   config-flow: done
   config-flow-test-coverage: done
-  dependency-transparency: done
+  dependency-transparency:
+    status: exempt
+    comment: |
+      No requirement: the Freebox OS API client is part of the integration
+      (api/ folder, no Home Assistant code); there is no dependency on the
+      freebox-api library any more.
   docs-actions: done
   docs-conditions:
     status: exempt
@@ -91,13 +96,18 @@ rules:
       the box no longer reports it (async_remove_config_entry_device).
 
   # Platinum
-  async-dependency: done
+  async-dependency:
+    status: done
+    comment: The built-in Freebox OS client (api/) is asyncio, on aiohttp.
   inject-websession:
     status: exempt
     comment: |
       The Freebox serves HTTPS with certificates of its own authority, which
       the shared Home Assistant session does not trust: the integration opens
-      a session with that authority added. Camera snapshots use the shared one.
+      a session with that authority added and injects it into its Freebox OS
+      client (api/). Camera snapshots use the shared one.
   strict-typing:
     status: done
-    comment: mypy.ini mirrors the strict settings of Home Assistant core.
+    comment: |
+      mypy.ini mirrors the strict settings of Home Assistant core; the
+      built-in Freebox OS client (api/) is fully typed too.

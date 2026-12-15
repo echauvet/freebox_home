@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .box.api import FREEBOX_ERRORS
+from .box.connect import FREEBOX_ERRORS
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOMAIN
 from .entity import FreeboxFeatureEntity, async_add_new_entities, command_error

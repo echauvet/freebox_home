@@ -135,54 +135,36 @@ class TestLanPortSpeed:
         assert lan_port_speed(None) is None
 
 
+class _Refusal(Exception):
+    """An error carrying ``error_code``, like ``api.FreeboxError``."""
+
+    def __init__(self, error_code):
+        super().__init__("refused")
+        self.error_code = error_code
+
+
 class TestApiErrorCode:
-    """error_code of freebox-api errors (format of freebox-api 1.3.1)."""
+    """error_code of a refusal by the box."""
 
     def test_request_error(self):
-        err = Exception(
-            'Request failed (APIResponse: {"success": false, "msg": "Pas de'
-            ' device", "error_code": "nodev"})'
-        )
-        assert api_error_code(err) == "nodev"
+        assert api_error_code(_Refusal("nodev")) == "nodev"
 
-    def test_login_error(self):
-        err = Exception(
-            'Starting session failed (APIResponse: {"success": false,'
-            ' "error_code": "invalid_token", "msg": "Token inconnu"})'
-        )
-        assert api_error_code(err) == "invalid_token"
-        assert is_token_refused(err)
-
-    def test_invalid_json(self):
-        err = Exception('Request failed (APIResponse: {"error_code": nodev})')
-        assert api_error_code(err) is None
-
-    def test_message_with_parentheses_and_newline(self):
-        err = Exception(
-            'Request failed (APIResponse: {"msg": "a (b)\\nc", "error_code": "x"})'
-        )
-        assert api_error_code(err) == "x"
+    def test_token_refused(self):
+        assert is_token_refused(_Refusal("invalid_token"))
+        assert is_token_refused(_Refusal("pending_token"))
 
     @pytest.mark.parametrize(
-        "message",
-        [
-            "Connection refused",
-            "Request failed (APIResponse: not json)",
-            'Request failed (APIResponse: {"success": false})',
-            'Request failed (APIResponse: {"error_code": 3})',
-        ],
+        "error", [Exception("Connection refused"), _Refusal(None), _Refusal(3)]
     )
-    def test_no_code(self, message):
-        assert api_error_code(Exception(message)) is None
+    def test_no_code(self, error):
+        assert api_error_code(error) is None
+        assert not is_token_refused(error)
 
     @pytest.mark.parametrize(
         "code", ["ratelimited", "internal_error", "denied_from_external_ip"]
     )
     def test_transient_login_errors_are_not_token_refusals(self, code):
-        err = Exception(
-            f'Starting session failed (APIResponse: {{"error_code": "{code}"}})'
-        )
-        assert not is_token_refused(err)
+        assert not is_token_refused(_Refusal(code))
 
 
 def test_device_identifiers():

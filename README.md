@@ -1,482 +1,562 @@
-<h1 align="center">Freebox Home for Home Assistant</h1>
+<p align="center">
+  <b>🇫🇷 Français</b> &nbsp;|&nbsp; <a href="README.en.md">🇬🇧 English version</a>
+</p>
+
+<h1 align="center">Freebox Home pour Home Assistant</h1>
 
 <p align="center">
-  Your Freebox server, the devices on its network and the Freebox Home alarm,
-  sensors, cameras and shutters, in Home Assistant.
+  Votre Freebox Server, les appareils de son réseau, l'alarme Freebox Home, ses
+  détecteurs, caméras et volets, dans Home Assistant.
 </p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases"><img src="https://img.shields.io/github/v/release/echauvet/freebox_home?label=release" alt="Release"></a>
+  <a href="https://github.com/echauvet/freebox_home/releases"><img src="https://img.shields.io/github/v/release/echauvet/freebox_home?label=version" alt="Version"></a>
   <a href="https://www.home-assistant.io/"><img src="https://img.shields.io/badge/Home%20Assistant-2026.9%2B-41BDF5?logo=home-assistant&logoColor=white" alt="Home Assistant 2026.9+"></a>
-  <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/HACS-custom-orange" alt="HACS custom repository"></a>
-  <a href="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml"><img src="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml/badge.svg" alt="Validate"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-lightgrey" alt="License: Apache 2.0"></a>
+  <a href="https://hacs.xyz/"><img src="https://img.shields.io/badge/HACS-custom-orange" alt="Dépôt personnalisé HACS"></a>
+  <a href="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml"><img src="https://github.com/echauvet/freebox_home/actions/workflows/validate.yml/badge.svg" alt="Validation"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-lightgrey" alt="Licence Apache 2.0"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
-
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.4">
-    <img src="https://img.shields.io/badge/version-3.3.4-2ea44f?style=for-the-badge"
-         alt="Version 3.3.4">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.4.0">
+    <img src="https://img.shields.io/badge/version-3.4.0-2ea44f?style=for-the-badge"
+         alt="Version 3.4.0">
   </a>
 </p>
 
 <p align="center">
-  <img src="docs/images/highlights.svg" width="760"
-       alt="Presence of devices pushed in real time; Freebox alarm with sensors and keyfobs; io-homecontrol and RTS shutters and camera streams; the router: connection, ports, disks, Wi-Fi and calls; self-healing: the box is rebooted when io-homecontrol hangs">
+  <img src="docs/images/highlights.fr.svg" width="760"
+       alt="Présence des appareils poussée en temps réel ; alarme Freebox avec détecteurs et télécommandes ; volets io-homecontrol et RTS, flux des caméras ; le routeur : connexion, ports, disques, Wi-Fi et appels ; autoréparation : la box est redémarrée quand io-homecontrol bloque">
 </p>
 
 > [!TIP]
-> **New in 3.3.4**, for maintainers: the code is reorganised (modules that
-> talk to the box in `box/`, home automation in its own module), with no
-> change for users. See [Contributing](#contributing-credits-and-license).
+> **Nouveautés de la 3.4.0 :** l'API Freebox est désormais interne à
+> l'intégration (dossier [`api/`](api)). Plus aucune dépendance à la
+> bibliothèque officielle `freebox-api` : rien à installer en plus, et chaque requête
+> envoyée à la box est typée et testée. Votre jeton d'application est
+> conservé, rien à refaire. [Pourquoi ce choix](#une-api-freebox-intégrée--fini-la-bibliothèque-officielle)
 >
-> **3.3.3:** gentler on the box (67 % fewer requests than 2.0.0, kept-alive
-> connection, spaced requests), and box reboots handled cleanly: entities go
-> unavailable at once and come back as soon as the box answers.
+> **3.3.4**, pour les mainteneurs : le code est réorganisé (modules qui
+> dialoguent avec la box dans `box/`, domotique dans son propre module), sans
+> changement pour les utilisateurs. Voir
+> [Contribuer](#contribuer-crédits-et-licence).
 >
-> **3.3.2:** the Freebox Home icon and logo in Home Assistant, and the
-> quality scale complete up to platinum, with every line of code tested.
+> **3.3.3 :** la box est davantage ménagée (67 % de requêtes
+> en moins qu'en 2.0.0, connexion maintenue, requêtes espacées), et ses
+> redémarrages sont gérés proprement : les entités deviennent indisponibles
+> aussitôt et reviennent dès que la box répond.
 >
-> **3.3.1:** the Mini 4K and the One are recognized, a guide per box model,
-> and firmware updates are followed without a restart.
+> **3.3.2 :** l'icône et le logo Freebox Home dans Home Assistant, et
+> l'échelle de qualité complète jusqu'au niveau platine, avec chaque ligne de
+> code testée.
 >
-> **Since 3.3.0:** most of the Freebox API is available: Wi-Fi networks,
-> parental filters, port forwards, shares, screen, 4G, xDSL/fibre line, downloads,
-> Freebox Players, Wake-on-LAN and phone ring. These entities are disabled by
-> default and cost no request until you enable them.
+> **3.3.1 :** la Mini 4K et la One sont reconnues, un guide par modèle de box,
+> et les mises à jour du firmware sont suivies sans redémarrage.
+>
+> **Depuis la 3.3.0 :** l'essentiel de l'API Freebox est disponible :
+> réseaux Wi-Fi, filtres parentaux, redirections de ports, partages, écran, 4G,
+> ligne xDSL/fibre, téléchargements, Freebox Players, réveil par le réseau et
+> sonnerie des téléphones. Ces entités sont désactivées par défaut et ne coûtent
+> aucune requête tant que vous ne les activez pas.
 
 <p align="center">
-  <a href="#supported-boxes">Supported boxes</a> ·
+  <a href="#box-compatibles">Box compatibles</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#configuration">Configuration</a> ·
-  <a href="#entities">Entities</a> ·
+  <a href="#entités">Entités</a> ·
   <a href="#options">Options</a> ·
-  <a href="#how-updates-work">How updates work</a> ·
-  <a href="#box-endurance">Box endurance</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="#mises-à-jour-des-données">Mises à jour</a> ·
+  <a href="#endurance-de-la-box">Endurance</a> ·
+  <a href="#dépannage">Dépannage</a>
 </p>
 
-## Supported boxes
+## Box compatibles
 
 <p align="center">
-  <img src="docs/images/supported-boxes.svg" width="760"
-       alt="Supported Freebox servers: Ultra (2024, fbxgw9) and Delta (2018, fbxgw7) with Freebox Home; Pop (2020, fbxgw8), Revolution (2010, fbxgw-r…/full), Mini 4K (2015, fbxgw-r…/mini) and One (2018, fbxgw-r…/one) without it. Every model: router, network, storage, Wi-Fi, parental control, port forwards, Wake-on-LAN, shares, downloads. Delta: 4G aggregation and Player control; Pop: Player control; Revolution: LCD screen brightness, no 4G aggregation">
-  <br><sub>Photos from Wikimedia Commons, cut out: Pop by
+  <img src="docs/images/supported-boxes.fr.svg" width="760"
+       alt="Freebox compatibles : Ultra (2024, fbxgw9) et Delta (2018, fbxgw7) avec Freebox Home ; Pop (2020, fbxgw8), Revolution (2010, fbxgw-r…/full), Mini 4K (2015, fbxgw-r…/mini) et One (2018, fbxgw-r…/one) sans. Tous les modèles : routeur, réseau, stockage, Wi-Fi, contrôle parental, redirections de ports, réveil par le réseau, partages, téléchargements. Delta : agrégation 4G et pilotage du Player ; Pop : pilotage du Player ; Revolution : luminosité de l'écran LCD, sans agrégation 4G">
+  <br><sub>Photos de Wikimedia Commons, détourées : Pop par
   <a href="https://commons.wikimedia.org/wiki/File:Freebox_Pop_Server_V8.jpg">AmineDu60</a>,
-  Revolution by <a href="https://commons.wikimedia.org/wiki/File:Freebox_v6_-1010617.jpg">Weweje</a> (CC BY-SA 3.0),
-  Mini 4K by <a href="https://commons.wikimedia.org/wiki/File:Freebox_mini_4k.jpg">Weweje</a>;
-  CC BY-SA 4.0 unless stated. No free photo of the Ultra, Delta or One yet.</sub>
+  Revolution par <a href="https://commons.wikimedia.org/wiki/File:Freebox_v6_-1010617.jpg">Weweje</a> (CC BY-SA 3.0),
+  Mini 4K par <a href="https://commons.wikimedia.org/wiki/File:Freebox_mini_4k.jpg">Weweje</a> ;
+  CC BY-SA 4.0 sauf mention. Pas encore de photo libre de l'Ultra, de la Delta ni de la One.</sub>
 </p>
 
-**Your box:** [Ultra](#freebox-ultra) · [Delta](#freebox-delta) · [Pop](#freebox-pop) · [Revolution](#freebox-revolution) · [Mini 4K](#freebox-mini-4k) · [One](#freebox-one)
+**Votre box :** [Ultra](#freebox-ultra) · [Delta](#freebox-delta) · [Pop](#freebox-pop) · [Revolution](#freebox-revolution) · [Mini 4K](#freebox-mini-4k) · [One](#freebox-one)
 
-| Your box | Launched | Recognize it by | Server Wi-Fi | Model id |
+| Votre box | Sortie | Comment la reconnaître | Wi-Fi du Server | Identifiant de modèle |
 |---|:---:|---|---|---|
-| [**Freebox Ultra**](#freebox-ultra) (and Ultra Essentiel) | 2024 | Sold with the Player Pop or an Apple TV 4K | Wi-Fi 7 | `fbxgw9-r1/full` |
-| [**Freebox Delta**](#freebox-delta) (and Delta S) | 2018 | Player made with Devialet; the Server holds the alarm hub | Wi-Fi 5 (tri-band) | `fbxgw7-r1/full` |
-| [**Freebox Pop**](#freebox-pop) | 2020 | Android TV player (Player Pop) | Wi-Fi 5, 6 (2022 Server) or 7 (2024 Server) | `fbxgw8-r1/full` |
-| [**Freebox Revolution**](#freebox-revolution) | 2010 | Black Server designed by Philippe Starck, clock on its front | Wi-Fi 4; Wi-Fi 5 from r3 (2014) | `fbxgw-r…/full` |
-| [**Freebox Mini 4K**](#freebox-mini-4k) | 2015 | Small Server, Android TV player | Wi-Fi 4; Wi-Fi 5 on r2 | `fbxgw-r…/mini` |
-| [**Freebox One**](#freebox-one) | 2018 | Launched with the Delta; Server identical to the Mini 4K's | Wi-Fi 4 (Wi-Fi 5 on the Player) | `fbxgw-r…/one` |
+| [**Freebox Ultra**](#freebox-ultra) (et Ultra Essentiel) | 2024 | Livrée avec le Player Pop ou une Apple TV 4K | Wi-Fi 7 | `fbxgw9-r1/full` |
+| [**Freebox Delta**](#freebox-delta) (et Delta S) | 2018 | Player conçu avec Devialet ; le Server porte la centrale d'alarme | Wi-Fi 5 (tribande) | `fbxgw7-r1/full` |
+| [**Freebox Pop**](#freebox-pop) | 2020 | Player Android TV (Player Pop) | Wi-Fi 5, 6 (Server 2022) ou 7 (Server 2024) | `fbxgw8-r1/full` |
+| [**Freebox Revolution**](#freebox-revolution) | 2010 | Server noir dessiné par Philippe Starck, horloge en façade | Wi-Fi 4 ; Wi-Fi 5 dès la r3 (2014) | `fbxgw-r…/full` |
+| [**Freebox Mini 4K**](#freebox-mini-4k) | 2015 | Petit Server, Player Android TV | Wi-Fi 4 ; Wi-Fi 5 sur la r2 | `fbxgw-r…/mini` |
+| [**Freebox One**](#freebox-one) | 2018 | Sortie avec la Delta ; Server identique à celui de la Mini 4K | Wi-Fi 4 (Wi-Fi 5 sur le Player) | `fbxgw-r…/one` |
 
-The model is shown in **Freebox OS**, the Freebox app and, once added, the box's
-device page in Home Assistant. Variants share their model's id. Wi-Fi per
-[Wikipedia (fr)](https://fr.wikipedia.org/wiki/Freebox).
+Le modèle s'affiche dans **Freebox OS**, l'application Freebox et, une fois la
+box ajoutée, sa page d'appareil dans Home Assistant. Les variantes partagent
+l'identifiant de leur modèle. Wi-Fi d'après
+[Wikipédia](https://fr.wikipedia.org/wiki/Freebox).
 
-**Freebox Home devices** (Ultra and Delta): alarm (F-MSEC07A), motion sensors
-(F-HAPIR01A), door and window sensors (F-HADWS01A), keyfobs (F-HAKFB01A),
-cameras (F-HACAM01A), io-homecontrol shutters and windows, Somfy RTS shutters,
-and the boolean outputs of other paired devices.
+**Équipements Freebox Home** (Ultra et Delta) : alarme (F-MSEC07A), détecteurs
+de mouvement (F-HAPIR01A), détecteurs d'ouverture (F-HADWS01A), télécommandes
+(F-HAKFB01A), caméras (F-HACAM01A), volets et fenêtres io-homecontrol, volets
+Somfy RTS, et sorties tout-ou-rien des autres équipements appairés.
 
-**Features by model.** ✅ available · ❌ absent · *auto*: depends on the
-hardware or the subscription; detected at startup (an absent feature stays
-unavailable and is never requested again).
+**Fonctions par modèle.** ✅ disponible · ❌ absente · *auto* : dépend du
+matériel ou de l'abonnement ; détectée au démarrage (une fonction absente reste
+indisponible et n'est plus jamais demandée).
 
-| Feature | Ultra | Delta | Pop | Revolution | Mini 4K | One |
+| Fonction | Ultra | Delta | Pop | Revolution | Mini 4K | One |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Router, LAN hosts, Wi-Fi, LAN ports, calls, disks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Freebox Home (alarm, sensors, shutters, cameras) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Wi-Fi networks, WPS, schedule · parental filters · port forwards, DMZ, UPnP · shares · downloads · Wake-on-LAN | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Line details: xDSL or fibre, per subscription | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
-| 4G aggregation | *auto* | ✅ | *auto* | ❌ | *auto* | *auto* |
-| Screen brightness · LED strip | *auto* | *auto* | *auto* | *auto* (screen ✅) | *auto* | *auto* |
-| DECT / analog phone ring | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
-| Media player: Freebox Players only (not an Apple TV) | *auto* | ✅ | ✅ | *auto* | *auto* | *auto* |
+| Routeur, appareils du réseau, Wi-Fi, ports LAN, appels, disques | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Freebox Home (alarme, détecteurs, volets, caméras) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Réseaux Wi-Fi, WPS, planification · filtres parentaux · redirections, DMZ, UPnP · partages · téléchargements · réveil par le réseau | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Détails de la ligne : xDSL ou fibre, selon l'abonnement | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
+| Agrégation 4G | *auto* | ✅ | *auto* | ❌ | *auto* | *auto* |
+| Luminosité de l'écran · bandeau LED | *auto* | *auto* | *auto* | *auto* (écran ✅) | *auto* | *auto* |
+| Sonnerie DECT / téléphone analogique | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
+| Lecteur multimédia : Freebox Players seulement (pas l'Apple TV) | *auto* | ✅ | ✅ | *auto* | *auto* | *auto* |
 
 ## Installation
 
-Requires Home Assistant 2026.9+; `freebox-api` (1.3.1+) is installed automatically.
+Nécessite Home Assistant 2026.9+, et rien d'autre : l'API Freebox est
+intégrée au code (dossier [`api/`](api)), sans dépendance externe.
 
-- **HACS** (recommended): ⋮ → **Custom repositories**, add
-  `https://github.com/echauvet/freebox_home` as an **Integration**, install
-  **Freebox Home**, restart Home Assistant.
-- **Manually**: copy this repository into `config/custom_components/freebox_home/`
+- **HACS** (recommandé) : ⋮ → **Dépôts personnalisés**, ajoutez
+  `https://github.com/echauvet/freebox_home` en tant qu'**Intégration**,
+  installez **Freebox Home**, redémarrez Home Assistant.
+- **À la main** : copiez ce dépôt dans `config/custom_components/freebox_home/`
   (`git clone https://github.com/echauvet/freebox_home.git config/custom_components/freebox_home`),
-  restart Home Assistant.
+  redémarrez Home Assistant.
 
 ## Configuration
 
 <p align="center">
-  <img src="docs/images/setup-steps.svg" width="760"
-       alt="Three steps: 1. add Freebox Home in Settings, Devices and services; 2. accept the request on the front panel of the Freebox Server or in the Freebox Connect app; 3. grant the permissions in Freebox OS, Access management, Applications">
+  <img src="docs/images/setup-steps.fr.svg" width="760"
+       alt="Trois étapes : 1. ajouter Freebox Home dans Paramètres, Appareils et services ; 2. accepter la demande sur l'écran du Freebox Server ou dans l'app Freebox Connect ; 3. donner les droits dans Freebox OS, Gestion des accès, Applications">
 </p>
 
-1. **Settings → Devices & services → Add integration → Freebox Home**, or accept
-   the discovered Freebox. Locally: host `mafreebox.freebox.fr`, port `443`.
-2. **Submit**, then accept the request on the Freebox front panel (or in the
-   Freebox Connect app).
-3. In Freebox OS, **Settings → Access management → Applications**, grant:
+1. **Paramètres → Appareils et services → Ajouter une intégration → Freebox
+   Home**, ou acceptez la Freebox découverte. En local : hôte
+   `mafreebox.freebox.fr`, port `443`.
+2. Validez, puis acceptez la demande sur l'écran de la Freebox (ou dans l'app
+   Freebox Connect).
+3. Dans Freebox OS, **Paramètres de la Freebox → Gestion des accès →
+   Applications**, accordez :
 
-   | Permission | Needed for |
+   | Droit | Sert à |
    |---|---|
-   | *Home automation and alarm* (home) | Freebox Home devices |
-   | *Cameras* (camera) | Camera streams and snapshots |
-   | *Freebox settings* (settings) | Wi-Fi, reboot; optional Wi-Fi networks, port forwards, shares, screen, 4G |
-   | *Calls* (calls) | Missed calls sensor, "mark calls as read" button |
-   | *Parental control* (parental)\* | Parental filter switches |
-   | *Download manager* (downloader)\* | Download sensors, mode select, `add_download` action |
-   | *Freebox Player control* (player)\* | Freebox Player media players |
+   | Domotique et alarme (`home`) | Équipements Freebox Home |
+   | Caméras (`camera`) | Flux et instantanés des caméras |
+   | Réglages de la Freebox (`settings`) | Wi-Fi, redémarrage ; en option réseaux Wi-Fi, redirections de ports, partages, écran, 4G |
+   | Appels (`calls`) | Appels manqués, bouton « Marquer les appels comme lus » |
+   | Contrôle parental (`parental`)\* | Interrupteurs des filtres parentaux |
+   | Gestionnaire de téléchargements (`downloader`)\* | Capteurs de téléchargement, sélection du mode, action `add_download` |
+   | Contrôle du Freebox Player (`player`)\* | Lecteurs multimédias Freebox Player |
 
-   \* Only for the optional entities, disabled by default. A missing permission
-   makes the command fail with a message naming it.
+   \* Seulement pour les entités optionnelles, désactivées par défaut. Sans ce
+   droit, la commande échoue avec un message qui le nomme.
 
-- **Remotely**: use `api_domain` and `https_port` from
-  http://mafreebox.freebox.fr/api_version (e.g. `xxxxxxxx.fbxos.fr`, `44392`).
-- A discovered box fills in host and port, and the entry follows its port if it
-  changes (it may after a reboot). To change them, **⋮ → Reconfigure**: the token
-  is kept, so the box shows no new request.
-- The name shown in Freebox OS (the Home Assistant host name) is descriptive
-  only: changing it does not invalidate the token. YAML is not supported.
+- **À distance** : utilisez `api_domain` et `https_port` affichés sur
+  http://mafreebox.freebox.fr/api_version (par ex. `xxxxxxxx.fbxos.fr`, `44392`).
+- Une box découverte remplit l'hôte et le port, et l'entrée suit son port s'il
+  change (cela arrive après un redémarrage). Pour les changer : **⋮ →
+  Reconfigurer** ; le jeton est conservé, la box n'affiche aucune nouvelle
+  demande.
+- Le nom affiché dans Freebox OS (nom d'hôte de Home Assistant) est purement
+  descriptif : le changer n'invalide pas le jeton. Pas de configuration YAML.
 
-### Your box in detail
+### Votre box en détail
 
 #### Freebox Ultra
 
-- Freebox Home (alarm, sensors, shutters, cameras) with the **home** permission;
-  the box reboots itself when [io-homecontrol hangs](#rebooting-when-io-homecontrol-hangs).
-- Media player for the Player Pop only (an Apple TV 4K is not a Freebox Player).
-- The Ultra Essentiel behaves the same.
+- Freebox Home (alarme, détecteurs, volets, caméras) avec le droit **home** ;
+  la box redémarre seule quand [io-homecontrol est bloqué](#redémarrage-quand-io-homecontrol-est-bloqué).
+- Lecteur multimédia pour le Player Pop seulement (une Apple TV 4K n'est pas un
+  Freebox Player).
+- L'Ultra Essentiel se comporte de la même façon.
 
 #### Freebox Delta
 
-- Freebox Home, with the alarm hub in the Server; the box reboots itself when
-  [io-homecontrol hangs](#rebooting-when-io-homecontrol-hangs).
-- 4G aggregation switch and Devialet Player media player (both disabled by
-  default, see [Entities](#entities)).
-- The Delta S behaves the same.
+- Freebox Home, centrale d'alarme dans le Server ; la box redémarre seule quand
+  [io-homecontrol est bloqué](#redémarrage-quand-io-homecontrol-est-bloqué).
+- Interrupteur d'agrégation 4G et lecteur multimédia du Player Devialet (tous
+  deux désactivés par défaut, voir [Entités](#entités)).
+- La Delta S se comporte de la même façon.
 
 #### Freebox Pop
 
-- No Freebox Home: router, network and storage entities only, plus the
-  [optional groups](#entities) of the table above.
-- Media player for the Player Pop (disabled by default).
+- Pas de Freebox Home : entités routeur, réseau et stockage seulement, plus les
+  [groupes facultatifs](#entités) du tableau ci-dessus.
+- Lecteur multimédia pour le Player Pop (désactivé par défaut).
 
 #### Freebox Revolution
 
-- No Freebox Home and no 4G aggregation.
-- Front screen brightness (number, disabled by default).
+- Pas de Freebox Home ni d'agrégation 4G.
+- Luminosité de l'écran en façade (nombre, désactivé par défaut).
 
 #### Freebox Mini 4K
 
-- No Freebox Home; the other features are detected at startup.
+- Pas de Freebox Home ; les autres fonctions sont détectées au démarrage.
 
 #### Freebox One
 
-- No Freebox Home; the other features are detected at startup.
+- Pas de Freebox Home ; les autres fonctions sont détectées au démarrage.
 
-## Entities
+## Entités
 
-| Platform | Entities |
+| Plateforme | Entités |
 |---|---|
-| Alarm control panel | Freebox alarm: away, home, disarm, trigger; optional code |
-| Binary sensor | Motion, door and window opening, tamper, LAN port link, degraded RAID, fibre link* |
-| Button | Reboot the Freebox, mark calls as read, ring DECT / analog phones*, WPS per Wi-Fi network*, Wake-on-LAN per device* |
-| Camera | Freebox cameras: HLS stream, snapshots |
-| Cover | io-homecontrol shutters with position, RTS shutters (up, down, stop) |
-| Device tracker | Devices connected to the Freebox network, and the router |
-| Media player | Freebox Players*: state, volume, play/pause/stop, next/previous, open a URL |
-| Number | Screen and LED strip brightness* |
-| Select | Download mode* (normal, slow, paused, scheduled) |
-| Sensor | Temperatures, fans, connection (state, rates, IPv4 and IPv6 addresses, line bandwidth), LAN port speed and traffic, missed calls, disk free space, battery levels, keyfob last action; xDSL line (status, attenuation, noise margin, max rate) or fibre optical power*, download rates and active downloads*, devices per Wi-Fi network* |
-| Switch | Wi-Fi, boolean outputs of home automation devices; per Wi-Fi network*, Wi-Fi schedule*, parental filters (Internet access)*, port forwards*, DMZ*, UPnP*, Windows / Mac sharing*, FTP*, UPnP AV*, AirMedia*, 4G aggregation*, LED strip* |
+| Panneau d'alarme | Alarme Freebox : absent, présent, désarmé, déclenchement ; code facultatif |
+| Capteur binaire | Mouvement, ouverture de porte ou de fenêtre, sabotage, lien des ports LAN, RAID dégradé, lien fibre* |
+| Bouton | Redémarrer la Freebox, marquer les appels comme lus, faire sonner les combinés DECT / le téléphone analogique*, WPS par réseau Wi-Fi*, réveil par le réseau (Wake-on-LAN) par appareil* |
+| Caméra | Caméras Freebox : flux HLS, instantanés |
+| Volet | Volets io-homecontrol avec position, volets RTS (monter, descendre, stop) |
+| Suivi d'appareil | Appareils connectés au réseau de la Freebox, et le routeur |
+| Lecteur multimédia | Freebox Players* : état, volume, lecture/pause/stop, suivant/précédent, ouverture d'une URL |
+| Nombre | Luminosité de l'écran et du bandeau LED* |
+| Sélection | Mode de téléchargement* (normal, réduit, en pause, planifié) |
+| Capteur | Températures, ventilateurs, connexion (état, débits, adresses IPv4 et IPv6, bande passante de la ligne), débit et trafic des ports LAN, appels manqués, espace libre des disques, niveaux de batterie, dernière action des télécommandes ; ligne xDSL (état, atténuation, marge de bruit, débit max) ou puissance optique de la fibre*, débits et téléchargements actifs*, appareils par réseau Wi-Fi* |
+| Interrupteur | Wi-Fi, sorties tout-ou-rien des équipements domotiques ; par réseau Wi-Fi*, planification Wi-Fi*, filtres parentaux (accès Internet)*, redirections de ports*, DMZ*, UPnP*, partages Windows / Mac*, FTP*, UPnP AV*, AirMedia*, agrégation 4G*, bandeau LED* |
 
-\* Disabled by default: the box is only asked for this data while one of these
-entities is enabled (see [Box endurance](#box-endurance)). The
-`freebox_home.add_download` action adds a download from a URL or magnet link.
+\* Désactivées par défaut : la box n'est interrogée sur ces données que si l'une
+de ces entités est activée (voir [Endurance de la box](#endurance-de-la-box)).
+L'action `freebox_home.add_download` ajoute un téléchargement depuis une URL ou
+un lien magnet.
 
 <p align="center">
-  <img src="docs/images/entity-map.svg" width="760"
-       alt="Entity map: router, Freebox Home, network and storage produce sensors, alarm, covers, cameras, trackers, LAN ports, disks and RAID entities">
+  <img src="docs/images/entity-map.fr.svg" width="760"
+       alt="Carte des entités : routeur, Freebox Home, réseau et stockage produisent des capteurs, l'alarme, les volets, les caméras, les suivis, les ports LAN, les disques et les RAID">
 </p>
 
-- Home automation entities need an Ultra or Delta and the **home** permission.
-- Entities are named after their device, plus the entity name when it is not the
-  main feature: a shutter is "Kitchen", the download rate "Freebox Server
-  Download speed".
-- A home device renamed in the Freebox app is renamed in Home Assistant too,
-  unless you renamed it in Home Assistant.
-- LAN port traffic sensors are disabled by default (one request each, only while
-  enabled).
-- New home devices and disk partitions appear without a reload; a Freebox
-  firmware update shows on the box's device page at the next box state poll.
-- Temperatures, fans, rates and line values keep long-term statistics.
+- Les entités domotiques demandent une Ultra ou une Delta et le droit **home**.
+- Les entités portent le nom de leur appareil, plus le nom de l'entité quand ce
+  n'est pas sa fonction principale : un volet s'appelle « Cuisine », le débit
+  descendant « Freebox Server Débit descendant ».
+- Un équipement renommé dans l'application Freebox l'est aussi dans Home
+  Assistant, sauf si vous l'avez renommé dans Home Assistant.
+- Les capteurs de trafic des ports LAN sont désactivés par défaut (une requête
+  chacun, seulement s'il est activé).
+- Les nouveaux équipements domotiques et partitions de disque apparaissent sans
+  rechargement ; une mise à jour du firmware de la Freebox s'affiche sur la page
+  de l'appareil au relevé suivant de l'état de la box.
+- Températures, ventilateurs, débits et valeurs de ligne gardent des
+  statistiques à long terme.
 
 ## Options
 
-**Settings → Devices & services → Freebox Home → Configure**; saving reloads the
-integration.
+**Paramètres → Appareils et services → Freebox Home → Configurer** ;
+l'enregistrement recharge l'intégration.
 
-| Section | Option | Range | Default |
+| Section | Option | Plage | Par défaut |
 |---|---|---|---|
-| — | Alarm code, required to arm and disarm when set | text | none |
-| Polling | Home automation devices (while alarm sensors are present) | 2–300 s | 10 s |
-| Polling | Connected devices | 10–600 s | 30 s |
-| Polling | Box state: temperatures, fans, connection, reachability | 15–600 s | 120 s |
-| Polling | LAN ports | 15–600 s | 120 s |
-| Polling | Calls · Wi-Fi | 60–3600 s | 300 s |
-| Polling | Disks | 300–86400 s | 1800 s |
-| Polling | Box settings* · Line details* | 60–86400 s · 60–3600 s | 900 s · 300 s |
-| Polling | Downloads* · Freebox Players* | 15–3600 s · 10–600 s | 60 s · 30 s |
-| Follow-up after a command | Interval · Maximum duration | 1–5 s · 30–120 s | 3 s · 60 s |
-| Reboot | Reboot when io-homecontrol hangs | on / off | **on** |
-| Reboot | Reboot every N days · at time (local) | 0–30 (0 disables) · time | 0 · 03:00 |
+| — | Code d'alarme, demandé pour armer et désarmer s'il est renseigné | texte | aucun |
+| Interrogation | Équipements domotiques (avec des détecteurs d'alarme) | 2–300 s | 10 s |
+| Interrogation | Appareils connectés | 10–600 s | 30 s |
+| Interrogation | État de la box : températures, ventilateurs, connexion, joignabilité | 15–600 s | 120 s |
+| Interrogation | Ports LAN | 15–600 s | 120 s |
+| Interrogation | Appels · Wi-Fi | 60–3600 s | 300 s |
+| Interrogation | Disques | 300–86400 s | 1800 s |
+| Interrogation | Réglages de la box* · Détails de la ligne* | 60–86400 s · 60–3600 s | 900 s · 300 s |
+| Interrogation | Téléchargements* · Freebox Players* | 15–3600 s · 10–600 s | 60 s · 30 s |
+| Suivi après une commande | Intervalle · Durée maximale | 1–5 s · 30–120 s | 3 s · 60 s |
+| Redémarrage | Redémarrer si io-homecontrol est bloqué | oui / non | **oui** |
+| Redémarrage | Redémarrer tous les N jours · à l'heure (locale) | 0–30 (0 désactive) · heure | 0 · 03:00 |
 
-Shorter intervals react faster but load the box more. Home automation without
-alarm sensors is polled every 60 s at least; while the box pushes changes, the
-slower rates (5 min home automation, 10 min connected devices) apply when longer
-than the option.
+Un intervalle plus court réagit plus vite mais charge davantage la box. Sans
+détecteur d'alarme, la domotique est interrogée au plus toutes les 60 s ; quand
+la box pousse les changements, les rythmes plus lents (5 min domotique, 10 min
+appareils connectés) s'appliquent s'ils sont plus longs que l'option.
 
 > [!WARNING]
-> A reboot cuts internet, phone and the alarm link for a few minutes. The
-> scheduled reboot is off by default; the io-homecontrol reboot is on, as it
-> only acts when the shutters are already out of order.
+> Un redémarrage coupe internet, le téléphone et le lien avec l'alarme pendant
+> quelques minutes. Le redémarrage planifié est désactivé par défaut ; celui
+> lié à io-homecontrol est activé, car il n'agit que lorsque les volets sont
+> déjà hors service.
 
-## How updates work
+## Mises à jour des données
 
 <p align="center">
-  <img src="docs/images/architecture.svg" width="760"
-       alt="Architecture: Home Assistant, Freebox Home, one serialized API session, REST polling, WebSocket events, router state, change topics and entities">
+  <img src="docs/images/architecture.fr.svg" width="760"
+       alt="Architecture : Home Assistant, Freebox Home, une session API sérialisée, interrogations REST, événements WebSocket, état du routeur, topics de changement et entités">
 </p>
 
 <p align="center">
-  <img src="docs/images/update-flow.svg" width="760"
-       alt="The Freebox pushes device presence and home events over one WebSocket; the rest is polled one request at a time: alarm and sensors 10 s, alarm state 60 s, box state and LAN ports 2 min, calls and Wi-Fi 5 min, device list 10 min, disks 30 min; after a command, every 3 s for up to 60 s">
+  <img src="docs/images/update-flow.fr.svg" width="760"
+       alt="La Freebox pousse la présence des appareils et les événements domotiques par un seul WebSocket ; le reste est demandé une requête à la fois : alarme et capteurs 10 s, état de l'alarme 60 s, état de la box et ports LAN 2 min, appels et Wi-Fi 5 min, liste des appareils 10 min, disques 30 min ; après une commande, toutes les 3 s pendant 60 s au plus">
 </p>
 
-- One serialized API session; entities never poll, they update only when their
-  data changes or the box becomes reachable or unreachable.
-- **Pushed**: device presence in real time, and home automation changes on boxes
-  that push them (checked at each connection).
-- **Polled** one request at a time, at the rates above. The full device list is
-  read every 30 s when presence is not pushed; the alarm state is also read at
-  once when one of its sensors changes.
-- **After a command** (shutter, switch, alarm), the device is followed every 3 s
-  until it reaches its target or stops changing.
+- Une seule session API sérialisée ; les entités n'interrogent jamais la box,
+  elles ne sont mises à jour que si leurs données changent ou si la box devient
+  joignable ou injoignable.
+- **Poussé** : la présence des appareils en temps réel, et les changements
+  domotiques sur les box qui les poussent (vérifié à chaque connexion).
+- **Demandé** une requête à la fois, aux rythmes ci-dessus. La liste complète
+  des appareils est lue toutes les 30 s quand la présence n'est pas poussée ;
+  l'état de l'alarme est aussi relu aussitôt qu'un de ses détecteurs change.
+- **Après une commande** (volet, interrupteur, alarme), l'équipement est suivi
+  toutes les 3 s jusqu'à ce qu'il atteigne sa cible ou ne change plus.
 
-Diagnostics show the current intervals and the events the box pushes.
+Les diagnostics montrent les intervalles en cours et les événements poussés par
+la box.
 
-## Box endurance
+## Endurance de la box
 
-Under a steady flow of requests some Freeboxes degrade after a day or two; most
-often the **io-homecontrol radio** (Somfy io shutters, Velux...) stops moving
-anything while the box still answers, until a reboot. The integration asks the
-box as little as possible, and reboots it when the radio hangs.
+Sous un flux continu de requêtes, certaines Freebox se dégradent au bout d'un
+ou deux jours ; le plus souvent, la **radio io-homecontrol** (volets Somfy io,
+Velux…) ne fait plus rien bouger alors que la box répond toujours, jusqu'à un
+redémarrage. L'intégration sollicite la box le moins possible, et la redémarre
+quand la radio est bloquée.
 
 <p align="center">
-  <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 544 in 3.3.3 (67 % fewer); home automation list 720 to 360, alarm detail 720 to 60, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+  <img src="docs/images/requests-per-hour.fr.svg" width="760"
+       alt="Requêtes par heure : 1 654 en 2.0.0, 544 en 3.3.3 (67 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 60, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
-- **No burst**: one request at a time, at least 0.25 s apart (after a reboot
-  the first reads are spread out), each kind of data at its own rate.
-- **Pushed, not polled**: device presence comes over the WebSocket, so the full
-  device list is read every 10 min only. The WebSocket is up within seconds; an
-  event the box refuses costs one immediate reconnection, once: refusals are
-  remembered across restarts, and asked again only after a firmware update.
-- **No useless request**: alarm detail every 60 s; LAN port traffic only for
-  enabled sensors; features the box refuses (RAID, LAN ports, hosts in bridge
-  mode, home events) are not asked again.
-- **One session, one WebSocket**, reused until expiry and closed on unload. The
-  HTTPS connection stays open for 50 s between requests (the box keeps it
-  60 s), so the box does not negotiate TLS again for each one.
-- **Missing permission**: while the *home* permission is missing, it is checked
-  once a minute, not at every poll.
-- **Box restarting**: the first request without answer makes the integration
-  check the box at once; while it is down, its entities are unavailable and
-  only that check runs, every 30 s, until it answers again. The WebSocket
-  counts as connected only once the box answers its registration.
+- **Jamais de rafale** : une requête à la fois, espacées d'au moins 0,25 s
+  (après un redémarrage, les premières lectures sont étalées), chaque donnée à
+  son rythme.
+- **Poussé plutôt que demandé** : la présence des appareils arrive par le
+  WebSocket, la liste complète n'est lue que toutes les 10 min. Le WebSocket est
+  connecté en quelques secondes ; un événement refusé par la box coûte une
+  reconnexion immédiate, une seule fois : les refus sont mémorisés d'un
+  redémarrage à l'autre, et redemandés seulement après une mise à jour du
+  firmware.
+- **Aucune requête inutile** : détail de l'alarme toutes les 60 s ; trafic des
+  ports LAN seulement pour les capteurs activés ; les fonctions refusées par la
+  box (RAID, ports LAN, appareils en mode bridge, événements domotiques) ne sont
+  plus redemandées.
+- **Une session, un WebSocket**, réutilisés jusqu'à expiration et fermés au
+  déchargement.
+  La connexion HTTPS reste ouverte 50 s entre deux requêtes (la box la garde
+  60 s) : la box ne renégocie pas TLS à chaque requête.
+- **Droit manquant** : tant que le droit *home* manque, il est vérifié une fois
+  par minute, pas à chaque relevé.
+- **Box qui redémarre** : la première requête sans réponse fait vérifier la box
+  aussitôt ; tant qu'elle ne répond pas, ses entités sont indisponibles et seule
+  cette vérification tourne, toutes les 30 s, jusqu'à son retour. Le WebSocket
+  n'est compté connecté qu'une fois son inscription acceptée par la box.
 
-Keep intervals at their defaults or longer (lowering one is the first thing to
-undo if the box becomes unstable). Home automation at 5 s instead of 10 s about
-doubles the load.
+Gardez les intervalles par défaut ou plus longs (réduire l'un d'eux est la
+première chose à annuler si la box devient instable). La domotique à 5 s au lieu
+de 10 s double à peu près la charge.
 
-### Rebooting when io-homecontrol hangs
+### Redémarrage quand io-homecontrol est bloqué
 
 <p align="center">
-  <img src="docs/images/io-homecontrol-watchdog.svg" width="760"
-       alt="Flow: a shutter not at its target is told to move and followed every 3 s for up to 60 s. If it moved, failures and issue are cleared. If not, and it is the second failure in a row within an hour, the box is rebooted with a repair issue when the option is on and the box has been up for 6 hours or more; otherwise a repair issue advises a reboot.">
+  <img src="docs/images/io-homecontrol-watchdog.fr.svg" width="760"
+       alt="Un volet qui n'est pas à sa cible reçoit l'ordre de bouger et il est suivi toutes les 3 s pendant 60 s au plus. S'il a bougé, échecs et alerte sont effacés. Sinon, au deuxième échec de suite en moins d'une heure, la box est redémarrée avec une alerte si l'option est active et la box allumée depuis 6 heures ou plus ; sinon une alerte conseille de la redémarrer.">
 </p>
 
-Two moves in a row within an hour with no reaction: the box is rebooted and a
-repair issue tells you (with the option off, the issue only advises a reboot).
+Deux mouvements de suite sans réaction en moins d'une heure : la box est
+redémarrée et une alerte de réparation vous prévient (option désactivée,
+l'alerte conseille seulement de redémarrer).
 
-- Only moves count: not a shutter already at its target, a stop, or a non
-  io-homecontrol device.
-- Never within 6 hours of the last boot, so it cannot loop.
-- The issue clears as soon as a device reacts again.
-- This replaces a nightly reboot automation or **Reboot every N days**. A hang
-  is only seen when a shutter is told to move: shutters moved daily reveal it
-  within two moves.
+- Seuls les mouvements comptent : pas un volet déjà à sa cible, un arrêt ou un
+  équipement non io-homecontrol.
+- Jamais dans les 6 heures qui suivent le dernier démarrage : pas de boucle.
+- L'alerte disparaît dès qu'un équipement réagit de nouveau.
+- Cela remplace une automatisation de redémarrage nocturne ou **Redémarrer tous
+  les N jours**. Un blocage n'est vu que lorsqu'un volet reçoit un ordre : des
+  volets commandés chaque jour le révèlent en deux mouvements.
 
-| Where | What to look for |
+| Où | Quoi chercher |
 |---|---|
-| **Settings → Repairs** | *Freebox rebooted: io-homecontrol was hung*, or *io-homecontrol devices no longer respond* when the option is off |
-| Home Assistant log | `io-homecontrol device … did not react to a command`, then `io-homecontrol of Freebox … looks hung: rebooting the box` |
-| Diagnostics | `io_homecontrol_hung`, `box_uptime` (seconds since the box booted), `poll_intervals`, `events` |
+| **Paramètres → Réparations** | *Freebox redémarrée : io-homecontrol était bloqué*, ou *Les appareils io-homecontrol de la Freebox ne répondent plus* si l'option est désactivée |
+| Journal de Home Assistant (en anglais) | `io-homecontrol device … did not react to a command`, puis `io-homecontrol of Freebox … looks hung: rebooting the box` |
+| Diagnostics | `io_homecontrol_hung`, `box_uptime` (secondes depuis le démarrage de la box), `poll_intervals`, `events` |
 
-## Upgrading from 1.x
+## Mise à jour depuis la 1.x
 
-1.x entries are no longer converted: they stay in *Migration error* with a
-repair issue. To **keep entity IDs and history**, install
-[2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) first and
-restart once (read the 2.0.0 notes of the [changelog](CHANGELOG.md)); or
-**start afresh** by deleting the Freebox and adding it again.
+Les entrées 1.x ne sont plus converties : elles restent en *Erreur de
+migration*, avec une alerte de réparation. Pour **garder identifiants d'entités
+et historique**, installez d'abord la
+[2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) et
+redémarrez une fois (lisez les notes de la 2.0.0 du
+[journal des modifications](CHANGELOG.md)) ; sinon **repartez de zéro** en
+supprimant la Freebox puis en l'ajoutant de nouveau.
 
-The `freebox_home.reboot` action is deprecated (removed with Home Assistant
-2027.6): use `button.press` on the box's *Reboot* button.
+L'action `freebox_home.reboot` est obsolète (supprimée avec Home Assistant
+2027.6) : utilisez `button.press` sur le bouton *Redémarrer* de la box.
 
 <details>
-<summary><b>Examples</b> (entity IDs depend on your device names)</summary>
+<summary><b>Exemples</b> (les identifiants d'entités dépendent des noms de vos appareils)</summary>
 
 ```yaml
-# Notify when a door opens while the alarm is armed
+# Être prévenu quand une porte s'ouvre alarme armée
 automation:
-  - alias: "Door opened while armed"
+  - alias: "Porte ouverte alarme armée"
     triggers:
       - trigger: state
-        entity_id: binary_sensor.front_door
+        entity_id: binary_sensor.porte_d_entree
         to: "on"
     conditions:
       - condition: state
-        entity_id: alarm_control_panel.alarm
+        entity_id: alarm_control_panel.alarme
         state: [armed_away, armed_home]
     actions:
       - action: notify.notify
         data:
-          message: "Front door opened while the alarm is armed"
-  # Close the shutters at sunset
-  - alias: "Close shutters at sunset"
+          message: "Porte d'entrée ouverte alors que l'alarme est armée"
+  # Fermer les volets au coucher du soleil
+  - alias: "Fermer les volets au coucher du soleil"
     triggers:
       - trigger: sun
         event: sunset
     actions:
       - action: cover.close_cover
         target:
-          entity_id: [cover.kitchen, cover.living_room]
-  # Be told when the internet connection drops
-  - alias: "Internet down"
+          entity_id: [cover.cuisine, cover.salon]
+  # Être prévenu quand la connexion internet tombe
+  - alias: "Internet coupé"
     triggers:
       - trigger: state
-        entity_id: sensor.freebox_server_connection_state
+        entity_id: sensor.freebox_server_etat_de_la_connexion
         to: down
         for: "00:02:00"
     actions:
       - action: notify.notify
         data:
-          message: "The Freebox lost its internet connection"
+          message: "La Freebox a perdu sa connexion internet"
 
-# Use the keyfob last action in a template
+# Utiliser la dernière action d'une télécommande dans un modèle
 template:
   - binary_sensor:
-      - name: "Alarm armed from the keyfob"
-        state: "{{ states('sensor.keyfob_last_action') in ['alarm_1_on', 'alarm_2_on'] }}"
+      - name: "Alarme armée depuis la télécommande"
+        state: "{{ states('sensor.telecommande_derniere_action') in ['alarm_1_on', 'alarm_2_on'] }}"
 ```
 
 ```yaml
-# Dashboard card with the alarm and the missed calls
+# Carte de tableau de bord avec l'alarme et les appels manqués
 type: vertical-stack
 cards:
   - type: alarm-panel
-    entity: alarm_control_panel.alarm
+    entity: alarm_control_panel.alarme
     states: [arm_home, arm_away]
   - type: entities
     entities:
-      - sensor.freebox_server_missed_calls
-      - button.freebox_server_mark_calls_as_read
+      - sensor.freebox_server_appels_manques
+      - button.freebox_server_marquer_les_appels_comme_lus
       - switch.freebox_server_wi_fi
 ```
 
 </details>
 
-## Troubleshooting
+## Dépannage
 
-| Symptom | What to do |
+| Symptôme | Que faire |
 |---|---|
-| **"Reauthentication required"** | Token refused (revoked, or box replaced): open the notification, **Submit**, accept on the front panel. |
-| **"Unable to connect"** | Check host and port; `fbxos.fr` needs remote access enabled in Freebox OS. Home Assistant retries on its own. |
-| **"Migration error"** after an upgrade | 1.x entry: see [Upgrading from 1.x](#upgrading-from-1x). |
-| **Home automation devices missing** | Grant the *home* permission (a repair issue says so): they appear within a minute, no reload. |
-| **io-homecontrol shutters no longer move** | The radio is hung: reboot, or let the integration do it ([see above](#rebooting-when-io-homecontrol-hangs)). |
-| **Repair: deprecated reboot action** | Replace `freebox_home.reboot` with `button.press` on *Reboot*. |
-| **A device does not update** | Device page → ⋮ → *Download diagnostics* (credentials and addresses redacted). |
-| **A device was removed from the Freebox** | Its entities become unavailable: delete it from its device page (⋮ → *Delete*). |
+| **Nouvelle authentification demandée** | Jeton refusé (révoqué, ou box remplacée) : ouvrez la notification, validez, acceptez sur l'écran de la box. |
+| **Connexion impossible** | Vérifiez l'hôte et le port ; `fbxos.fr` demande l'accès à distance activé dans Freebox OS. Home Assistant réessaie tout seul. |
+| **Erreur de migration** après une mise à jour | Entrée 1.x : voir [Mise à jour depuis la 1.x](#mise-à-jour-depuis-la-1x). |
+| **Équipements domotiques absents** | Accordez le droit *home* (une alerte de réparation le signale) : ils apparaissent en moins d'une minute, sans rechargement. |
+| **Les volets io-homecontrol ne bougent plus** | La radio est bloquée : redémarrez, ou laissez l'intégration le faire ([voir plus haut](#redémarrage-quand-io-homecontrol-est-bloqué)). |
+| **Réparation : action de redémarrage obsolète** | Remplacez `freebox_home.reboot` par `button.press` sur *Redémarrer*. |
+| **Un appareil ne se met pas à jour** | Page de l'appareil → ⋮ → *Télécharger les diagnostics* (identifiants et adresses masqués). |
+| **Un appareil a été retiré de la Freebox** | Ses entités deviennent indisponibles : supprimez-le depuis sa page (⋮ → *Supprimer*). |
 
-**Debug logs**: **Freebox Home → ⋮ → Enable debug logging**, reproduce, then
-disable to download the log (or set `custom_components.freebox_home: debug` under
-`logger: logs:`). Issues should include the Freebox model and firmware, the Home
-Assistant and integration versions, and the relevant log lines.
+**Journaux de débogage** : dans **Freebox Home → ⋮**, activez la journalisation
+de débogage, reproduisez, puis désactivez-la pour télécharger le journal (ou
+`custom_components.freebox_home: debug` sous `logger: logs:`). Pour signaler un
+problème, indiquez le modèle et le firmware de la Freebox, les versions de Home
+Assistant et de l'intégration, et les lignes de journal utiles.
 
-## Known limitations
+## Limites connues
 
-- The Freebox alarm has no "night" mode.
-- An alarm armed or disarmed outside Home Assistant may take up to 60 s to show,
-  unless one of its sensors changes meanwhile.
-- Motion and opening sensors are polled every 10 s unless pushed: a shorter
-  motion may be missed (the box still triggers the alarm).
-- A hung io-homecontrol radio is only noticed when a shutter is told to move.
-- Temperatures, fans and LAN ports depend on the model.
-- In bridge mode only the router tracker remains.
-- Camera streams and snapshots need Home Assistant on the Freebox network, even
-  when it reaches the box remotely.
-- Turning Wi-Fi off also disconnects Home Assistant if it reaches the box over
-  Wi-Fi.
+- L'alarme Freebox n'a pas de mode « nuit ».
+- Une alarme armée ou désarmée hors de Home Assistant peut mettre jusqu'à 60 s à
+  s'afficher, sauf si l'un de ses détecteurs change entre-temps.
+- Les détecteurs de mouvement et d'ouverture sont interrogés toutes les 10 s
+  s'ils ne sont pas poussés : un mouvement plus bref peut passer inaperçu (la box
+  déclenche quand même l'alarme).
+- Une radio io-homecontrol bloquée n'est détectée que lorsqu'un volet reçoit un
+  ordre.
+- Températures, ventilateurs et ports LAN dépendent du modèle.
+- En mode bridge, seul le suivi du routeur reste.
+- Les flux et instantanés des caméras demandent que Home Assistant soit sur le
+  réseau de la Freebox, même s'il joint la box à distance.
+- Couper le Wi-Fi coupe aussi Home Assistant s'il joint la box en Wi-Fi.
 
-## Removal
+## Désinstallation
 
-1. **Settings → Devices & services → Freebox Home → ⋮ → Delete** (also deletes
-   the token and the reboot schedule).
-2. Revoke Home Assistant in Freebox OS, **Settings → Access management →
-   Applications**.
-3. Remove the repository from HACS, or delete
-   `config/custom_components/freebox_home/`, then restart Home Assistant.
+1. **Paramètres → Appareils et services → Freebox Home → ⋮ → Supprimer**
+   (supprime aussi le jeton et la planification du redémarrage).
+2. Révoquez Home Assistant dans Freebox OS, **Paramètres de la Freebox → Gestion
+   des accès → Applications**.
+3. Retirez le dépôt de HACS, ou supprimez `config/custom_components/freebox_home/`,
+   puis redémarrez Home Assistant.
 
-## Contributing, credits and license
+## Une API Freebox intégrée : fini la bibliothèque officielle
 
-Bug reports, translations and code are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md) (architecture, two test suites, checks, adding
-a language). The integration follows the Home Assistant
-[quality scale](quality_scale.yaml) up to platinum, with every line of code
-tested.
+Depuis la 3.4.0, l'intégration n'utilise plus `freebox-api`, la bibliothèque
+officielle de l'intégration Freebox de Home Assistant. Elle dialogue
+directement avec la box, grâce à sa propre API, dans le dossier [`api/`](api).
 
-The code has three levels:
+```
+Avant :  Home Assistant ─▶ freebox_home ─▶ freebox-api (bibliothèque officielle) ─▶ box
+3.4.0 :  Home Assistant ─▶ freebox_home, avec son API interne (api/) ─────────────▶ box
+```
 
-| Folder | Contents |
+### Pourquoi s'en séparer
+
+| Problème avec la bibliothèque | Conséquence | Avec `api/` |
+|---|---|---|
+| Lecture du jeton et préparation du HTTPS faites dans la boucle de Home Assistant | Appels bloquants : il fallait réécrire sa connexion | Faites à part, sans bloquer |
+| Une page d'erreur (box qui redémarre) renvoyée comme si c'était une réponse | Il fallait la détecter et la convertir | Traitée comme une absence de réponse |
+| Nouveau jeton demandé dès que la version ou le nom de l'application change | Il fallait réécrire la lecture du jeton | Le jeton reste valable (la box ne le lie qu'à l'application) |
+| Pas de WebSocket ni de vitesse des téléchargements | Il fallait accéder à ses parties internes | Prévus dans `api/` |
+| Code d'erreur de la box seulement dans le texte du message | Il fallait le retrouver dans le message | Porté par l'erreur |
+| Pas de typage, usage de réglages obsolètes d'aiohttp | Vérification de types désactivée pour elle, avertissements | Tout est typé, sans avertissement |
+| Peu de tests, propositions de correction en attente de relecture | Chaque correction dépendait d'une nouvelle version publiée | Les corrections sortent avec l'intégration |
+| Une seule version installée, partagée avec l'intégration Freebox de Home Assistant | Risque de conflit de versions | Rien à installer |
+
+Comme l'intégration n'utilise qu'une soixantaine de requêtes, les écrire
+directement coûte moins cher que de contourner la bibliothèque : environ
+900 lignes commentaires compris, sans aucun contournement.
+
+### Ce que cela change pour vous
+
+- **Rien à refaire :** le jeton d'application, les entités et les options sont
+  conservés.
+- **Rien à installer :** l'intégration n'a plus aucune dépendance.
+- **Plus fiable :** chaque requête (verbe, chemin, contenu) est testée contre
+  une fausse box. Les tests ne demandent aucune Freebox et valent pour tous
+  les modèles.
+- **Journaux de débogage :** ils viennent de
+  `custom_components.freebox_home.api`, au lieu de `freebox_api`.
+
+Merci à `freebox-api`, dont le travail a servi de base. Les améliorations
+utiles à tous lui ont été proposées
+([hacf-fr/freebox-api#1108](https://github.com/hacf-fr/freebox-api/pull/1108)).
+
+## Contribuer, crédits et licence
+
+Signalements, traductions et code sont les bienvenus : voir
+[CONTRIBUTING.md](CONTRIBUTING.md) (en anglais : architecture, deux suites de
+tests, vérifications, ajout d'une langue). L'intégration suit l'[échelle de
+qualité](quality_scale.yaml) de Home Assistant jusqu'au niveau platine, et
+chaque ligne de code est testée.
+
+Le code est rangé en quatre niveaux :
+
+| Dossier | Contenu |
 |---|---|
-| top | Setup, configuration flow, diagnostics and the platforms (sensor, cover, alarm…), which Home Assistant requires there |
-| [`box/`](box) | Everything that talks to the box: session, router, home automation, WebSocket, optional features |
-| [`logic/`](logic) | Pure decisions (intervals, node reading, io-homecontrol health…), tested without Home Assistant |
+| racine | Installation, configuration, diagnostic et plateformes (capteurs, volets, alarme…), que Home Assistant exige à cet endroit |
+| [`box/`](box) | Tout ce qui dialogue avec la box : session, routeur, domotique, WebSocket, fonctions optionnelles |
+| [`api/`](api) | L'API Freebox OS, interne à l'intégration (plus de dépendance à `freebox-api`) : connexion, jeton, requêtes, WebSocket ; sans Home Assistant |
+| [`logic/`](logic) | Décisions pures (intervalles, lecture des appareils, santé io-homecontrol…), testées sans Home Assistant |
 
-Each folder's README lists its files, and the
-[Where to look](CONTRIBUTING.md#where-to-look) table goes from a task (fix an
-entity, change an interval, follow a failing request…) to the file to open.
+Le README de chaque dossier liste ses fichiers, et le tableau
+[Where to look](CONTRIBUTING.md#where-to-look) (en anglais) mène d'une tâche
+(corriger une entité, changer un intervalle, suivre une requête en échec…) au
+fichier à ouvrir.
 
-Based on the Home Assistant core Freebox integration, extended with Freebox Home
-support. Maintainers: [@hacf-fr](https://github.com/hacf-fr),
-[@Quentame](https://github.com/Quentame) and
-[@echauvet](https://github.com/echauvet). Released under the
-[Apache License 2.0](LICENSE).
+Fondée sur l'intégration Freebox du cœur de Home Assistant, étendue à Freebox
+Home. Mainteneurs : [@hacf-fr](https://github.com/hacf-fr),
+[@Quentame](https://github.com/Quentame) et
+[@echauvet](https://github.com/echauvet). Publiée sous
+[licence Apache 2.0](LICENSE).
 
-<sub>Freebox is a trademark of Free SAS. This project is not affiliated with or
-endorsed by Free; the illustrations are drawn for this README.</sub>
+<sub>Freebox est une marque de Free SAS. Ce projet n'est ni affilié à Free ni
+approuvé par Free ; les illustrations sont dessinées pour ce README.</sub>

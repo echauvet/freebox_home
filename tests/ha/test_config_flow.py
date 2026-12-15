@@ -6,7 +6,12 @@ from ipaddress import ip_address
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from custom_components.freebox_home.box.api import token_path
+from custom_components.freebox_home.api import (
+    AuthorizationError,
+    HttpRequestError,
+    InvalidTokenError,
+)
+from custom_components.freebox_home.box.connect import token_path
 from custom_components.freebox_home.config_flow import (
     API_VERSION_URL,
     SECTION_FAST_REFRESH,
@@ -24,11 +29,6 @@ from custom_components.freebox_home.logic.validation import (
     CONF_TEMP_REFRESH_INTERVAL,
     POLLING_OPTIONS,
 )
-from freebox_api.exceptions import (
-    AuthorizationError,
-    HttpRequestError,
-    InvalidTokenError,
-)
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -40,10 +40,7 @@ from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import HOST, PORT
 
-REFUSED_TOKEN = AuthorizationError(
-    'Starting session failed (APIResponse: {"success": false, '
-    '"error_code": "invalid_token", "msg": "Invalid token"})'
-)
+REFUSED_TOKEN = AuthorizationError("Invalid token", "invalid_token")
 
 
 def _zeroconf(properties: dict[str, str]) -> ZeroconfServiceInfo:
@@ -215,7 +212,7 @@ async def test_link_secure_error_closes_api(
     """A failure after opening still closes the session."""
     session = MagicMock(closed=False)
     session.close = MagicMock(side_effect=_async_none)
-    mock_api._session = session
+    mock_api.session = session
     result = await _start_user_flow(hass)
     mock_api.token_file = "/nonexistent/dir/token.conf"
     mock_api.open_flow.side_effect = None

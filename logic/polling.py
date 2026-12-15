@@ -11,7 +11,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urljoin, urlsplit, urlunsplit
 
 # ------------------------------------------------------------ push (events)
 
@@ -109,14 +108,6 @@ class Backoff:
     def reset(self) -> None:
         """Back to the initial delay (after a successful connection)."""
         self._next = self.initial
-
-
-def ws_event_url(base_url: str) -> str:
-    """WebSocket event URL from the HTTP API base URL (``https://h:p/api/v6/``)."""
-    url = urljoin(base_url if base_url.endswith("/") else base_url + "/", "ws/event")
-    parts = urlsplit(url)
-    scheme = {"https": "wss", "http": "ws"}.get(parts.scheme, parts.scheme)
-    return urlunsplit(parts._replace(scheme=scheme))
 
 
 # ------------------------------------------------------ WebSocket messages

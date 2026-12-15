@@ -17,6 +17,7 @@ import logging
 import time
 from typing import Any
 
+from custom_components.freebox_home.api import FreeboxClient, HttpRequestError
 from custom_components.freebox_home.const import CONNECTION_SENSORS_KEYS, DOMAIN
 from custom_components.freebox_home.logic.features import (
     FEATURE_GROUPS,
@@ -53,8 +54,6 @@ from custom_components.freebox_home.logic.utilities import (
     safe_get,
 )
 from custom_components.freebox_home.logic.validation import FreeboxOptions
-from freebox_api import Freepybox
-from freebox_api.exceptions import HttpRequestError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
@@ -64,7 +63,7 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, Device
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .api import (
+from .connect import (
     CONNECTION_ERRORS,
     FREEBOX_ERRORS,
     FreeboxAuthError,
@@ -100,7 +99,7 @@ class FreeboxRouter:
         self,
         hass: HomeAssistant,
         entry: ConfigEntry,
-        api: Freepybox,
+        api: FreeboxClient,
         freebox_config: Mapping[str, Any],
         options: FreeboxOptions,
     ) -> None:

@@ -8,6 +8,7 @@ import logging
 from typing import Any
 from unittest.mock import MagicMock
 
+from custom_components.freebox_home.api import AuthorizationError, HttpRequestError
 from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.logic.polling import (
     HOME_EVENT_CANDIDATES,
@@ -20,7 +21,6 @@ from custom_components.freebox_home.logic.validation import (
     CONF_POLL_CALLS_INTERVAL,
     CONF_POLL_HOSTS_INTERVAL,
 )
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -36,15 +36,10 @@ from homeassistant.util import dt as dt_util
 from .conftest import async_poll
 from .const import HOST, HOST_MAC, MAC, PORT, SYSTEM_CONFIG
 
-NODEV = HttpRequestError(
-    'Request failed (APIResponse: {"success": false, "error_code": "nodev"})'
-)
+NODEV = HttpRequestError("No device", "nodev")
 
 
-REFUSED_TOKEN = AuthorizationError(
-    'Starting session failed (APIResponse: {"success": false, '
-    '"error_code": "invalid_token"})'
-)
+REFUSED_TOKEN = AuthorizationError("Invalid token", "invalid_token")
 
 
 def _events_key(entry: MockConfigEntry) -> str:

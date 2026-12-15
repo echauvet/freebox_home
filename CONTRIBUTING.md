@@ -128,7 +128,7 @@ a new entity a translation key and an icon, and so on).
 
 ## 🏗️ Architecture
 
-Three levels, from Home Assistant down to pure code:
+Four levels, from Home Assistant down to pure code:
 
 ```
 freebox_home/
@@ -136,11 +136,12 @@ freebox_home/
 ├── entity.py, sensor.py, cover.py, …             platforms (must stay at the top)
 ├── const.py
 ├── box/       everything that talks to the box (one session, one request lock)
+├── api/       the Freebox OS API client, built in (no freebox-api dependency)
 └── logic/     pure decisions, unit tested without Home Assistant
 ```
 
 Each folder has its own README listing its files:
-[`box/`](box/README.md) and [`logic/`](logic/README.md).
+[`box/`](box/README.md), [`api/`](api/README.md) and [`logic/`](logic/README.md).
 
 ### Where to look
 
@@ -150,7 +151,9 @@ Each folder has its own README listing its files:
 | Change what a shutter, opener or alarm command sends | the platform, then `box/home.py` (`async_set_endpoint`, fast refresh) |
 | Understand how a node's JSON is read | `logic/nodes.py` |
 | Change how often something is read | `logic/polling.py` (constants), options in `logic/validation.py` |
-| Follow a request that fails or a box that stops answering | `box/router.py` (availability section), `box/open_helper.py` |
+| Follow a request that fails or a box that stops answering | `box/router.py` (availability section), `api/access.py` (login, errors) |
+| Call a new Freebox OS endpoint | `api/endpoints.py` (one method per request), its row in `tests/test_api.py` |
+| Token, login, application authorization | `api/client.py`, `api/access.py`; token location in `box/connect.py` |
 | Change the WebSocket (pushed events) | `box/events.py`, message kinds in `logic/polling.py` |
 | Add an optional feature (new API group) | `box/features.py`, its JSON readers in `logic/features.py` |
 | io-homecontrol hangs and automatic reboots | `box/home.py` (io-homecontrol section), rules in `logic/health.py` |
@@ -179,7 +182,8 @@ with `en.json`).
 ### Run Existing Tests
 
 ```bash
-# Unit tests of the pure modules (no Home Assistant needed)
+# Unit tests of the pure modules and of the Freebox API client against a fake
+# box (no Home Assistant, no Freebox needed)
 cd tests && python -m pytest
 
 # Home Assistant tests: config flow, setup, legacy entries, every platform, router,
@@ -189,9 +193,9 @@ cd tests/ha && python -m pytest
 # Both suites with coverage; fails below 100 % (run from the repository root)
 tests/coverage.sh
 
-# Check that every imported Home Assistant / freebox-api name exists in a given
-# Home Assistant version (run from the repository root)
-python3 tests/check_imports.py 2026.12.2 /path/to/unpacked/freebox_api_wheel
+# Check that every imported Home Assistant name exists in a given Home
+# Assistant version (run from the repository root)
+python3 tests/check_imports.py 2026.12.2
 ```
 
 hassfest (the manifest, translations, icons and services validator of Home

@@ -17,6 +17,11 @@ import time
 from typing import Any
 
 import aiohttp
+from custom_components.freebox_home.api import (
+    AuthorizationError,
+    FreeboxClient,
+    HttpRequestError,
+)
 from custom_components.freebox_home.logic.polling import (
     HOME_EVENT_CANDIDATES,
     LAN_HOST_EVENTS,
@@ -25,10 +30,7 @@ from custom_components.freebox_home.logic.polling import (
     MSG_REGISTER,
     Backoff,
     classify_message,
-    ws_event_url,
 )
-from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ class FreeboxEventListener:
 
     def __init__(
         self,
-        api: Freepybox,
+        api: FreeboxClient,
         on_lan_host: EventHandler,
         on_home: EventHandler,
         on_connection: ConnectionHandler,
@@ -106,25 +108,8 @@ class FreeboxEventListener:
 
     async def _listen_once(self, backoff: Backoff) -> bool:
         """Connect, register, dispatch until closed; True if a candidate was refused."""
-        access = self._api._access  # noqa: SLF001 - no public accessor upstream
-        if not access.session_token:
-            await access._refresh_session_token()  # noqa: SLF001
-        try:
-            ws = await access.session.ws_connect(
-                ws_event_url(access.base_url),
-                headers={  # the session token is set above
-                    key: value
-                    for key, value in access._get_headers().items()  # noqa: SLF001
-                    if value is not None
-                },
-                heartbeat=HEARTBEAT,
-            )
-        except aiohttp.WSServerHandshakeError as err:
-            if err.status in (401, 403):
-                # Session expired: renew it for the next attempt.
-                await access._refresh_session_token()  # noqa: SLF001
-            raise
-
+        # An expired session is renewed by ws_connect itself
+        ws = await self._api.ws_connect(heartbeat=HEARTBEAT)
         async with ws:
             if not await self._register_all(ws):
                 return True

@@ -1,14 +1,14 @@
-"""Check that every name imported from homeassistant / freebox_api exists.
+"""Check that every name imported from homeassistant exists.
 
 pyflakes cannot see missing names in external packages, and Home Assistant is
 not installed on the development host: this script reads their sources.
 
-    python3 tests/check_imports.py [HA_VERSION] [FREEBOX_API_DIR]
+    python3 tests/check_imports.py [HA_VERSION]
 
 HA_VERSION defaults to the version of the running instance (``.HA_VERSION``
-three folders up); FREEBOX_API_DIR is an unpacked freebox-api wheel (its
-names are skipped when omitted). Run it from the integration folder. The exit
-code is 1 when a name is missing.
+three folders up). Run it from the integration folder. The exit code is 1
+when a name is missing. (The Freebox API client is in api/: its names are
+checked by ruff and mypy like the rest of the integration.)
 """
 
 # ruff: noqa: T201 - command-line script: results go to stdout
@@ -22,7 +22,7 @@ import sys
 import urllib.request
 
 HA_VERSION_FILE = Path(__file__).resolve().parent.parent.parent.parent / ".HA_VERSION"
-CHECKED_PACKAGES = ("homeassistant", "freebox_api")
+CHECKED_PACKAGES = ("homeassistant",)
 
 
 def ha_version() -> str:
@@ -35,14 +35,13 @@ def ha_version() -> str:
 
 
 class Sources:
-    """Source text of modules, from GitHub (HA) or a local folder (freebox_api)."""
+    """Source text of Home Assistant modules, from GitHub."""
 
-    def __init__(self, version: str, freebox_api_dir: Path | None) -> None:
-        """Set where sources come from."""
+    def __init__(self, version: str) -> None:
+        """Set the Home Assistant version read."""
         self._ha_url = (
             f"https://raw.githubusercontent.com/home-assistant/core/{version}/"
         )
-        self._fbx_dir = freebox_api_dir
         self._cache: dict[str, str | None] = {}
 
     def get(self, module: str) -> str | None:
@@ -54,14 +53,6 @@ class Sources:
     def _load(self, module: str) -> str | None:
         rel = module.replace(".", "/")
         candidates = (f"{rel}.py", f"{rel}/__init__.py")
-        if module.startswith("freebox_api"):
-            if self._fbx_dir is None:
-                return ""
-            for candidate in candidates:
-                path = self._fbx_dir / candidate
-                if path.exists():
-                    return path.read_text()
-            return None
         for candidate in candidates:
             try:
                 with urllib.request.urlopen(
@@ -116,8 +107,7 @@ def check_file(path: Path, sources: Sources) -> int:
 def main() -> int:
     """Check every module of the integration; return the exit code."""
     version = ha_version()
-    fbx_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-    sources = Sources(version, fbx_dir)
+    sources = Sources(version)
     missing = sum(
         check_file(path, sources)
         for path in sorted(
@@ -125,6 +115,7 @@ def main() -> int:
                 *Path().glob("*.py"),
                 *Path("logic").glob("*.py"),
                 *Path("box").glob("*.py"),
+                *Path("api").glob("*.py"),
             ]
         )
     )

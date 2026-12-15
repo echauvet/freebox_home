@@ -5,10 +5,10 @@ downloads, players, phones, Wake-on-LAN and the add_download action.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
+from custom_components.freebox_home.api import HttpRequestError
 from custom_components.freebox_home.const import DOMAIN
-from freebox_api.exceptions import HttpRequestError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -180,15 +180,12 @@ async def test_downloads(
     hass: HomeAssistant, enabled: MockConfigEntry, mock_api: MagicMock
 ) -> None:
     """Download mode select and the add_download action."""
-    mock_api._access = MagicMock(put=AsyncMock())
     mock_api.download.get_download_stats.return_value = {"throttling_mode": "slow"}
     mode = _eid(hass, "select", f"{MAC} download_mode")
     await _call(hass, "select", "select_option", mode, option="slow")
-    mock_api._access.put.assert_awaited_with(
-        "downloads/throttling", {"throttling": "slow"}
-    )
+    mock_api.download.set_download_throttling.assert_awaited_with("slow")
     assert hass.states.get(mode).state == "slow"
-    mock_api._access.put.side_effect = HttpRequestError("refused")
+    mock_api.download.set_download_throttling.side_effect = HttpRequestError("x")
     with pytest.raises(HomeAssistantError):
         await _call(hass, "select", "select_option", mode, option="normal")
 

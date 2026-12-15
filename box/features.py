@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 import logging
 from typing import Any
 
+from custom_components.freebox_home.api import FreeboxClient, HttpRequestError
 from custom_components.freebox_home.logic.features import (
     DOWNLOADS_KEY,
     GROUP_DOWNLOADS,
@@ -33,10 +34,8 @@ from custom_components.freebox_home.logic.pubsub import (
     player_topic,
 )
 from custom_components.freebox_home.logic.utilities import error_text
-from freebox_api import Freepybox
-from freebox_api.exceptions import HttpRequestError
 
-from .api import FREEBOX_ERRORS
+from .connect import FREEBOX_ERRORS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,12 +47,12 @@ Getter = Callable[[], Awaitable[Any]]
 Setter = Callable[[dict[str, Any]], Awaitable[Any]]
 
 
-def _setting_calls(api: Freepybox, key: str) -> tuple[Getter, Setter]:
+def _setting_calls(api: FreeboxClient, key: str) -> tuple[Getter, Setter]:
     """``(get, put)`` of a setting."""
     calls: dict[str, tuple[Getter, Setter]] = {
         "wifi_planning": (api.wifi.get_wifi_planning, api.wifi.set_wifi_planning),
         "dmz": (api.fw.get_dmz_configuration, api.fw.set_dmz_configuration),
-        "upnpigd": (api.upnpigd.get_configuration, api.upnpigd.update_configuration),
+        "upnpigd": (api.upnpigd.get_configuration, api.upnpigd.set_configuration),
         "samba": (
             api.netshare.get_samba_configuration,
             api.netshare.set_samba_configuration,
@@ -62,12 +61,9 @@ def _setting_calls(api: Freepybox, key: str) -> tuple[Getter, Setter]:
             api.netshare.get_afp_configuration,
             api.netshare.set_afp_configuration,
         ),
-        "ftp": (api.ftp.get_ftp_configuration, api.ftp.set_ftp_configuration),
+        "ftp": (api.ftp.get_configuration, api.ftp.set_configuration),
         "upnpav": (api.upnpav.get_configuration, api.upnpav.set_configuration),
-        "airmedia": (
-            api.airmedia.get_airmedia_configuration,
-            api.airmedia.set_airmedia_configuration,
-        ),
+        "airmedia": (api.airmedia.get_configuration, api.airmedia.set_configuration),
         "lcd": (api.lcd.get_configuration, api.lcd.set_configuration),
         "lte": (api.connection.get_lte_config, api.connection.set_lte_config),
     }
@@ -90,7 +86,7 @@ class FreeboxFeatures:
 
     def __init__(
         self,
-        api: Freepybox,
+        api: FreeboxClient,
         lock: asyncio.Lock,
         signals: PubSub,
         wake: Callable[[str], None],
@@ -120,7 +116,7 @@ class FreeboxFeatures:
         self.player_volume: dict[int, dict[str, Any] | None] = {}
 
     @property
-    def api(self) -> Freepybox:
+    def api(self) -> FreeboxClient:
         """API client, for commands passed to :meth:`async_player_command`."""
         return self._api
 
@@ -349,21 +345,19 @@ class FreeboxFeatures:
     async def async_ring(self, dect: bool) -> None:
         """Ring the DECT handsets (``dect``) or the analog phone for a while."""
         api = self._api.phone
-        start: Getter
-        stop: Getter
         start, stop = (
             (api.start_dect_page, api.stop_dect_page)
             if dect
             else (api.start_fxs_ring, api.stop_fxs_ring)
         )
         async with self._lock:
-            await start()  # type: ignore[no-untyped-call]  # untyped upstream
+            await start()
 
         async def _stop_later() -> None:
             await asyncio.sleep(RING_DURATION)
             async with self._lock:
                 try:
-                    await stop()  # type: ignore[no-untyped-call]
+                    await stop()
                 except FREEBOX_ERRORS as err:
                     _LOGGER.debug("Error stopping the phone ring: %s", error_text(err))
 
@@ -373,9 +367,8 @@ class FreeboxFeatures:
 
     async def async_set_throttling(self, mode: str) -> None:
         """Set the download speed mode (normal, slow, hibernate, schedule)."""
-        access = self._api._access  # noqa: SLF001 - no upstream method
         async with self._lock:
-            await access.put("downloads/throttling", {"throttling": mode})
+            await self._api.download.set_download_throttling(mode)
             stats = await self._call(
                 DOWNLOADS_KEY, self._api.download.get_download_stats
             )

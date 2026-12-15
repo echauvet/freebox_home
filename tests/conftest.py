@@ -1,8 +1,8 @@
 """Expose the integration as the ``freebox_home`` package, without running it.
 
 The package is registered without running its ``__init__.py`` (which needs
-Home Assistant), so only the pure modules of ``logic/`` can be imported in
-these tests, as ``freebox_home.logic.<module>``.
+Home Assistant), so only the modules without Home Assistant can be imported
+in these tests: ``freebox_home.logic.<module>`` and ``freebox_home.api``.
 """
 
 from pathlib import Path

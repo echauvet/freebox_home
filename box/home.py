@@ -14,6 +14,7 @@ import logging
 import time
 from typing import Any, Protocol
 
+from custom_components.freebox_home.api import FreeboxClient
 from custom_components.freebox_home.const import (
     DOMAIN,
     FAST_REFRESH_NO_CHANGE_TIMEOUT,
@@ -41,12 +42,11 @@ from custom_components.freebox_home.logic.pubsub import (
 )
 from custom_components.freebox_home.logic.utilities import error_text
 from custom_components.freebox_home.logic.validation import FreeboxOptions
-from freebox_api import Freepybox
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .api import FREEBOX_ERRORS
+from .connect import FREEBOX_ERRORS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ class FreeboxHome:
         hass: HomeAssistant,
         entry_id: str,
         host: str,
-        api: Freepybox,
+        api: FreeboxClient,
         api_lock: asyncio.Lock,
         signals: PubSub,
         router: HomeRouter,

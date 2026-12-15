@@ -8,6 +8,7 @@ from typing import Any, Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
+from custom_components.freebox_home.api import AuthorizationError
 from custom_components.freebox_home.box import events as events_module
 from custom_components.freebox_home.box.events import FreeboxEventListener
 from custom_components.freebox_home.logic.polling import (
@@ -16,7 +17,6 @@ from custom_components.freebox_home.logic.polling import (
     LAN_HOST_EVENTS,
     Backoff,
 )
-from freebox_api.exceptions import AuthorizationError
 import pytest
 
 TEXT = aiohttp.WSMsgType.TEXT
@@ -83,19 +83,13 @@ class FakeWebSocket:
         return None
 
 
-def _listener(ws: Any = None, session_token: str | None = None):
-    access = MagicMock(
-        session_token=session_token,
-        base_url="https://box.fbxos.fr:443/api/v6/",
-        _refresh_session_token=AsyncMock(),
-        _get_headers=MagicMock(return_value={"X-Fbx-App-Auth": "token"}),
-    )
-    access.session.ws_connect = AsyncMock(return_value=ws)
+def _listener(ws: Any = None):
+    """Listener on a client whose WebSocket is ``ws``."""
+    api = MagicMock()
+    api.ws_connect = AsyncMock(return_value=ws)
     on_lan, on_home, on_connection = MagicMock(), MagicMock(), MagicMock()
-    listener = FreeboxEventListener(
-        MagicMock(_access=access), on_lan, on_home, on_connection
-    )
-    return listener, access, on_lan, on_home, on_connection
+    listener = FreeboxEventListener(api, on_lan, on_home, on_connection)
+    return listener, api, on_lan, on_home, on_connection
 
 
 async def test_listen_once() -> None:
@@ -115,17 +109,14 @@ async def test_listen_once() -> None:
             aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, b"", None),
         ]
     )
-    listener, access, on_lan, on_home, on_connection = _listener(ws)
+    listener, api, on_lan, on_home, on_connection = _listener(ws)
     with patch.object(events_module, "STABLE_CONNECTION", 0):
         backoff = Backoff()
         backoff.next()
         backoff.next()
         assert await listener._listen_once(backoff) is False
 
-    access._refresh_session_token.assert_awaited_once()
-    assert access.session.ws_connect.await_args.args == (
-        "wss://box.fbxos.fr:443/api/v6/ws/event",
-    )
+    api.ws_connect.assert_awaited_once_with(heartbeat=events_module.HEARTBEAT)
     assert ws.sent[0] == {"action": "register", "events": list(LAN_HOST_EVENTS)}
     assert ws.sent[1] == {"action": "register", "events": [HOME_EVENT_CANDIDATES[0]]}
     assert listener.accepted == {
@@ -144,9 +135,7 @@ async def test_listen_once() -> None:
 async def test_refusal_ends_the_connection() -> None:
     """The box closes after a refusal: stop there and ask to reconnect at once."""
     ws = FakeWebSocket([ACCEPTED, REFUSED, HOME_EVENT], hang=True)
-    listener, _access, _lan, on_home, on_connection = _listener(
-        ws, session_token="token"
-    )
+    listener, _api, _lan, on_home, on_connection = _listener(ws)
     assert await listener._listen_once(Backoff()) is True
     assert listener.rejected == {HOME_EVENT_CANDIDATES[0]}
     assert len(ws.sent) == 2  # nothing sent after the refusal
@@ -157,7 +146,7 @@ async def test_refusal_ends_the_connection() -> None:
 
 async def test_run_reconnects_at_once_after_a_refusal() -> None:
     """A refusal costs no reconnection delay; a dropped connection does."""
-    listener, *_ = _listener(session_token="t")
+    listener, *_ = _listener()
     listen = AsyncMock(side_effect=[True, True, False, asyncio.CancelledError])
     sleep = AsyncMock()
     with (
@@ -173,7 +162,7 @@ async def test_run_reconnects_at_once_after_a_refusal() -> None:
 async def test_refused_events_not_offered_again() -> None:
     """A refused candidate is skipped on the next connection."""
     ws = FakeWebSocket([ACCEPTED, ACCEPTED, ACCEPTED])
-    listener, *_ = _listener(ws, session_token="token")
+    listener, *_ = _listener(ws)
     listener.rejected.add(HOME_EVENT_CANDIDATES[1])
     await listener._listen_once(Backoff())
     assert {"action": "register", "events": [HOME_EVENT_CANDIDATES[1]]} not in ws.sent
@@ -182,28 +171,10 @@ async def test_refused_events_not_offered_again() -> None:
 async def test_registration_timeout() -> None:
     """A box that never answers a registration: not taken as a refusal."""
     ws = FakeWebSocket([], hang=True)
-    listener, *_ = _listener(ws, session_token="token")
+    listener, *_ = _listener(ws)
     with patch.object(events_module, "REGISTER_TIMEOUT", 0.01):
         assert await listener._register(ws, LAN_HOST_EVENTS) is None
     assert not listener.rejected
-
-
-async def test_handshake_refused_renews_session() -> None:
-    """An expired session: renewed for the next attempt."""
-    listener, access, *_ = _listener(session_token="token")
-    access.session.ws_connect.side_effect = aiohttp.WSServerHandshakeError(
-        MagicMock(), (), status=403
-    )
-    with pytest.raises(aiohttp.WSServerHandshakeError):
-        await listener._listen_once(Backoff())
-    access._refresh_session_token.assert_awaited_once()
-
-    access.session.ws_connect.side_effect = aiohttp.WSServerHandshakeError(
-        MagicMock(), (), status=500
-    )
-    with pytest.raises(aiohttp.WSServerHandshakeError):
-        await listener._listen_once(Backoff())
-    access._refresh_session_token.assert_awaited_once()
 
 
 @pytest.mark.parametrize(
@@ -211,16 +182,16 @@ async def test_handshake_refused_renews_session() -> None:
 )
 async def test_run_reconnects(error: Exception) -> None:
     """Any error ends the connection; the listener waits and reconnects."""
-    listener, access, _lan, _home, on_connection = _listener(session_token="t")
+    listener, api, _lan, _home, on_connection = _listener()
     listener.connected = True
-    access.session.ws_connect.side_effect = error
+    api.ws_connect.side_effect = error
     sleep = AsyncMock(side_effect=[None, asyncio.CancelledError])
     with (
         patch.object(events_module.asyncio, "sleep", sleep),
         pytest.raises(asyncio.CancelledError),
     ):
         await listener.run()
-    assert access.session.ws_connect.await_count == 2
+    assert api.ws_connect.await_count == 2
     assert sleep.await_args_list[0].args == (5,)
     on_connection.assert_called_once_with(False)
     assert not listener.connected
@@ -229,10 +200,10 @@ async def test_run_reconnects(error: Exception) -> None:
 async def test_refusal_reported() -> None:
     """A refusal is reported, so the router can save it."""
     ws = FakeWebSocket([ACCEPTED, REFUSED], hang=True)
-    listener, access, *_ = _listener(ws, session_token="token")
+    listener, api, *_ = _listener(ws)
     on_rejected = MagicMock()
     listener = FreeboxEventListener(
-        MagicMock(_access=access), MagicMock(), MagicMock(), MagicMock(), on_rejected
+        api, MagicMock(), MagicMock(), MagicMock(), on_rejected
     )
     assert await listener._listen_once(Backoff()) is True
     on_rejected.assert_called_once_with()
@@ -241,7 +212,7 @@ async def test_refusal_reported() -> None:
 async def test_lan_registration_without_answer_fails() -> None:
     """Box restarting: no answer to the LAN host events is a failed connection."""
     ws = FakeWebSocket([CLOSE], hang=True)
-    listener, *_, on_connection = _listener(ws, session_token="token")
+    listener, *_, on_connection = _listener(ws)
     with pytest.raises(ConnectionError):
         await listener._listen_once(Backoff())
     assert len(ws.sent) == 1  # no home candidate offered
@@ -251,7 +222,7 @@ async def test_lan_registration_without_answer_fails() -> None:
 async def test_closed_during_registration_fails() -> None:
     """Closed right after the LAN host answer: not reported as connected."""
     ws = FakeWebSocket([ACCEPTED])
-    listener, *_, on_connection = _listener(ws, session_token="token")
+    listener, *_, on_connection = _listener(ws)
     with pytest.raises(ConnectionError):
         await listener._listen_once(Backoff())
     on_connection.assert_not_called()
@@ -259,7 +230,7 @@ async def test_closed_during_registration_fails() -> None:
 
 async def test_run_backs_off_after_a_failed_registration() -> None:
     """A failed registration waits for the backoff, like a dropped connection."""
-    listener, *_ = _listener(session_token="t")
+    listener, *_ = _listener()
     listen = AsyncMock(
         side_effect=[ConnectionError("no answer"), asyncio.CancelledError]
     )

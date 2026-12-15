@@ -112,10 +112,10 @@ The API tokens are stored securely in Home Assistant's configuration storage.
 
 ### Dependencies
 
-We rely on these external libraries:
-- `freebox-api` - Official Freebox API Python library
-
-We monitor these dependencies for security issues and update promptly.
+None besides Home Assistant itself. The Freebox OS API client is part of the
+integration (`api/` folder): there is no dependency on the `freebox-api`
+library any more, so no third-party code talks to your box. It uses
+`aiohttp`, which Home Assistant provides and keeps up to date.
 
 ## Security Updates
 

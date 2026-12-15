@@ -9,6 +9,7 @@ import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from custom_components.freebox_home.api import HttpRequestError
 from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.logic.nodes import node_signature
 from custom_components.freebox_home.logic.polling import (
@@ -16,7 +17,6 @@ from custom_components.freebox_home.logic.polling import (
     HOME_VALUE_EVENT,
     PERMISSIONS_RECHECK_INTERVAL,
 )
-from freebox_api.exceptions import HttpRequestError
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,

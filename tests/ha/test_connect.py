@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.freebox_home.box.api import (
+from custom_components.freebox_home.api import FreeboxClient
+from custom_components.freebox_home.box.connect import (
     async_close_api,
     async_secure_token,
     get_api,
 )
-from freebox_api import Freepybox
 
 from homeassistant.core import HomeAssistant
 
@@ -20,11 +20,11 @@ from .const import HOST
 async def test_get_api(hass: HomeAssistant, config_dir: Path) -> None:
     """The client is named after this machine unless a name is given."""
     with patch(
-        "custom_components.freebox_home.box.api.socket.gethostname",
+        "custom_components.freebox_home.box.connect.socket.gethostname",
         return_value="ha-host",
     ):
         api = await get_api(hass, HOST)
-    assert isinstance(api, Freepybox)
+    assert isinstance(api, FreeboxClient)
     assert api.app_desc["device_name"] == "ha-host"
     assert api.app_desc["app_id"] == "hass"
     token_file = Path(api.token_file)
@@ -51,13 +51,17 @@ async def test_secure_token(hass: HomeAssistant, config_dir: Path) -> None:
 
 
 async def test_close_api() -> None:
-    """Logout for an open session (errors ignored), then the session closes."""
+    """The client logs out, then the HTTP session closes."""
     session = MagicMock(closed=False, close=AsyncMock())
-    access = MagicMock(session_token="token", post=AsyncMock(side_effect=OSError))
-    api = MagicMock(_access=access, _session=session)
+    api = MagicMock(session=session, close=AsyncMock())
     await async_close_api(api)
-    access.post.assert_awaited_once_with("login/logout")
+    api.close.assert_awaited_once()
     session.close.assert_awaited_once()
 
-    # Closed already, never opened
-    await async_close_api(MagicMock(_access=None, _session=MagicMock(closed=True)))
+    # Never opened, or closed already
+    for session in (None, MagicMock(closed=True, close=AsyncMock())):
+        api = MagicMock(session=session, close=AsyncMock())
+        await async_close_api(api)
+        api.close.assert_awaited_once()
+        if session is not None:
+            session.close.assert_not_awaited()

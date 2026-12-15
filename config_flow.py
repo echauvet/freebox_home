@@ -7,8 +7,6 @@ import logging
 import socket
 from typing import Any, override
 
-from freebox_api import Freepybox
-from freebox_api.exceptions import AuthorizationError, InvalidTokenError
 import probatio
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -27,7 +25,8 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
-from .box.api import (
+from .api import AuthorizationError, FreeboxClient, InvalidTokenError
+from .box.connect import (
     FREEBOX_ERRORS,
     async_close_api,
     async_copy_token,
@@ -36,8 +35,8 @@ from .box.api import (
     get_api,
     get_hosts_list_if_supported,
 )
-from .box.open_helper import async_open_freebox
 from .box.router import FreeboxConfigEntry
+from .box.session import async_open_freebox
 from .const import (
     CONF_REGISTRATION_NAME,
     CONFIG_ENTRY_MINOR_VERSION,
@@ -136,7 +135,7 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
             description_placeholders={"api_version_url": API_VERSION_URL},
         )
 
-    async def _async_connect(self) -> Freepybox:
+    async def _async_connect(self) -> FreeboxClient:
         """Open an authorised API session (token asked if needed); caller closes it."""
         fbx = await get_api(self.hass, self._host, self._registration_name)
         try:

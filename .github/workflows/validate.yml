@@ -28,8 +28,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      # The tested modules have no Home Assistant import: pytest is enough.
-      - run: pip install pytest
+      # The tested modules have no Home Assistant import. The Freebox API
+      # client (api/) is tested against a fake box: aiohttp is all it needs.
+      - run: pip install pytest pytest-asyncio aiohttp
       - run: cd tests && python -m pytest
 
   ha-tests:
@@ -42,7 +43,7 @@ jobs:
           python-version: "3.14"
       - run: >-
           pip install pytest-homeassistant-custom-component==0.13.375
-          pytest-timeout PyTurboJPEG "freebox-api==1.3.1"
+          pytest-timeout PyTurboJPEG
       # Both suites; fails below 100 % (Home Assistant requires 95 %)
       - run: tests/coverage.sh --timeout 60
 
@@ -54,7 +55,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install homeassistant==2026.12.2 "freebox-api==1.3.1" mypy==2.4.1
+      - run: pip install homeassistant==2026.12.2 mypy==2.4.1
       # mypy needs the package path custom_components.freebox_home
       - run: |
           mkdir -p /tmp/typing/custom_components
@@ -87,8 +88,5 @@ jobs:
           for file in manifest.json hacs.json strings.json translations/*.json; do
             python -c "import json, sys; json.load(open(sys.argv[1]))" "$file"
           done
-      - name: Check names imported from Home Assistant and freebox-api
-        run: |
-          pip download --no-deps --dest /tmp/wheel "freebox-api==1.3.1"
-          python -m zipfile -e /tmp/wheel/*.whl /tmp/freebox_api
-          python tests/check_imports.py 2026.12.2 /tmp/freebox_api
+      - name: Check names imported from Home Assistant
+        run: python tests/check_imports.py 2026.12.2

@@ -5,6 +5,44 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-15
+
+The Freebox API is now built into the integration: no more dependency.
+
+### Changed
+
+- The integration no longer depends on the `freebox-api` library: the
+  Freebox OS API is handled directly by its own code, in the new `api/`
+  folder (login, application token, requests, event WebSocket, Freebox
+  certificates). `manifest.json` has no requirement any more.
+- Nothing to redo: the application token file keeps its format and place, so
+  the saved authorization stays valid.
+- Every call sent to the box is typed and tested against a fake box (verb,
+  path and body of each request), without a Freebox: the tests hold for any
+  model. The private workarounds around the library are gone (its own
+  `open()`, error pages turned into errors, error codes read from messages,
+  direct session access for the WebSocket and the download speed).
+- Requests now send their JSON body with the `application/json` content
+  type.
+- Debug logs: the `freebox_api` logger is gone. Requests are logged by
+  `custom_components.freebox_home.api` (already covered by "Enable debug
+  logging" on the integration page, or by a `logger` entry for
+  `custom_components.freebox_home`).
+
+### For maintainers
+
+- New folder `api/` (no Home Assistant code): `FreeboxClient` replaces
+  `Freepybox`; errors keep their names (`AuthorizationError`,
+  `HttpRequestError`, `InsufficientPermissionsError`, `InvalidTokenError`,
+  `AppTokenMissingError`) and carry the box `error_code`.
+- `box/open_helper.py` becomes `box/session.py` (HTTP session, pacing);
+  `box/api.py` becomes `box/connect.py` (token location, open and close).
+- `api_error_code` reads `error.error_code` instead of parsing the message.
+- Settings services share `get_configuration` / `set_configuration`
+  (`upnpigd`, `upnpav`, `airmedia`, `lcd`, `ftp`).
+- The README is in French by default (`README.md`); the English version is
+  `README.en.md`, with a language switch at the top of both.
+
 ## [3.3.4] - 2026-12-15
 
 A release for maintainers: the code is reorganised, with no change for users.
@@ -339,7 +377,8 @@ rebuilt setup, recovery and options.
 ### Added
 - Initial release with documentation and translations.
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.4...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/echauvet/freebox_home/compare/v3.3.4...v3.4.0
 [3.3.4]: https://github.com/echauvet/freebox_home/compare/v3.3.3...v3.3.4
 [3.3.3]: https://github.com/echauvet/freebox_home/compare/v3.3.2...v3.3.3
 [3.3.2]: https://github.com/echauvet/freebox_home/compare/v3.3.1...v3.3.2

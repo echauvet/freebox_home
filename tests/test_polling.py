@@ -18,9 +18,7 @@ from freebox_home.logic.polling import (
     home_interval,
     host_mac,
     hosts_interval,
-    ws_event_url,
 )
-import pytest
 
 
 class TestIntervals:
@@ -78,25 +76,6 @@ class TestBackoff:
         assert [backoff.next() for _ in range(5)] == [1, 2, 4, 8, 8]
         backoff.reset()
         assert backoff.next() == 1
-
-
-class TestUrl:
-    @pytest.mark.parametrize(
-        ("base", "url"),
-        [
-            (
-                "https://box.fbxos.fr:34231/api/v6/",
-                "wss://box.fbxos.fr:34231/api/v6/ws/event",
-            ),
-            (
-                "https://box.fbxos.fr:34231/api/v6",
-                "wss://box.fbxos.fr:34231/api/v6/ws/event",
-            ),
-            ("http://192.168.1.254/api/v8/", "ws://192.168.1.254/api/v8/ws/event"),
-        ],
-    )
-    def test_ws_event_url(self, base, url):
-        assert ws_event_url(base) == url
 
 
 class TestMessages:

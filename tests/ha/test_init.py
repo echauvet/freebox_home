@@ -7,14 +7,17 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home import async_remove_config_entry_device
-from custom_components.freebox_home.box.api import token_path
-from custom_components.freebox_home.box.open_helper import AppTokenMissingError
+from custom_components.freebox_home.api import (
+    AppTokenMissingError,
+    AuthorizationError,
+    HttpRequestError,
+)
+from custom_components.freebox_home.box.connect import token_path
 from custom_components.freebox_home.const import DOMAIN, SERVICE_REBOOT
 from custom_components.freebox_home.logic.validation import (
     CONF_REBOOT_INTERVAL_DAYS,
     CONF_REBOOT_TIME,
 )
-from freebox_api.exceptions import AuthorizationError, HttpRequestError
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -31,14 +34,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import HOST, MAC, PORT
 
-REFUSED_TOKEN = AuthorizationError(
-    'Starting session failed (APIResponse: {"success": false, '
-    '"error_code": "invalid_token"})'
-)
-RATE_LIMITED = AuthorizationError(
-    'Starting session failed (APIResponse: {"success": false, '
-    '"error_code": "ratelimited"})'
-)
+REFUSED_TOKEN = AuthorizationError("Invalid token", "invalid_token")
+RATE_LIMITED = AuthorizationError("Too many attempts", "ratelimited")
 
 
 async def test_setup_unload(
@@ -358,7 +355,7 @@ async def test_close_on_stop(
     """Home Assistant stopping logs out from the box."""
     session = MagicMock(closed=False)
     session.close = MagicMock(side_effect=_async_none)
-    mock_api._session = session
+    mock_api.session = session
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
     await hass.async_block_till_done()
     session.close.assert_called_once()

@@ -1,7 +1,8 @@
 """Generate the README diagrams (docs/images/*.svg).
 
 Run from the repository root: ``python docs/images/make_svgs.py docs/images``.
-Each image is also written in French (``*.fr.svg``) for README.fr.md.
+Each image is also written in French (``*.fr.svg``) for README.md (French, the default;
+README.en.md uses the English ones).
 The request counts come from the default polling intervals of each version.
 """  # noqa: INP001 - a standalone script, not a package
 
@@ -871,7 +872,7 @@ entity_map.append("</svg>")
 
 
 # ---------------------------------------------------------------------- French
-# README.fr.md shows the same images in French: each English text is replaced
+# README.md shows the same images in French: each English text is replaced
 # as a whole, and a text that is no longer drawn fails here instead of staying
 # in English.
 NBSP = " "

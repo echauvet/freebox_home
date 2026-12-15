@@ -8,7 +8,7 @@ from homeassistant.components.number import NumberEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .box.api import FREEBOX_ERRORS
+from .box.connect import FREEBOX_ERRORS
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import SETTING_NUMBERS, FreeboxSettingNumberDescription
 from .entity import FreeboxFeatureEntity, command_error
