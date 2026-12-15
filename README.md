@@ -18,9 +18,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.4.0">
-    <img src="https://img.shields.io/badge/version-3.4.0-2ea44f?style=for-the-badge"
-         alt="Version 3.4.0">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.4.1">
+    <img src="https://img.shields.io/badge/version-3.4.1-2ea44f?style=for-the-badge"
+         alt="Version 3.4.1">
   </a>
 </p>
 
@@ -30,11 +30,12 @@
 </p>
 
 > [!TIP]
-> **Nouveautés de la 3.4.0 :** l'API Freebox est désormais interne à
+> **Nouveautés de la 3.4 :** l'API Freebox est désormais interne à
 > l'intégration (dossier [`api/`](api)). Plus aucune dépendance à la
 > bibliothèque officielle `freebox-api` : rien à installer en plus, et chaque requête
 > envoyée à la box est typée et testée. Votre jeton d'application est
-> conservé, rien à refaire. [Pourquoi ce choix](#une-api-freebox-intégrée--fini-la-bibliothèque-officielle)
+> conservé, rien à refaire. Installez la 3.4.1 : il manquait un fichier à la
+> 3.4.0. [Pourquoi ce choix](#une-api-freebox-intégrée--fini-la-bibliothèque-officielle)
 >
 > **3.3.4**, pour les mainteneurs : le code est réorganisé (modules qui
 > dialoguent avec la box dans `box/`, domotique dans son propre module), sans

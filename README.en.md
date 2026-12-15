@@ -18,9 +18,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.4.0">
-    <img src="https://img.shields.io/badge/version-3.4.0-2ea44f?style=for-the-badge"
-         alt="Version 3.4.0">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.4.1">
+    <img src="https://img.shields.io/badge/version-3.4.1-2ea44f?style=for-the-badge"
+         alt="Version 3.4.1">
   </a>
 </p>
 
@@ -30,10 +30,11 @@
 </p>
 
 > [!TIP]
-> **New in 3.4.0:** the Freebox API is now built into the integration
+> **New in 3.4:** the Freebox API is now built into the integration
 > ([`api/`](api) folder). No more dependency on the official `freebox-api` library:
 > nothing extra to install, and every request sent to the box is typed and
-> tested. Your application token is kept: nothing to redo.
+> tested. Your application token is kept: nothing to redo. Install 3.4.1:
+> 3.4.0 was missing a file.
 > [Why](#a-built-in-freebox-api-goodbye-to-the-official-library)
 >
 > **3.3.4**, for maintainers: the code is reorganised (modules that talk to

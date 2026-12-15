@@ -5,6 +5,14 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-15
+
+### Fixed
+
+- 3.4.0 lacked the Freebox root certificates (`api/freebox_certificates.pem`,
+  left out by the `*.pem` rule of `.gitignore`): with 3.4.0, new or
+  upgraded, the HTTPS connection to the box failed. Use 3.4.1 instead.
+
 ## [3.4.0] - 2026-12-15
 
 The Freebox API is now built into the integration: no more dependency.
@@ -377,7 +385,8 @@ rebuilt setup, recovery and options.
 ### Added
 - Initial release with documentation and translations.
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.4.1...HEAD
+[3.4.1]: https://github.com/echauvet/freebox_home/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/echauvet/freebox_home/compare/v3.3.4...v3.4.0
 [3.3.4]: https://github.com/echauvet/freebox_home/compare/v3.3.3...v3.3.4
 [3.3.3]: https://github.com/echauvet/freebox_home/compare/v3.3.2...v3.3.3
