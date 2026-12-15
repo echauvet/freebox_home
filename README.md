@@ -16,9 +16,9 @@
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.1">
-    <img src="https://img.shields.io/badge/version-3.3.1-2ea44f?style=for-the-badge"
-         alt="Version 3.3.1">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.2">
+    <img src="https://img.shields.io/badge/version-3.3.2-2ea44f?style=for-the-badge"
+         alt="Version 3.3.2">
   </a>
 </p>
 
@@ -28,8 +28,11 @@
 </p>
 
 > [!TIP]
-> **New in 3.3.1:** the Mini 4K and the One are recognized, a guide per box
-> model, and firmware updates are followed without a restart.
+> **New in 3.3.2:** the Freebox Home icon and logo in Home Assistant, and the
+> quality scale complete up to platinum, with every line of code tested.
+>
+> **3.3.1:** the Mini 4K and the One are recognized, a guide per box model,
+> and firmware updates are followed without a restart.
 >
 > **Since 3.3.0:** most of the Freebox API is available: Wi-Fi networks,
 > parental filters, port forwards, shares, screen, 4G, xDSL/fibre line, downloads,
@@ -275,7 +278,7 @@ box as little as possible, and reboots it when the radio hangs.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.3.1 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.3.2 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
 - **No burst**: one request at a time, each kind of data at its own rate.
