@@ -85,6 +85,36 @@ async def test_setup_failure_after_open_closes_api(
     assert config_entry.state is ConfigEntryState.SETUP_ERROR
 
 
+async def test_setup_failure_cleanup_errors_logged(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Errors while cleaning up a failed setup are logged; the setup error wins."""
+    with (
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(side_effect=RuntimeError("setup failed")),
+        ),
+        patch.object(
+            hass.config_entries,
+            "async_unload_platforms",
+            AsyncMock(side_effect=RuntimeError("unload failed")),
+        ),
+        patch(
+            "custom_components.freebox_home.router.async_close_api",
+            AsyncMock(side_effect=RuntimeError("close failed")),
+        ),
+    ):
+        assert not await hass.config_entries.async_setup(config_entry.entry_id)
+
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert "Error unloading partially set up Freebox platforms" in caplog.text
+    assert "Error closing Freebox after setup failed" in caplog.text
+
+
 @pytest.mark.parametrize(
     ("open_error", "config_error", "state"),
     [

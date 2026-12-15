@@ -153,6 +153,10 @@ class TestApiErrorCode:
         assert api_error_code(err) == "invalid_token"
         assert is_token_refused(err)
 
+    def test_invalid_json(self):
+        err = Exception('Request failed (APIResponse: {"error_code": nodev})')
+        assert api_error_code(err) is None
+
     def test_message_with_parentheses_and_newline(self):
         err = Exception(
             'Request failed (APIResponse: {"msg": "a (b)\\nc", "error_code": "x"})'

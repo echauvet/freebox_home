@@ -43,7 +43,7 @@ jobs:
       - run: >-
           pip install pytest-homeassistant-custom-component==0.13.375
           pytest-timeout PyTurboJPEG "freebox-api==1.3.1"
-      # Both suites; fails below 95 % (Home Assistant gold threshold)
+      # Both suites; fails below 100 % (Home Assistant requires 95 %)
       - run: tests/coverage.sh --timeout 60
 
   mypy:

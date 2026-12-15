@@ -235,10 +235,9 @@ class FreeboxHomeEntity(FreeboxEntity):
     @callback
     def _async_sync_device_name(self) -> None:
         """Give the device the node's label (``name_by_user`` still wins)."""
-        if (device := self.device_entry) is None:
-            return
+        device = self.device_entry
         label = node_label(self.node)
-        if device.name != label:
+        if device is not None and device.name != label:
             dr.async_get(self.hass).async_update_device(device.id, name=label)
 
     def endpoint_value(self, endpoint_id: int | None) -> Any:

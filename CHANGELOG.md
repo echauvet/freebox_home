@@ -7,6 +7,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Tests cover 100 % of the code (was 99.5 %), and the coverage check now
+  fails below 100 %. They include a home event arriving while its node is
+  being refreshed, LAN ports refused after startup, and errors while
+  cleaning up a failed setup.
 - Brand images (`brand/icon.png`, `brand/logo.png`): Home Assistant shows the
   Freebox Home icon and logo; the quality scale is complete up to platinum.
 

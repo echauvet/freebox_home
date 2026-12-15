@@ -166,7 +166,7 @@ cd tests && python -m pytest
 # WebSocket listener, diagnostics; the Freebox is mocked (tests/ha/conftest.py)
 cd tests/ha && python -m pytest
 
-# Both suites with coverage; fails below 95 % (run from the repository root)
+# Both suites with coverage; fails below 100 % (run from the repository root)
 tests/coverage.sh
 
 # Check that every imported Home Assistant / freebox-api name exists in a given
@@ -184,7 +184,8 @@ logs.
 - Pure logic (anything reading Freebox data): a test in `tests/`.
 - Behaviour in Home Assistant: a test in `tests/ha/`, using the `mock_api` and
   `init_integration` fixtures; `async_poll` runs polling groups on demand.
-- The config flow stays at 100 % coverage, the whole at 95 % or more.
+- Coverage stays at 100 %: test every new line (`raise NotImplementedError`
+  placeholders excepted).
 
 ## 🌍 Translation
 
@@ -260,7 +261,7 @@ Before submitting, ensure:
 
 - [ ] `ruff check .` and `ruff format --check .` pass
 - [ ] mypy passes (strict)
-- [ ] `tests/coverage.sh` passes (coverage 95 % or more)
+- [ ] `tests/coverage.sh` passes (coverage 100 %)
 - [ ] `quality_scale.yaml` is still true
 - [ ] New features have tests
 - [ ] Documentation updated (README, docstrings)

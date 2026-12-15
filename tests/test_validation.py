@@ -175,6 +175,11 @@ class TestValidateHost:
         """Test valid hostname."""
         assert validate_host("freebox.local") == "freebox.local"
 
+    def test_not_a_string(self):
+        """A non-string host is refused."""
+        with pytest.raises(ValueError, match="must be a string"):
+            validate_host(443)
+
     def test_valid_hostname_with_underscore(self):
         """Test hostname with underscore."""
         assert validate_host("my_freebox") == "my_freebox"

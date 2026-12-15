@@ -141,6 +141,8 @@ async def test_every_request_failing(
         mock_api.switch.get_status,
         mock_api.get_permissions,
         mock_api.wifi.get_global_config,
+        mock_api.wifi.get_bss,
+        mock_api.player.get_players,
     ):
         method.side_effect = error
     assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -152,6 +154,10 @@ async def test_every_request_failing(
     assert "lan_ports" not in router.poll_intervals
     assert router.wifi_enabled is None
     assert hass.states.get("switch.freebox_delta_wi_fi").state == "unknown"
+    # Optional lists refused at discovery: no entity, marked unsupported
+    assert not router.features.bss
+    assert not router.features.players
+    assert {"bss", "players"} <= router.features.unsupported
 
     # Permissions known, then the node list fails
     mock_api.get_permissions.side_effect = None
@@ -159,6 +165,24 @@ async def test_every_request_failing(
     await async_poll(hass, config_entry, "home")
     assert router.home_granted
     assert not router.home_nodes
+
+
+async def test_lan_ports_refused_after_startup(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Ports never read, then refused: unsupported, never requested again."""
+    mock_api.switch.get_status.side_effect = TimeoutError
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    router = config_entry.runtime_data
+    assert router.supports_lan_ports
+
+    mock_api.switch.get_status.side_effect = HttpRequestError("Unknown function")
+    await async_poll(hass, config_entry, "lan_ports")
+    assert not router.supports_lan_ports
+    mock_api.switch.get_status.reset_mock()
+    await async_poll(hass, config_entry, "lan_ports")
+    mock_api.switch.get_status.assert_not_awaited()
 
 
 async def test_transient_errors_after_startup(
@@ -377,11 +401,15 @@ async def test_home_events(
     pir = _node(mock_api, PIR_ID)
     pir["show_endpoints"][0]["value"] = False
     mock_api.home.get_home_node.reset_mock()
-    router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
-    # A second event during the refresh: refreshed once more
-    router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
+    async with router._api_lock:  # the refresh waits for the box
+        router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
+        assert PIR_ID in router._node_event_tasks
+        # A second event during the refresh: refreshed once more, same task
+        router._on_home_event(HOME_VALUE_EVENT, {"node_id": PIR_ID, "value": False})
+        assert len(router._node_event_tasks) == 1
     assert router.home_pushed
     await asyncio.gather(*router._node_event_tasks.values())
+    assert not router._node_event_tasks
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.detecteur").state == "on"
     assert mock_api.home.get_home_node.await_count == 2

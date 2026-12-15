@@ -8,3 +8,6 @@ omit =
 [report]
 show_missing = true
 skip_covered = true
+# Placeholders of base classes, as in Home Assistant core
+exclude_also =
+    raise NotImplementedError
