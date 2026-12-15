@@ -3,9 +3,9 @@ contact_links:
   - name: 📚 Documentation
     url: https://github.com/echauvet/freebox_home/blob/master/README.md
     about: Check the documentation for installation and configuration help
-  - name: 💬 GitHub Discussions
-    url: https://github.com/echauvet/freebox_home/discussions
-    about: Ask questions and discuss ideas with the community
+  - name: 🔎 Existing issues
+    url: https://github.com/echauvet/freebox_home/issues?q=is%3Aissue
+    about: Your question may already have an answer
   - name: 🏠 Home Assistant Community
     url: https://community.home-assistant.io/
     about: Get help from the broader Home Assistant community
