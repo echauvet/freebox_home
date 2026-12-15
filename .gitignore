@@ -85,6 +85,8 @@ site/
 .env.local
 *.key
 *.pem
+# Public root certificates of the Freebox (needed for HTTPS to the box)
+!api/freebox_certificates.pem
 secrets.yaml
 config.yaml
 
