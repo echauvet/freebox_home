@@ -20,8 +20,11 @@ from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.logic.nodes import node_signature
 from custom_components.freebox_home.logic.polling import (
     ALARM_DETAIL_INTERVAL,
+    HOME_EVENT_CANDIDATES,
     HOME_VALUE_EVENT,
     PERMISSIONS_RECHECK_INTERVAL,
+    SYSTEM_INTERVAL,
+    UNREACHABLE_INTERVAL,
 )
 from custom_components.freebox_home.logic.validation import (
     CONF_POLL_CALLS_INTERVAL,
@@ -325,6 +328,39 @@ async def test_box_unreachable_then_back(
     mock_api.wifi.get_global_config.assert_awaited()
 
 
+async def test_poll_without_answer_checks_the_box(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A poll without answer checks the box at once; while down, only every 30 s."""
+    router = init_integration.runtime_data
+    assert router.poll_intervals["system"] == SYSTEM_INTERVAL
+
+    # Refused request: the box answers, nothing else is checked
+    mock_api.system.get_config.reset_mock()
+    mock_api.home.get_home_nodes.side_effect = HttpRequestError("busy")
+    await async_poll(hass, init_integration, "home")
+    mock_api.system.get_config.assert_not_awaited()
+
+    # No answer: the system group runs now and finds the box down
+    mock_api.home.get_home_nodes.side_effect = TimeoutError
+    mock_api.system.get_config.side_effect = TimeoutError
+    await async_poll(hass, init_integration, "home")
+    await async_poll(hass, init_integration)
+    mock_api.system.get_config.assert_awaited()
+    assert not router.available
+    assert hass.states.get("cover.cuisine").state == STATE_UNAVAILABLE
+    assert router.poll_intervals["system"] == UNREACHABLE_INTERVAL
+
+    # Back: normal rate again
+    mock_api.home.get_home_nodes.side_effect = None
+    mock_api.system.get_config.side_effect = None
+    await async_poll(hass, init_integration, "system")
+    await async_poll(hass, init_integration)
+    assert router.available
+    assert router.poll_intervals["system"] == SYSTEM_INTERVAL
+    assert hass.states.get("cover.cuisine").state != STATE_UNAVAILABLE
+
+
 async def test_firmware_update_followed(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
@@ -339,6 +375,99 @@ async def test_firmware_update_followed(
     await async_poll(hass, init_integration, "system")
     assert dr.async_get(hass).async_get(router.device_id).sw_version == "4.9.1"
     assert router.devices[router.mac]["attrs"]["firmware_version"] == "4.9.1"
+
+
+def _events_key(entry: MockConfigEntry) -> str:
+    return f"{DOMAIN}.{entry.entry_id}.events"
+
+
+async def test_refused_events_restored(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Events refused under the same firmware are not offered again."""
+    key = _events_key(config_entry)
+    hass_storage[key] = {
+        "version": 1,
+        "key": key,
+        "data": {
+            "firmware": SYSTEM_CONFIG["firmware_version"],
+            "rejected": list(HOME_EVENT_CANDIDATES),
+        },
+    }
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.runtime_data.events.rejected == set(HOME_EVENT_CANDIDATES)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"firmware": "4.8.0", "rejected": [HOME_VALUE_EVENT]},  # older firmware
+        {"firmware": SYSTEM_CONFIG["firmware_version"], "rejected": "bad"},
+    ],
+)
+async def test_refused_events_asked_again(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    data: dict[str, Any],
+) -> None:
+    """After a firmware update (or unreadable data), every event is asked again."""
+    key = _events_key(config_entry)
+    hass_storage[key] = {"version": 1, "key": key, "data": data}
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert not config_entry.runtime_data.events.rejected
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_refused_events_saved(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    hass_storage: dict[str, Any],
+) -> None:
+    """A refusal is saved with the firmware; a firmware update forgets them."""
+    router = init_integration.runtime_data
+    key = _events_key(init_integration)
+    router.events.rejected.add(HOME_VALUE_EVENT)
+    router._save_rejected_events()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"] == {
+        "firmware": SYSTEM_CONFIG["firmware_version"],
+        "rejected": [HOME_VALUE_EVENT],
+    }
+
+    mock_api.system.get_config.return_value = dict(
+        SYSTEM_CONFIG, firmware_version="4.9.1"
+    )
+    await async_poll(hass, init_integration, "system")
+    assert not router.events.rejected
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"] == {"firmware": "4.9.1", "rejected": []}
+
+
+async def test_poll_waiting_while_the_box_goes_down(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A group waiting for the lock skips its poll once the box is found down."""
+    router = init_integration.runtime_data
+    mock_api.home.get_home_nodes.reset_mock()
+    async with router._api_lock:
+        router._wake_group("home")
+        for _ in range(3):
+            await asyncio.sleep(0)  # the home loop now waits for the lock
+        router.available = False
+    await async_poll(hass, init_integration)
+    mock_api.home.get_home_nodes.assert_not_awaited()
+    router.available = True
 
 
 async def test_token_revoked(

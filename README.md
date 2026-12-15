@@ -254,7 +254,7 @@ than the option.
 
 <p align="center">
   <img src="docs/images/update-flow.svg" width="760"
-       alt="The Freebox pushes device presence and home events over one WebSocket; the rest is polled one request at a time: alarm and sensors 10 s, alarm state 30 s, box state and LAN ports 2 min, calls and Wi-Fi 5 min, device list 10 min, disks 30 min; after a command, every 3 s for up to 60 s">
+       alt="The Freebox pushes device presence and home events over one WebSocket; the rest is polled one request at a time: alarm and sensors 10 s, alarm state 60 s, box state and LAN ports 2 min, calls and Wi-Fi 5 min, device list 10 min, disks 30 min; after a command, every 3 s for up to 60 s">
 </p>
 
 - One serialized API session; entities never poll, they update only when their
@@ -278,15 +278,16 @@ box as little as possible, and reboots it when the radio hangs.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.svg" width="760"
-       alt="Requests per hour: 1,654 in 2.0.0, 604 in 3.3.2 as since 2.1.0 (64 % fewer); home automation list 720 to 360, alarm detail 720 to 120, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
+       alt="Requests per hour: 1,654 in 2.0.0, 544 in 3.3.3 (67 % fewer); home automation list 720 to 360, alarm detail 720 to 60, box state 120 to 60, LAN ports 60 to 30, devices, calls, Wi-Fi and disks 34">
 </p>
 
 - **No burst**: one request at a time, at least 0.25 s apart (after a reboot
   the first reads are spread out), each kind of data at its own rate.
 - **Pushed, not polled**: device presence comes over the WebSocket, so the full
   device list is read every 10 min only. The WebSocket is up within seconds; an
-  event the box refuses costs one immediate reconnection, not a growing delay.
-- **No useless request**: alarm detail every 30 s; LAN port traffic only for
+  event the box refuses costs one immediate reconnection, once: refusals are
+  remembered across restarts, and asked again only after a firmware update.
+- **No useless request**: alarm detail every 60 s; LAN port traffic only for
   enabled sensors; features the box refuses (RAID, LAN ports, hosts in bridge
   mode, home events) are not asked again.
 - **One session, one WebSocket**, reused until expiry and closed on unload. The
@@ -294,6 +295,10 @@ box as little as possible, and reboots it when the radio hangs.
   60 s), so the box does not negotiate TLS again for each one.
 - **Missing permission**: while the *home* permission is missing, it is checked
   once a minute, not at every poll.
+- **Box restarting**: the first request without answer makes the integration
+  check the box at once; while it is down, its entities are unavailable and
+  only that check runs, every 30 s, until it answers again. The WebSocket
+  counts as connected only once the box answers its registration.
 
 Keep intervals at their defaults or longer (lowering one is the first thing to
 undo if the box becomes unstable). Home automation at 5 s instead of 10 s about
@@ -418,7 +423,7 @@ Assistant and integration versions, and the relevant log lines.
 ## Known limitations
 
 - The Freebox alarm has no "night" mode.
-- An alarm armed or disarmed outside Home Assistant may take up to 30 s to show,
+- An alarm armed or disarmed outside Home Assistant may take up to 60 s to show,
   unless one of its sensors changes meanwhile.
 - Motion and opening sensors are polled every 10 s unless pushed: a shorter
   motion may be missed (the box still triggers the alarm).

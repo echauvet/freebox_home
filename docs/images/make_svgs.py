@@ -85,7 +85,7 @@ SEGMENTS = [
 ]
 ROWS = [
     ("2.0.0", [720, 720, 120, 60, 34]),
-    ("3.3.2", [360, 120, 60, 30, 34]),  # unchanged since 2.1.0
+    ("3.3.3", [360, 60, 60, 30, 34]),  # alarm detail every 60 s
 ]
 
 W, H = 760, 300
@@ -99,8 +99,8 @@ parts = [
     '<title id="t">Requests sent to the Freebox per hour</title>',
     '<desc id="d">Version 2.0.0: 1,654 requests an hour (home automation list '
     "720, alarm detail 720, box state 120, LAN ports 60, devices, calls, Wi-Fi "
-    "and disks 34). Version 3.3.2, as since 2.1.0: 604 an hour (360, 120, 60, "
-    "30, 34), 64 % fewer.</desc>",
+    "and disks 34). Version 3.3.3: 544 an hour (360, 60, 60, 30, 34), 67 % "
+    "fewer.</desc>",
     STYLE,
     f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="8" class="surface"/>',
     text(24, 34, "Requests sent to the box per hour", size=17, weight="600"),
@@ -108,7 +108,7 @@ parts = [
         24,
         56,
         "Alarm with sensors, default options, device presence pushed by the box;"
-        " 3.3.2 sends the same as 2.1.0",
+        " alarm detail every 60 s since 3.3.3",
         cls="ink2",
         size=12.5,
     ),
@@ -161,7 +161,7 @@ for i, (label, values) in enumerate(ROWS):
                 f'y2="{y + bar_h}" stroke-width="2"/>'
             )
         x += w
-    note = f"{total:,}" if i == 0 else f"{total:,}  (−64 % vs 2.0.0)"
+    note = f"{total:,}" if i == 0 else f"{total:,}  (−67 % vs 2.0.0)"
     parts.append(text(x + 10, y + bar_h / 2 + 5, note, size=14, weight="600"))
 
 # Legend, with both values: identity never relies on color alone
@@ -336,7 +336,7 @@ def left_arrow(x1: float, x2: float, y: float) -> list[str]:
 W3, H3 = 760, 420
 LANES = [
     ("Alarm, sensors, keyfobs", "10 s"),
-    ("Alarm state", "30 s"),
+    ("Alarm state", "60 s"),
     ("Box state, LAN ports", "2 min"),
     ("Missed calls, Wi-Fi", "5 min"),
     ("Connected devices (safety net)", "10 min"),
@@ -349,7 +349,7 @@ q = [
     '<desc id="d3">The Freebox pushes device presence and, when it offers them, '
     "home automation events over one WebSocket. Everything else is polled through "
     "one queue, one request at a time: alarm and sensors every 10 s, alarm state "
-    "every 30 s, box state and LAN ports every 2 min, missed calls and Wi-Fi every "
+    "every 60 s, box state and LAN ports every 2 min, missed calls and Wi-Fi every "
     "5 min, the full device list every 10 min as a safety net, disks every 30 min. "
     "After a command, the device is followed every 3 s for up to 60 s.</desc>",
     STYLE,
@@ -1007,14 +1007,14 @@ FR: dict[str, dict[str, str]] = {
         "Requests sent to the Freebox per hour": "Requêtes envoyées à la Freebox par heure",
         "Requests sent to the box per hour": "Requêtes envoyées à la box par heure",
         "Alarm with sensors, default options, device presence pushed by the box;"
-        " 3.3.2 sends the same as 2.1.0": (
+        " alarm detail every 60 s since 3.3.3": (
             "Alarme avec capteurs, options par défaut, présence poussée par la box ;"
-            " la 3.3.2 en envoie autant que la 2.1.0"
+            " détail de l'alarme toutes les 60 s depuis la 3.3.3"
         ),
         "1,000": f"1{NBSP}000",
         "1,500": f"1{NBSP}500",
         "1,654": f"1{NBSP}654",
-        "604  (−64 % vs 2.0.0)": f"604  (−64{NBSP}% par rapport à la 2.0.0)",
+        "544  (−67 % vs 2.0.0)": f"544  (−67{NBSP}% par rapport à la 2.0.0)",
         "Home automation list": "Liste domotique",
         "Alarm detail": "Détail de l'alarme",
         "Box state": "État de la box",
@@ -1077,14 +1077,14 @@ FR_DESC = {
     "update-flow": "La Freebox pousse la présence des appareils et, quand elle les "
     "propose, les événements domotiques par un seul WebSocket. Le reste est demandé "
     "une requête à la fois : alarme et capteurs toutes les 10 s, état de l'alarme "
-    "toutes les 30 s, état de la box et ports LAN toutes les 2 min, appels manqués "
+    "toutes les 60 s, état de la box et ports LAN toutes les 2 min, appels manqués "
     "et Wi-Fi toutes les 5 min, liste complète des appareils toutes les 10 min par "
     "sécurité, disques toutes les 30 min. Après une commande, l'appareil est suivi "
     "toutes les 3 s pendant 60 s au plus.",
     "requests-per-hour": "Version 2.0.0 : 1 654 requêtes par heure (liste domotique "
     "720, détail de l'alarme 720, état de la box 120, ports LAN 60, appareils, "
-    "appels, Wi-Fi et disques 34). Version 3.3.2, comme depuis la 2.1.0 : 604 par "
-    "heure (360, 120, 60, 30, 34), soit 64 % de moins.",
+    "appels, Wi-Fi et disques 34). Version 3.3.3 : 544 par heure (360, 60, 60, "
+    "30, 34), soit 67 % de moins.",
     "io-homecontrol-watchdog": "Un volet qui n'est pas à sa cible reçoit l'ordre de "
     "bouger et il est suivi. S'il bouge, la radio va bien et l'alerte éventuelle est "
     "effacée. S'il ne bouge pas, un échec est noté ; un premier échec attend le "

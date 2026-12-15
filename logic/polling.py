@@ -37,7 +37,7 @@ HOME_INTERVAL_IDLE = 60  # only shutters and the like
 HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
 # The alarm state is read from the alarm node detail: one more request, made
 # at most this often, and at once when a sensor of the alarm changes.
-ALARM_DETAIL_INTERVAL = 30
+ALARM_DETAIL_INTERVAL = 60
 # LAN hosts
 HOSTS_INTERVAL = 30
 HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
@@ -52,6 +52,10 @@ SETTINGS_INTERVAL = 900  # shares, DMZ, UPnP, LCD, 4G, Wi-Fi networks, filters
 LINE_INTERVAL = 300  # xDSL / FTTH details
 DOWNLOADS_INTERVAL = 60
 PLAYERS_INTERVAL = 30
+
+# While the box does not answer, how often to check whether it is back (s);
+# nothing else is requested meanwhile.
+UNREACHABLE_INTERVAL = 30
 
 # While the 'home' permission is missing, how often to check it again (s)
 PERMISSIONS_RECHECK_INTERVAL = 60

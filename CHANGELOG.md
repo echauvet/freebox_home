@@ -5,6 +5,19 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- While the box restarts it answers with error pages instead of JSON:
+  freebox-api then returned the raw HTTP response, which ended in
+  `TypeError: 'ClientResponse' object is not iterable` in the home poll.
+  Such an answer is now released and handled as "no answer".
+- While the box restarts, the event WebSocket could count as connected although
+  the box answered nothing and closed it at once. A connection now counts only
+  once the box answers the LAN host events registration; otherwise it waits
+  for the backoff.
+- A poll waiting for its turn while the box was found down still ran, adding
+  a timeout. It is now skipped.
+
 ### Changed
 
 - Gentler on the box:
@@ -14,6 +27,20 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     return of the box after a reboot are spread out;
   - while the *home* permission is missing, it is checked once a minute
     instead of at every home poll (every 10 s by default).
+- The alarm detail is read every 60 s instead of 30 s: 544 requests per hour
+  instead of 604 with an alarm, default options and presence pushed (−67 %
+  versus 2.0.0). An alarm armed or disarmed outside Home Assistant may take
+  up to 60 s to show; keyfob presses and sensor changes still trigger an
+  immediate read.
+- A box that stops answering is noticed at the first request without answer
+  (was: at the next box state poll, up to 2 min later): its entities become
+  unavailable and only a reachability check runs, every 30 s, instead of
+  every group hitting the restarting box.
+- Events the box refuses on its event WebSocket (on a Delta: the 3 home
+  events) are remembered across Home Assistant restarts, with the firmware
+  version: each restart no longer costs one reconnection per refused event,
+  nor the occasional 10 s wait for an answer. They are asked again after a
+  firmware update. Removing the integration deletes this record.
 
 ## [3.3.2] - 2026-12-15
 

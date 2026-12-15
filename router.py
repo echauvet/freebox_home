@@ -24,9 +24,11 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .api import (
+    CONNECTION_ERRORS,
     FREEBOX_ERRORS,
     FreeboxAuthError,
     FreeboxUnreachableError,
@@ -57,6 +59,7 @@ from .logic.polling import (
     ALARM_DETAIL_INTERVAL,
     HOME_VALUE_EVENT,
     PERMISSIONS_RECHECK_INTERVAL,
+    UNREACHABLE_INTERVAL,
     event_node_id,
     home_interval,
     host_mac,
@@ -92,6 +95,15 @@ _LOGGER = logging.getLogger(__name__)
 FreeboxConfigEntry = ConfigEntry["FreeboxRouter"]
 
 Snapshot = dict[str, Any]
+
+EVENTS_STORE_VERSION = 1
+# Seconds to batch the saves of refused events (one per refusal)
+EVENTS_SAVE_DELAY = 5
+
+
+def events_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Store of the WebSocket events the box refused, with its firmware version."""
+    return Store(hass, EVENTS_STORE_VERSION, f"{DOMAIN}.{entry_id}.events")
 
 
 class FreeboxRouter:
@@ -167,7 +179,9 @@ class FreeboxRouter:
             self._on_lan_host_event,
             self._on_home_event,
             self._on_events_connection,
+            self._save_rejected_events,
         )
+        self._events_store = events_store(hass, entry.entry_id)
         # A home endpoint value change was pushed on the current connection
         self._home_event_seen = False
         # Nodes refreshing after an event, and those to refresh once more
@@ -202,6 +216,7 @@ class FreeboxRouter:
 
         A failing request is logged: its entities start empty or unknown.
         """
+        await self._load_rejected_events()
         async with self._api_lock:
             await self._update_device_trackers()
             await self._update_system(syst_datas)
@@ -219,6 +234,23 @@ class FreeboxRouter:
             config_entry_id=self.config_entry.entry_id, **self._device_fields()
         )
         self.device_id = device.id
+
+    async def _load_rejected_events(self) -> None:
+        """Restore the events the box refused, unless its firmware changed since.
+
+        Asking for them again would cost a reconnection each, and sometimes a
+        10 s wait for an answer the box never sends.
+        """
+        stored = await self._events_store.async_load() or {}
+        rejected = stored.get("rejected")
+        if stored.get("firmware") == self._sw_v and isinstance(rejected, list):
+            self.events.rejected.update(str(event) for event in rejected)
+
+    @callback
+    def _save_rejected_events(self) -> None:
+        """Save the refused events (batched; written at the latest on stop)."""
+        data = {"firmware": self._sw_v, "rejected": sorted(self.events.rejected)}
+        self._events_store.async_delay_save(lambda: data, EVENTS_SAVE_DELAY)
 
     # ------------------------------------------------------ background updates
 
@@ -278,7 +310,12 @@ class FreeboxRouter:
             "hosts": hosts_interval(
                 self.events.lan_pushed, options.poll_hosts_interval
             ),
-            "system": options.poll_system_interval,
+            # Faster while the box is down: the only request until it is back
+            "system": (
+                options.poll_system_interval
+                if self.available
+                else min(options.poll_system_interval, UNREACHABLE_INTERVAL)
+            ),
             "calls": options.poll_calls_interval,
             "wifi": options.poll_wifi_interval,
             "storage": options.poll_storage_interval,
@@ -314,6 +351,8 @@ class FreeboxRouter:
             if not self.available and name != "system":
                 continue  # the system group detects the return of the box
             async with self._api_lock:
+                if not self.available and name != "system":
+                    continue  # the box went down while this group waited
                 try:  # a loop must survive any error
                     before = snapshot()
                     try:
@@ -399,6 +438,14 @@ class FreeboxRouter:
             return
         self.available = available
         self.signals.publish(TOPIC_AVAILABILITY)
+
+    def _check_reachable(self, err: Exception) -> None:
+        """After a request without answer, check now whether the box is down.
+
+        If it is, its entities go unavailable and only the system group polls.
+        """
+        if self.available and isinstance(err, CONNECTION_ERRORS):
+            self._wake_group("system")
 
     async def _poll_system(self) -> None:
         """System data; also tells whether the box is reachable at all."""
@@ -505,6 +552,7 @@ class FreeboxRouter:
                 _LOGGER.warning(
                     "Error fetching hosts list for %s: %s", self._host, error_text(err)
                 )
+                self._check_reachable(err)
 
         for host in hosts:
             mac = safe_get(host, "l2ident", "id")
@@ -544,6 +592,10 @@ class FreeboxRouter:
                 dr.async_get(self.hass).async_update_device(
                     self.device_id, sw_version=firmware
                 )
+            if self.events.rejected:
+                # The new firmware may support them: ask at the next connection.
+                self.events.rejected.clear()
+                self._save_rejected_events()
 
         connection_datas: Mapping[str, Any] | None = None
         try:
@@ -585,6 +637,7 @@ class FreeboxRouter:
             _LOGGER.warning(
                 "Error fetching call log for %s: %s", self._host, error_text(err)
             )
+            self._check_reachable(err)
 
     async def _update_storage(self) -> None:
         """Refresh disks and RAID arrays."""
@@ -595,6 +648,7 @@ class FreeboxRouter:
             _LOGGER.warning(
                 "Error fetching disks for %s: %s", self._host, error_text(err)
             )
+            self._check_reachable(err)
 
         if self.supports_raid:
             try:
@@ -633,6 +687,7 @@ class FreeboxRouter:
             _LOGGER.warning(
                 "Error fetching LAN ports for %s: %s", self._host, error_text(err)
             )
+            self._check_reachable(err)
             return
         self.lan_ports = {port["id"]: dict(port) for port in ports if "id" in port}
         present_port_ids = set(self.lan_ports)
@@ -691,6 +746,7 @@ class FreeboxRouter:
                 _LOGGER.warning(
                     "Error checking Freebox permissions: %s", error_text(err)
                 )
+                self._check_reachable(err)
                 return
             self.home_granted = bool((permissions or {}).get("home", False))
             self._set_home_permission_issue(not self.home_granted)
@@ -703,6 +759,7 @@ class FreeboxRouter:
             _LOGGER.warning(
                 "Error fetching home nodes for %s: %s", self._host, error_text(err)
             )
+            self._check_reachable(err)
             return
 
         present: set[int] = set()
@@ -771,6 +828,7 @@ class FreeboxRouter:
             _LOGGER.warning(
                 "Error fetching Wi-Fi state for %s: %s", self._host, error_text(err)
             )
+            self._check_reachable(err)
             return
         self.wifi_enabled = bool((config or {}).get("enabled"))
 

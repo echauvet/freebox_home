@@ -293,15 +293,20 @@ async def test_scheduled_reboot_first_day(
 
 
 async def test_remove_entry(
-    hass: HomeAssistant, init_integration: MockConfigEntry
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    hass_storage: dict[str, Any],
 ) -> None:
-    """Deleting the entry deletes its application token."""
+    """Deleting the entry deletes its application token and its refused events."""
     token = token_path(hass, HOST)
     token.parent.mkdir(parents=True, exist_ok=True)
     token.write_text("{}")
+    key = f"{DOMAIN}.{init_integration.entry_id}.events"
+    hass_storage[key] = {"version": 1, "key": key, "data": {}}
     assert await hass.config_entries.async_remove(init_integration.entry_id)
     await hass.async_block_till_done()
     assert not token.exists()
+    assert key not in hass_storage
 
 
 async def test_stale_devices(

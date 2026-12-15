@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 import time
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiohttp import ClientResponse, ClientResponseError
 from custom_components.freebox_home.api import async_close_api
 from custom_components.freebox_home.const import APP_DESC
 from custom_components.freebox_home.logic.pacing import KEEPALIVE_TIMEOUT, RequestPacer
 from custom_components.freebox_home.open_helper import (
     AppTokenMissingError,
+    CheckedAccess,
     async_open_freebox,
     pacing_trace,
 )
@@ -43,6 +45,29 @@ async def test_open_with_saved_token(hass: HomeAssistant, tmp_path: Path) -> Non
     finally:
         await async_close_api(api)
     assert api._session.closed
+
+
+def _access(response: MagicMock) -> CheckedAccess:
+    """Access whose requests all get ``response``."""
+    access = CheckedAccess(MagicMock(), "https://box/api/v6/", "token", "hass", 10)
+    access.session_token = "session"
+    access.session.get = AsyncMock(return_value=response)
+    return access
+
+
+async def test_non_json_answer_is_a_connection_error() -> None:
+    """An error page (box restarting) fails like no answer, and is released."""
+    page = MagicMock(spec=ClientResponse, content_type="text/html", status=502)
+    with pytest.raises(ClientResponseError, match="unexpected text/html answer"):
+        await _access(page).get("home/nodes")
+    page.release.assert_called_once()
+
+
+async def test_json_answer_returned() -> None:
+    """A JSON answer gives its result, as upstream."""
+    answer = MagicMock(spec=ClientResponse, content_type="application/json")
+    answer.json = AsyncMock(return_value={"success": True, "result": [1]})
+    assert await _access(answer).get("home/nodes") == [1]
 
 
 async def test_pacing_trace() -> None:

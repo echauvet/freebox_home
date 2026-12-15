@@ -11,9 +11,11 @@ import logging
 from pathlib import Path
 import ssl
 import time
-from typing import Any
+from typing import Any, override
 
 from aiohttp import (
+    ClientResponse,
+    ClientResponseError,
     ClientSession,
     TCPConnector,
     TraceConfig,
@@ -66,6 +68,30 @@ AUTHORIZATION_POLL_INTERVAL = 1  # seconds between authorisation status checks
 
 class AppTokenMissingError(AuthorizationError):
     """No usable application token, and requesting one was not allowed."""
+
+
+class CheckedAccess(Access):
+    """``Access`` failing on an answer that is not JSON.
+
+    Upstream returns the raw response then (an error page while the box
+    restarts): callers would get it instead of their data. It is released
+    and turned into a connection error, so callers treat it as "no answer".
+    """
+
+    @override
+    async def _perform_request(self, verb: Any, end_url: str, **kwargs: Any) -> Any:
+        result = await super()._perform_request(  # type: ignore[no-untyped-call]
+            verb, end_url, **kwargs
+        )
+        if isinstance(result, ClientResponse):
+            result.release()
+            raise ClientResponseError(
+                result.request_info,
+                result.history,
+                status=result.status,
+                message=f"unexpected {result.content_type} answer",
+            )
+        return result
 
 
 def _build_ssl_context() -> ssl.SSLContext:
@@ -226,7 +252,7 @@ async def async_open_freebox(
         if not token_usable:
             app_token = await _async_request_token(hass, api, base_url)
         assert app_token is not None
-        access = Access(
+        access = CheckedAccess(
             session, base_url, app_token, api.app_desc["app_id"], api.timeout
         )
     except BaseException:

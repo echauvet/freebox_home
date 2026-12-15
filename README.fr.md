@@ -266,7 +266,7 @@ appareils connectés) s'appliquent s'ils sont plus longs que l'option.
 
 <p align="center">
   <img src="docs/images/update-flow.fr.svg" width="760"
-       alt="La Freebox pousse la présence des appareils et les événements domotiques par un seul WebSocket ; le reste est demandé une requête à la fois : alarme et capteurs 10 s, état de l'alarme 30 s, état de la box et ports LAN 2 min, appels et Wi-Fi 5 min, liste des appareils 10 min, disques 30 min ; après une commande, toutes les 3 s pendant 60 s au plus">
+       alt="La Freebox pousse la présence des appareils et les événements domotiques par un seul WebSocket ; le reste est demandé une requête à la fois : alarme et capteurs 10 s, état de l'alarme 60 s, état de la box et ports LAN 2 min, appels et Wi-Fi 5 min, liste des appareils 10 min, disques 30 min ; après une commande, toutes les 3 s pendant 60 s au plus">
 </p>
 
 - Une seule session API sérialisée ; les entités n'interrogent jamais la box,
@@ -293,7 +293,7 @@ quand la radio est bloquée.
 
 <p align="center">
   <img src="docs/images/requests-per-hour.fr.svg" width="760"
-       alt="Requêtes par heure : 1 654 en 2.0.0, 604 en 3.3.2 comme depuis la 2.1.0 (64 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 120, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
+       alt="Requêtes par heure : 1 654 en 2.0.0, 544 en 3.3.3 (67 % de moins) ; liste domotique 720 à 360, détail de l'alarme 720 à 60, état de la box 120 à 60, ports LAN 60 à 30, appareils, appels, Wi-Fi et disques 34">
 </p>
 
 - **Jamais de rafale** : une requête à la fois, espacées d'au moins 0,25 s
@@ -302,8 +302,10 @@ quand la radio est bloquée.
 - **Poussé plutôt que demandé** : la présence des appareils arrive par le
   WebSocket, la liste complète n'est lue que toutes les 10 min. Le WebSocket est
   connecté en quelques secondes ; un événement refusé par la box coûte une
-  reconnexion immédiate, pas un délai croissant.
-- **Aucune requête inutile** : détail de l'alarme toutes les 30 s ; trafic des
+  reconnexion immédiate, une seule fois : les refus sont mémorisés d'un
+  redémarrage à l'autre, et redemandés seulement après une mise à jour du
+  firmware.
+- **Aucune requête inutile** : détail de l'alarme toutes les 60 s ; trafic des
   ports LAN seulement pour les capteurs activés ; les fonctions refusées par la
   box (RAID, ports LAN, appareils en mode bridge, événements domotiques) ne sont
   plus redemandées.
@@ -313,6 +315,10 @@ quand la radio est bloquée.
   60 s) : la box ne renégocie pas TLS à chaque requête.
 - **Droit manquant** : tant que le droit *home* manque, il est vérifié une fois
   par minute, pas à chaque relevé.
+- **Box qui redémarre** : la première requête sans réponse fait vérifier la box
+  aussitôt ; tant qu'elle ne répond pas, ses entités sont indisponibles et seule
+  cette vérification tourne, toutes les 30 s, jusqu'à son retour. Le WebSocket
+  n'est compté connecté qu'une fois son inscription acceptée par la box.
 
 Gardez les intervalles par défaut ou plus longs (réduire l'un d'eux est la
 première chose à annuler si la box devient instable). La domotique à 5 s au lieu
@@ -441,7 +447,7 @@ Assistant et de l'intégration, et les lignes de journal utiles.
 ## Limites connues
 
 - L'alarme Freebox n'a pas de mode « nuit ».
-- Une alarme armée ou désarmée hors de Home Assistant peut mettre jusqu'à 30 s à
+- Une alarme armée ou désarmée hors de Home Assistant peut mettre jusqu'à 60 s à
   s'afficher, sauf si l'un de ses détecteurs change entre-temps.
 - Les détecteurs de mouvement et d'ouverture sont interrogés toutes les 10 s
   s'ils ne sont pas poussés : un mouvement plus bref peut passer inaperçu (la box

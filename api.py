@@ -40,6 +40,13 @@ FREEBOX_ERRORS: tuple[type[Exception], ...] = (
     asyncio.TimeoutError,
 )
 
+# The box did not answer at all, or not with JSON (restarting...): it may be
+# down, unlike a refused request (HttpRequestError, AuthorizationError).
+CONNECTION_ERRORS: tuple[type[Exception], ...] = (
+    aiohttp.ClientError,
+    asyncio.TimeoutError,
+)
+
 # Bound on the logout sent when closing: the box may be the reason we close.
 LOGOUT_TIMEOUT = 5
 

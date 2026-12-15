@@ -51,7 +51,7 @@ from .const import (
 from .logic.utilities import is_reboot_due, is_token_refused
 from .logic.validation import FreeboxOptions, sanitize_options
 from .open_helper import AppTokenMissingError, async_open_freebox
-from .router import FreeboxConfigEntry, FreeboxRouter
+from .router import FreeboxConfigEntry, FreeboxRouter, events_store
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -305,10 +305,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> None:
-    """Forget the reboot schedule and the token (re-adding requests a fresh one)."""
+    """Forget the reboot schedule, the refused events and the token.
+
+    Re-adding the box then requests a fresh token.
+    """
     await Store(
         hass, REBOOT_STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.reboot"
     ).async_remove()
+    await events_store(hass, entry.entry_id).async_remove()
     await async_remove_token(hass, entry.data[CONF_HOST])
 
 

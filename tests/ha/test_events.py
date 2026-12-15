@@ -224,3 +224,50 @@ async def test_run_reconnects(error: Exception) -> None:
     assert sleep.await_args_list[0].args == (5,)
     on_connection.assert_called_once_with(False)
     assert not listener.connected
+
+
+async def test_refusal_reported() -> None:
+    """A refusal is reported, so the router can save it."""
+    ws = FakeWebSocket([ACCEPTED, REFUSED], hang=True)
+    listener, access, *_ = _listener(ws, session_token="token")
+    on_rejected = MagicMock()
+    listener = FreeboxEventListener(
+        MagicMock(_access=access), MagicMock(), MagicMock(), MagicMock(), on_rejected
+    )
+    assert await listener._listen_once(Backoff()) is True
+    on_rejected.assert_called_once_with()
+
+
+async def test_lan_registration_without_answer_fails() -> None:
+    """Box restarting: no answer to the LAN host events is a failed connection."""
+    ws = FakeWebSocket([CLOSE], hang=True)
+    listener, *_, on_connection = _listener(ws, session_token="token")
+    with pytest.raises(ConnectionError):
+        await listener._listen_once(Backoff())
+    assert len(ws.sent) == 1  # no home candidate offered
+    on_connection.assert_not_called()
+
+
+async def test_closed_during_registration_fails() -> None:
+    """Closed right after the LAN host answer: not reported as connected."""
+    ws = FakeWebSocket([ACCEPTED])
+    listener, *_, on_connection = _listener(ws, session_token="token")
+    with pytest.raises(ConnectionError):
+        await listener._listen_once(Backoff())
+    on_connection.assert_not_called()
+
+
+async def test_run_backs_off_after_a_failed_registration() -> None:
+    """A failed registration waits for the backoff, like a dropped connection."""
+    listener, *_ = _listener(session_token="t")
+    listen = AsyncMock(
+        side_effect=[ConnectionError("no answer"), asyncio.CancelledError]
+    )
+    sleep = AsyncMock()
+    with (
+        patch.object(listener, "_listen_once", listen),
+        patch.object(events_module.asyncio, "sleep", sleep),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await listener.run()
+    assert [call.args for call in sleep.await_args_list] == [(5,)]

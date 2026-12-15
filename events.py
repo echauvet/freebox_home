@@ -2,7 +2,9 @@
 
 LAN host events are registered together, then each home candidate alone: the box
 closes the connection on a refusal, so it reconnects at once without that event
-(dropped until reload). Other failures back off; polling stays the fallback.
+(the router saves the refusals until the next firmware). A connection where the
+LAN host registration gets no answer (box restarting) counts as failed. Other
+failures back off; polling stays the fallback.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ STABLE_CONNECTION = 60
 
 EventHandler = Callable[[str, Any], None]
 ConnectionHandler = Callable[[bool], None]
+RejectedHandler = Callable[[], None]
 
 
 class FreeboxEventListener:
@@ -49,16 +52,18 @@ class FreeboxEventListener:
         on_lan_host: EventHandler,
         on_home: EventHandler,
         on_connection: ConnectionHandler,
+        on_rejected: RejectedHandler | None = None,
     ) -> None:
-        """Set the handlers: ``(event, result)``, and connection True/False."""
+        """Set the handlers: ``(event, result)``, connection True/False, refusal."""
         self._api = api
         self._on_lan_host = on_lan_host
         self._on_home = on_home
         self._on_connection = on_connection
+        self._on_rejected = on_rejected
         self.connected = False
         # Events accepted on the current connection
         self.accepted: set[str] = set()
-        # Events explicitly refused by the box (kept until a reload)
+        # Events explicitly refused by the box (the router may restore them)
         self.rejected: set[str] = set()
         self._seen: set[tuple[str, str]] = set()
 
@@ -141,9 +146,16 @@ class FreeboxEventListener:
         return False
 
     async def _register_all(self, ws: aiohttp.ClientWebSocketResponse) -> bool:
-        """Register LAN host events, then each home candidate; False on a refusal."""
+        """Register LAN host events, then each home candidate; False on a refusal.
+
+        Raises ConnectionError when the LAN host registration gets no answer:
+        the box is restarting, or closed the connection.
+        """
         self.accepted.clear()
-        if await self._register(ws, LAN_HOST_EVENTS):
+        lan = await self._register(ws, LAN_HOST_EVENTS)
+        if lan is None:
+            raise ConnectionError("no answer to the LAN host events registration")
+        if lan:
             self.accepted.update(LAN_HOST_EVENTS)
         for event in HOME_EVENT_CANDIDATES:
             if event in self.rejected or ws.closed:
@@ -153,8 +165,12 @@ class FreeboxEventListener:
                 self.accepted.add(event)
             elif answer is False:
                 self.rejected.add(event)
+                if self._on_rejected is not None:
+                    self._on_rejected()
                 _LOGGER.debug("Reconnecting to the event WebSocket without %s", event)
                 return False
+        if ws.closed:
+            raise ConnectionError("closed during the registration")
         _LOGGER.info(
             "Freebox event WebSocket connected; pushed events: %s; refused: %s",
             ", ".join(sorted(self.accepted)) or "none",
