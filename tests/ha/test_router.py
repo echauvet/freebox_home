@@ -292,6 +292,22 @@ async def test_box_unreachable_then_back(
     mock_api.wifi.get_global_config.assert_awaited()
 
 
+async def test_firmware_update_followed(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A new firmware reaches the device and the tracker without a reload."""
+    router = init_integration.runtime_data
+    device = dr.async_get(hass).async_get(router.device_id)
+    assert device.sw_version == SYSTEM_CONFIG["firmware_version"]
+
+    mock_api.system.get_config.return_value = dict(
+        SYSTEM_CONFIG, firmware_version="4.9.1"
+    )
+    await async_poll(hass, init_integration, "system")
+    assert dr.async_get(hass).async_get(router.device_id).sw_version == "4.9.1"
+    assert router.devices[router.mac]["attrs"]["firmware_version"] == "4.9.1"
+
+
 async def test_token_revoked(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:

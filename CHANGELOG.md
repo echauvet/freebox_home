@@ -9,6 +9,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The Freebox Mini 4K (`fbxgw-r…/mini`) and Freebox One (`fbxgw-r…/one`) are
   no longer named "Freebox Revolution".
+- The box firmware version (device page, router tracker attributes) follows a
+  Freebox firmware update without restarting Home Assistant.
+- Temperature sensors keep long-term statistics (state class `measurement`).
+- A box that does not report `has_home_automation` (old firmware) now goes
+  through the permissions step of the setup, as it is treated at startup.
 
 ### Changed
 
@@ -21,6 +26,12 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   moved from `router.py` to `api.py`; duplicated entity-creation code in the
   sensor and binary sensor platforms merged; shorter comments, README and
   changelog.
+- README: the permissions table lists those of the optional entities
+  (parental control, download manager, Freebox Player control).
+
+### Removed
+
+- `validate_port`, an unused helper (the forms check the port themselves).
 
 ## [3.3.0] - 2026-12-13
 

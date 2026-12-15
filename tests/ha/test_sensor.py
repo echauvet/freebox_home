@@ -42,6 +42,9 @@ async def test_router_sensors(
         assert hass.states.get(entity_id).state == state, entity_id
     missed = hass.states.get("sensor.freebox_delta_missed_calls")
     assert missed.attributes["2023-11-14T22:13:20+00:00"] == "Alice"
+    # Temperatures keep long-term statistics
+    cpu = hass.states.get("sensor.freebox_delta_temperature_cpu_m")
+    assert cpu.attributes["state_class"] == "measurement"
 
 
 async def test_updates_published(

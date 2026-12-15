@@ -533,6 +533,15 @@ class FreeboxRouter:
         if isinstance(uptime_val := syst_datas.get("uptime_val"), int | float):
             self._uptime = (float(uptime_val), time.monotonic())
 
+        # A firmware update reboots the box: follow it without a reload.
+        firmware = as_text(syst_datas.get("firmware_version"))
+        if firmware is not None and firmware != self._sw_v:
+            self._sw_v = firmware
+            if self.device_id is not None:
+                dr.async_get(self.hass).async_update_device(
+                    self.device_id, sw_version=firmware
+                )
+
         connection_datas: Mapping[str, Any] | None = None
         try:
             connection_datas = await self._api.connection.get_status()

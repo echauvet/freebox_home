@@ -2,53 +2,12 @@
 
 from freebox_home.logic.validation import (
     validate_host,
-    validate_port,
     validate_reboot_interval,
     validate_reboot_time,
     validate_temp_refresh_duration,
     validate_temp_refresh_interval,
 )
 import pytest
-
-
-class TestValidatePort:
-    """Test suite for validate_port function."""
-
-    def test_valid_port_minimum(self):
-        """Test minimum valid port (1)."""
-        assert validate_port(1) == 1
-
-    def test_valid_port_maximum(self):
-        """Test maximum valid port (65535)."""
-        assert validate_port(65535) == 65535
-
-    def test_valid_port_middle(self):
-        """Test middle-range valid port (443)."""
-        assert validate_port(443) == 443
-
-    def test_valid_port_string(self):
-        """Test string conversion to port."""
-        assert validate_port("8080") == 8080
-
-    def test_invalid_port_zero(self):
-        """Test port 0 (invalid)."""
-        with pytest.raises(ValueError):
-            validate_port(0)
-
-    def test_invalid_port_negative(self):
-        """Test negative port (invalid)."""
-        with pytest.raises(ValueError):
-            validate_port(-1)
-
-    def test_invalid_port_too_high(self):
-        """Test port above 65535 (invalid)."""
-        with pytest.raises(ValueError):
-            validate_port(65536)
-
-    def test_invalid_port_string_non_numeric(self):
-        """Test non-numeric string port."""
-        with pytest.raises(ValueError):
-            validate_port("abc")
 
 
 class TestValidateRebootInterval:
@@ -248,18 +207,6 @@ class TestValidateHost:
 class TestEdgeCases:
     """Test suite for edge cases and boundary conditions."""
 
-    def test_port_boundary_values(self):
-        """Test all port boundary values."""
-        # Valid boundaries
-        assert validate_port(1) == 1
-        assert validate_port(65535) == 65535
-
-        # Invalid boundaries
-        with pytest.raises(ValueError):
-            validate_port(0)
-        with pytest.raises(ValueError):
-            validate_port(65536)
-
     def test_time_boundary_values(self):
         """Test all time boundary values."""
         # Valid boundaries
@@ -286,17 +233,16 @@ class TestEdgeCases:
 
     def test_type_conversion_strings(self):
         """Test automatic type conversion from strings."""
-        assert validate_port("443") == 443
         assert validate_reboot_interval("7") == 7
 
 
 class TestErrorMessages:
     """Test suite for validation error messages."""
 
-    def test_port_error_message(self):
+    def test_range_error_message(self):
         """The message names the value and its range."""
-        with pytest.raises(ValueError, match=r"(?i)port.*1-65535"):
-            validate_port(99999)
+        with pytest.raises(ValueError, match=r"must be 1-5, got 9"):
+            validate_temp_refresh_interval(9)
 
     def test_interval_error_message(self):
         """The message names the option."""

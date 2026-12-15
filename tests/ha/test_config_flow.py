@@ -112,6 +112,22 @@ async def test_user_flow_without_home_automation(
     mock_api.get_permissions.assert_not_awaited()
 
 
+async def test_user_flow_home_automation_flag_missing(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """Without the flag (old firmware) home automation is assumed, as at setup."""
+    mock_api.system.get_config.return_value = {
+        "mac": "00:00:00:00:00:01",
+        "model_info": {},
+    }
+    result = await _start_user_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REGISTRATION_NAME: "Maison"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    mock_api.get_permissions.assert_awaited()
+
+
 async def test_user_invalid_host(hass: HomeAssistant, mock_api: MagicMock) -> None:
     """A host with invalid characters is refused."""
     result = await hass.config_entries.flow.async_init(

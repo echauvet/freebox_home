@@ -119,8 +119,14 @@ Requires Home Assistant 2026.9+; `freebox-api` (1.3.1+) is installed automatical
    |---|---|
    | *Home automation and alarm* (home) | Freebox Home devices |
    | *Cameras* (camera) | Camera streams and snapshots |
-   | *Freebox settings* (settings) | Wi-Fi switch, reboot button |
+   | *Freebox settings* (settings) | Wi-Fi, reboot; optional Wi-Fi networks, port forwards, shares, screen, 4G |
    | *Calls* (calls) | Missed calls sensor, "mark calls as read" button |
+   | *Parental control* (parental)\* | Parental filter switches |
+   | *Download manager* (downloader)\* | Download sensors, mode select, `add_download` action |
+   | *Freebox Player control* (player)\* | Freebox Player media players |
+
+   \* Only for the optional entities, disabled by default. A missing permission
+   makes the command fail with a message naming it.
 
 - **Remotely**: use `api_domain` and `https_port` from
   http://mafreebox.freebox.fr/api_version (e.g. `xxxxxxxx.fbxos.fr`, `44392`).
@@ -199,7 +205,9 @@ entities is enabled (see [Box endurance](#box-endurance)). The
   unless you renamed it in Home Assistant.
 - LAN port traffic sensors are disabled by default (one request each, only while
   enabled).
-- New home devices and disk partitions appear without a reload.
+- New home devices and disk partitions appear without a reload; a Freebox
+  firmware update shows on the box's device page at the next box state poll.
+- Temperatures, fans, rates and line values keep long-term statistics.
 
 ## Options
 

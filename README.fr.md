@@ -124,8 +124,14 @@ automatiquement.
    |---|---|
    | Domotique et alarme (`home`) | Équipements Freebox Home |
    | Caméras (`camera`) | Flux et instantanés des caméras |
-   | Réglages de la Freebox (`settings`) | Interrupteur Wi-Fi, bouton de redémarrage |
+   | Réglages de la Freebox (`settings`) | Wi-Fi, redémarrage ; en option réseaux Wi-Fi, redirections de ports, partages, écran, 4G |
    | Appels (`calls`) | Appels manqués, bouton « Marquer les appels comme lus » |
+   | Contrôle parental (`parental`)\* | Interrupteurs des filtres parentaux |
+   | Gestionnaire de téléchargements (`downloader`)\* | Capteurs de téléchargement, sélection du mode, action `add_download` |
+   | Contrôle du Freebox Player (`player`)\* | Lecteurs multimédias Freebox Player |
+
+   \* Seulement pour les entités optionnelles, désactivées par défaut. Sans ce
+   droit, la commande échoue avec un message qui le nomme.
 
 - **À distance** : utilisez `api_domain` et `https_port` affichés sur
   http://mafreebox.freebox.fr/api_version (par ex. `xxxxxxxx.fbxos.fr`, `44392`).
@@ -208,7 +214,10 @@ un lien magnet.
 - Les capteurs de trafic des ports LAN sont désactivés par défaut (une requête
   chacun, seulement s'il est activé).
 - Les nouveaux équipements domotiques et partitions de disque apparaissent sans
-  rechargement.
+  rechargement ; une mise à jour du firmware de la Freebox s'affiche sur la page
+  de l'appareil au relevé suivant de l'état de la box.
+- Températures, ventilateurs, débits et valeurs de ligne gardent des
+  statistiques à long terme.
 
 ## Options
 

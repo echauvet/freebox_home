@@ -135,11 +135,6 @@ def validate_polling_interval(key: str, value: Any) -> int:
     return _validate_int_range(value, POLLING_OPTIONS[key].bounds, key)
 
 
-def validate_port(value: Any) -> int:
-    """Validate a TCP port number."""
-    return _validate_int_range(value, PORT_RANGE, "port number")
-
-
 def parse_time(value: Any) -> tuple[int, int]:
     """Return ``(hour, minute)`` of a 24-hour ``HH:MM`` (or ``HH:MM:SS``) time.
 

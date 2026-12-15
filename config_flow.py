@@ -182,7 +182,9 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                 await async_remove_token(self.hass, self._host)
             return self._show_link_form({"base": self._error_key(err)})
 
-        if (freebox_config.get("model_info") or {}).get("has_home_automation"):
+        # Missing flag (old firmware): assume home automation, as the router does.
+        model_info = freebox_config.get("model_info") or {}
+        if model_info.get("has_home_automation") is not False:
             return await self.async_step_permissions()
         return self._create_entry()
 

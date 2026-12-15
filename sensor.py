@@ -15,6 +15,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import UnitOfDataRate, UnitOfTemperature
 from homeassistant.core import HomeAssistant
@@ -87,6 +88,7 @@ async def async_setup_entry(
                 name=router.temperature_names.get(sensor_id, sensor_id),
                 native_unit_of_measurement=UnitOfTemperature.CELSIUS,
                 device_class=SensorDeviceClass.TEMPERATURE,
+                state_class=SensorStateClass.MEASUREMENT,
             ),
         )
         for sensor_id in router.sensors_temperature
