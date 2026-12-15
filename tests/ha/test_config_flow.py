@@ -129,7 +129,7 @@ async def test_user_flow_home_automation_flag_missing(
 
 
 async def test_user_invalid_host(hass: HomeAssistant, mock_api: MagicMock) -> None:
-    """A host with invalid characters is refused."""
+    """A host with invalid characters is refused; a valid one then succeeds."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -138,6 +138,15 @@ async def test_user_invalid_host(hass: HomeAssistant, mock_api: MagicMock) -> No
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_HOST: "invalid_host"}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST, CONF_PORT: PORT}
+    )
+    assert result["step_id"] == "link"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REGISTRATION_NAME: "Maison"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_user_already_configured(
@@ -256,7 +265,7 @@ async def test_permissions_missing(
 
 
 async def test_permissions_error(hass: HomeAssistant, mock_api: MagicMock) -> None:
-    """A box that stops answering at the permissions step."""
+    """A box that stops answering at the permissions step, then answers again."""
     result = await _start_user_flow(hass)
     mock_api.get_permissions.side_effect = HttpRequestError("gone")
     result = await hass.config_entries.flow.async_configure(
@@ -264,6 +273,11 @@ async def test_permissions_error(hass: HomeAssistant, mock_api: MagicMock) -> No
     )
     assert result["step_id"] == "permissions"
     assert result["errors"] == {"base": "cannot_connect"}
+
+    # The box answers again: the step is retried and the entry created
+    mock_api.get_permissions.side_effect = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_reauth(

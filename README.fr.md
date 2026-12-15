@@ -458,8 +458,7 @@ Assistant et de l'intégration, et les lignes de journal utiles.
 Signalements, traductions et code sont les bienvenus : voir
 [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais : architecture, deux suites de
 tests, vérifications, ajout d'une langue). L'intégration suit l'[échelle de
-qualité](quality_scale.yaml) de Home Assistant jusqu'au niveau platine, images
-de marque exceptées.
+qualité](quality_scale.yaml) de Home Assistant jusqu'au niveau platine.
 
 Fondée sur l'intégration Freebox du cœur de Home Assistant, étendue à Freebox
 Home. Mainteneurs : [@hacf-fr](https://github.com/hacf-fr),

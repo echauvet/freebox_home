@@ -15,10 +15,11 @@ rules:
       that protect the box (core integrations may not offer this; a custom
       integration may).
   brands:
-    status: todo
+    status: done
     comment: |
-      No brand images yet: brand/icon.png (256x256) and brand/logo.png must
-      come from the owner of the Freebox brand assets.
+      brand/icon.png and brand/logo.png, the images home-assistant/brands
+      already serves for this domain (custom integrations ship their own
+      since Home Assistant 2026.3).
   common-modules: done
   config-flow: done
   config-flow-test-coverage: done

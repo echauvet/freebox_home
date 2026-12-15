@@ -436,7 +436,7 @@ Assistant and integration versions, and the relevant log lines.
 Bug reports, translations and code are welcome: see
 [CONTRIBUTING.md](CONTRIBUTING.md) (architecture, two test suites, checks, adding
 a language). The integration follows the Home Assistant
-[quality scale](quality_scale.yaml) up to platinum, brand images excepted.
+[quality scale](quality_scale.yaml) up to platinum.
 
 Based on the Home Assistant core Freebox integration, extended with Freebox Home
 support. Maintainers: [@hacf-fr](https://github.com/hacf-fr),

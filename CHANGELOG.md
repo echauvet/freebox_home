@@ -5,6 +5,11 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Brand images (`brand/icon.png`, `brand/logo.png`): Home Assistant shows the
+  Freebox Home icon and logo; the quality scale is complete up to platinum.
+
 ## [3.3.1] - 2026-12-15
 
 ### Fixed
