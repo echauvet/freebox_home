@@ -16,9 +16,9 @@
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.3">
-    <img src="https://img.shields.io/badge/version-3.3.3-2ea44f?style=for-the-badge"
-         alt="Version 3.3.3">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.4">
+    <img src="https://img.shields.io/badge/version-3.3.4-2ea44f?style=for-the-badge"
+         alt="Version 3.3.4">
   </a>
 </p>
 
@@ -28,7 +28,11 @@
 </p>
 
 > [!TIP]
-> **New in 3.3.3:** gentler on the box (67 % fewer requests than 2.0.0, kept-alive
+> **New in 3.3.4**, for maintainers: the code is reorganised (modules that
+> talk to the box in `box/`, home automation in its own module), with no
+> change for users. See [Contributing](#contributing-credits-and-license).
+>
+> **3.3.3:** gentler on the box (67 % fewer requests than 2.0.0, kept-alive
 > connection, spaced requests), and box reboots handled cleanly: entities go
 > unavailable at once and come back as soon as the box answers.
 >
@@ -453,7 +457,20 @@ Assistant and integration versions, and the relevant log lines.
 Bug reports, translations and code are welcome: see
 [CONTRIBUTING.md](CONTRIBUTING.md) (architecture, two test suites, checks, adding
 a language). The integration follows the Home Assistant
-[quality scale](quality_scale.yaml) up to platinum.
+[quality scale](quality_scale.yaml) up to platinum, with every line of code
+tested.
+
+The code has three levels:
+
+| Folder | Contents |
+|---|---|
+| top | Setup, configuration flow, diagnostics and the platforms (sensor, cover, alarm…), which Home Assistant requires there |
+| [`box/`](box) | Everything that talks to the box: session, router, home automation, WebSocket, optional features |
+| [`logic/`](logic) | Pure decisions (intervals, node reading, io-homecontrol health…), tested without Home Assistant |
+
+Each folder's README lists its files, and the
+[Where to look](CONTRIBUTING.md#where-to-look) table goes from a task (fix an
+entity, change an interval, follow a failing request…) to the file to open.
 
 Based on the Home Assistant core Freebox integration, extended with Freebox Home
 support. Maintainers: [@hacf-fr](https://github.com/hacf-fr),

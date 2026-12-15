@@ -139,25 +139,25 @@ freebox_home/
 └── logic/     pure decisions, unit tested without Home Assistant
 ```
 
-| Module | Role | Needs HA |
-|---|---|---|
-| `entity.py` + platforms | Thin adapters from router state to HA entities | yes |
-| `diagnostics.py` | Redacted raw data for debugging | yes |
-| `box/open_helper.py` | Opens the API session without blocking the event loop; pacing and keep-alive | yes |
-| `box/api.py` | Session, token, error classes, system config | yes |
-| `box/router.py` | Per-group polling, availability, hosts, system, calls, storage, LAN ports, Wi-Fi | yes |
-| `box/home.py` | Home automation: nodes, alarm, commands, fast refresh, io-homecontrol health | yes |
-| `box/events.py` | WebSocket event listener (registration, reconnection, dispatch) | yes |
-| `box/features.py` | Optional API groups (settings, line, downloads, players) | yes |
-| `logic/validation.py` | Option keys, bounds, defaults, `sanitize_options` | no |
-| `logic/nodes.py` | Interpretation of Freebox Home node JSON (endpoints, positions, states) | no |
-| `logic/fast_refresh.py` | Stop rule of the fast polling after a command | no |
-| `logic/health.py` | io-homecontrol hang detection and when the box may be rebooted | no |
-| `logic/polling.py` | Refresh policy: pushed events, per-group intervals, WebSocket messages | no |
-| `logic/pacing.py` | Minimum gap between two HTTP requests, keep-alive duration | no |
-| `logic/pubsub.py` | Topic notifications router → entities, snapshot diff | no |
-| `logic/features.py` | Readers of the optional API groups' JSON (Freebox OS field names) | no |
-| `logic/utilities.py` | Small helpers (`safe_get`, device identifiers, reboot schedule, model names) | no |
+Each folder has its own README listing its files:
+[`box/`](box/README.md) and [`logic/`](logic/README.md).
+
+### Where to look
+
+| You want to… | Look in |
+|---|---|
+| Fix an entity (name, state, attributes) | its platform (`sensor.py`, `cover.py`, `alarm_control_panel.py`…), descriptions in `const.py` |
+| Change what a shutter, opener or alarm command sends | the platform, then `box/home.py` (`async_set_endpoint`, fast refresh) |
+| Understand how a node's JSON is read | `logic/nodes.py` |
+| Change how often something is read | `logic/polling.py` (constants), options in `logic/validation.py` |
+| Follow a request that fails or a box that stops answering | `box/router.py` (availability section), `box/open_helper.py` |
+| Change the WebSocket (pushed events) | `box/events.py`, message kinds in `logic/polling.py` |
+| Add an optional feature (new API group) | `box/features.py`, its JSON readers in `logic/features.py` |
+| io-homecontrol hangs and automatic reboots | `box/home.py` (io-homecontrol section), rules in `logic/health.py` |
+| Setup, reload, removal, scheduled reboot | `__init__.py` |
+| Configuration, options, reauthentication | `config_flow.py`, texts in `strings.json` and `translations/` |
+| Diagnostics | `diagnostics.py` |
+| Tests | `tests/` for `logic/` (`test_<module>.py`; options in `test_options.py`, translations in `test_translations.py`), `tests/ha/` for the rest (`test_<module>.py`; platforms in `test_entities.py` and `test_sensor.py`) |
 
 Modules under `box/` import the rest of the integration absolutely
 (`custom_components.freebox_home.const`): Home Assistant's ruff rules forbid

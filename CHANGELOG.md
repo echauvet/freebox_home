@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.4] - 2026-12-15
+
+A release for maintainers: the code is reorganised, with no change for users.
+
 ### Changed
 
 - Code organisation, no change in behaviour: the modules that talk to the box
@@ -13,6 +17,26 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   left the router for its own module, `box/home.py`. The router drops from
   1,085 to about 780 lines, and its two most complex functions (home node
   update, system update) are split into short steps.
+- For code that imports the integration (forks, tests, scripts):
+  - modules moved: `custom_components.freebox_home.router` becomes
+    `custom_components.freebox_home.box.router`; likewise for `api`,
+    `events`, `features` and `open_helper`;
+  - home automation is reached through `router.home`: `router.home_nodes`
+    becomes `router.home.nodes`, `router.home_granted` becomes
+    `router.home.granted`, and `present_node_ids`, `io_health`,
+    `start_fast_refresh`, `stop_fast_refresh`, `async_refresh_node` and
+    `async_set_endpoint` moved the same way;
+  - `_wake_group` and `_check_reachable` are now public, as `wake_group` and
+    `check_reachable`.
+- Easier to find your way in: the Architecture section of `CONTRIBUTING.md`
+  has a "Where to look" table (task → file), `box/` and `logic/` each have a
+  README listing their files, and the router tests are split by module
+  (`test_api.py`, `test_home.py`, `test_router.py`).
+- Easier to read: the router's methods are grouped in sections (setup,
+  background updates, availability, pushed events, polled data, snapshots,
+  actions, device), abbreviated names are spelled out, and the two longest
+  setup functions (`async_setup_entry` of the integration and of the sensors)
+  are split into named steps.
 
 ## [3.3.3] - 2026-12-15
 
@@ -315,7 +339,8 @@ rebuilt setup, recovery and options.
 ### Added
 - Initial release with documentation and translations.
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.3...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.3.4...HEAD
+[3.3.4]: https://github.com/echauvet/freebox_home/compare/v3.3.3...v3.3.4
 [3.3.3]: https://github.com/echauvet/freebox_home/compare/v3.3.2...v3.3.3
 [3.3.2]: https://github.com/echauvet/freebox_home/compare/v3.3.1...v3.3.2
 [3.3.1]: https://github.com/echauvet/freebox_home/compare/v3.3.0...v3.3.1

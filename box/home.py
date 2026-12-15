@@ -51,6 +51,30 @@ from .api import FREEBOX_ERRORS
 _LOGGER = logging.getLogger(__name__)
 
 
+class HomeRouter(Protocol):
+    """What :class:`FreeboxHome` needs from the router that owns it."""
+
+    options: FreeboxOptions
+
+    @property
+    def uptime(self) -> float | None:
+        """Seconds since the box booted, None when unknown."""
+
+    def wake_group(self, name: str) -> None:
+        """Poll a group now."""
+
+    def check_reachable(self, err: Exception) -> None:
+        """Check whether the box is down after a request without answer."""
+
+    def create_task(
+        self, coro: Coroutine[Any, Any, None], name: str
+    ) -> asyncio.Task[None]:
+        """Start a background task of the config entry."""
+
+    async def reboot(self) -> None:
+        """Reboot the box."""
+
+
 class FreeboxHome:
     """Home automation state of one Freebox, and the requests that keep it."""
 
@@ -91,14 +115,14 @@ class FreeboxHome:
         # Monotonic time of the last permission check, while 'home' is missing
         self._permissions_checked_at: float | None = None
 
-    # ----------------------------------------------------------------- polling
+    # ------------------------------------------------------------------ polling
 
-    def interval(self, events_connected: bool, default: int) -> float:
-        """Poll interval (s): relaxed while value changes are pushed."""
+    def interval(self, events_connected: bool, configured: int) -> float:
+        """Poll interval (s): the configured one, relaxed while changes are pushed."""
         return home_interval(
             (node.get("category") for node in self.nodes.values()),
             self.pushed(events_connected),
-            default,
+            configured,
         )
 
     def pushed(self, events_connected: bool) -> bool:
@@ -167,17 +191,18 @@ class FreeboxHome:
             if node_id in self._fast_refresh_tasks:
                 continue
             previous = self.nodes.get(node_id)
-            if previous is None:
-                self.nodes[node_id] = node
-            elif node.get("category") == FreeboxHomeCategory.ALARM:
+            category = node.get("category")
+            if previous is not None and category == FreeboxHomeCategory.ALARM:
                 # Keep the state read from the detail until it is fetched again.
                 self.nodes[node_id] = {**node, **previous}
-            else:
-                if node.get("category") in ALARM_CATEGORIES and node_signature(
-                    node
-                ) != node_signature(previous):
-                    alarm_sensor_changed = True
-                self.nodes[node_id] = node
+                continue
+            if (
+                previous is not None
+                and category in ALARM_CATEGORIES
+                and node_signature(node) != node_signature(previous)
+            ):
+                alarm_sensor_changed = True
+            self.nodes[node_id] = node
         self.present_node_ids = present
         return alarm_sensor_changed
 
@@ -215,7 +240,7 @@ class FreeboxHome:
             translation_placeholders={"host": self._host},
         )
 
-    # ---------------------------------------------------------- pushed events
+    # ------------------------------------------------------------ pushed events
 
     def on_events_connection(self, connected: bool) -> None:
         """WebSocket up or down: value changes are no longer known to be pushed."""
@@ -296,7 +321,7 @@ class FreeboxHome:
 
         ``initial_signature``: node state before the command (default: current).
         With ``expect_change``, an io-homecontrol node that never reacts counts
-        against :mod:`.logic.health`.
+        against the radio's health (:class:`IoHealth`).
         """
         self.stop_fast_refresh(node_id)
         if initial_signature is None:
@@ -357,7 +382,7 @@ class FreeboxHome:
             if self._fast_refresh_tasks.get(node_id) is asyncio.current_task():
                 del self._fast_refresh_tasks[node_id]
 
-    # ------------------------------------------------------- io-homecontrol
+    # ----------------------------------------------------------- io-homecontrol
 
     async def _record_io_command(self, node_id: int, reacted: bool) -> None:
         """Record the outcome of a move; act when the radio stack looks hung."""
@@ -373,9 +398,8 @@ class FreeboxHome:
         )
         if not self.io_health.hung(now):
             return
-        reboot = self._router.options.auto_reboot and may_auto_reboot(
-            self._router.uptime
-        )
+        options = self._router.options
+        reboot = options.auto_reboot and may_auto_reboot(self._router.uptime)
         ir.async_create_issue(
             self._hass,
             DOMAIN,
@@ -403,7 +427,7 @@ class FreeboxHome:
                 "Automatic reboot of Freebox %s failed: %s", self._host, error_text(err)
             )
 
-    # ----------------------------------------------------------------- actions
+    # ------------------------------------------------------------------ actions
 
     async def async_set_endpoint(
         self, node_id: int, endpoint_id: int, value: Any
@@ -414,33 +438,11 @@ class FreeboxHome:
                 node_id, endpoint_id, {"value": value}
             )
 
+    # ---------------------------------------------------------------- lifecycle
+
     def take_tasks(self) -> list[asyncio.Task[None]]:
         """Running fast refresh and event refresh tasks, forgotten (for closing)."""
         tasks = [*self._fast_refresh_tasks.values(), *self._node_event_tasks.values()]
         self._fast_refresh_tasks.clear()
         self._node_event_tasks.clear()
         return tasks
-
-
-class HomeRouter(Protocol):
-    """What :class:`FreeboxHome` needs from the router."""
-
-    options: FreeboxOptions
-
-    @property
-    def uptime(self) -> float | None:
-        """Seconds since the box booted, None when unknown."""
-
-    def wake_group(self, name: str) -> None:
-        """Poll a group now."""
-
-    def check_reachable(self, err: Exception) -> None:
-        """Check whether the box is down after a request without answer."""
-
-    def create_task(
-        self, coro: Coroutine[Any, Any, None], name: str
-    ) -> asyncio.Task[None]:
-        """Start a background task of the config entry."""
-
-    async def reboot(self) -> None:
-        """Reboot the box."""

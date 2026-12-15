@@ -80,40 +80,7 @@ async def async_setup_entry(
 ) -> None:
     """Create the sensors; new partitions, ports, BSS and nodes add theirs later."""
     router = entry.runtime_data
-    entities: list[SensorEntity] = [
-        FreeboxSensor(
-            router,
-            SensorEntityDescription(
-                key=sensor_id,
-                name=router.temperature_names.get(sensor_id, sensor_id),
-                native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-                device_class=SensorDeviceClass.TEMPERATURE,
-                state_class=SensorStateClass.MEASUREMENT,
-            ),
-        )
-        for sensor_id in router.sensors_temperature
-    ]
-    entities.extend(
-        FreeboxSensor(router, description) for description in CONNECTION_SENSORS
-    )
-    entities.extend(
-        FreeboxConnectionSensor(router, description)
-        for description in CONNECTION_INFO_SENSORS
-    )
-    entities.extend(
-        FreeboxFanSensor(router, fan_id, fan) for fan_id, fan in router.fans.items()
-    )
-    entities.extend(
-        FreeboxCallSensor(router, description) for description in CALL_SENSORS
-    )
-    # Line details of the medium in use at startup
-    entities.extend(
-        FreeboxLineSensor(router, description)
-        for description in LINE_SENSORS.get(router.features.media or "", ())
-    )
-    entities.extend(
-        FreeboxDownloadSensor(router, description) for description in DOWNLOAD_SENSORS
-    )
+    entities = _router_sensors(router)
     _LOGGER.debug("%s: %d router sensor(s)", router.name, len(entities))
     async_add_entities(entities)
 
@@ -150,6 +117,45 @@ async def async_setup_entry(
         lambda bss_id: [FreeboxBssStationsSensor(router, bss_id)],
     )
     async_add_node_entities(entry, async_add_entities, _node_entities)
+
+
+def _router_sensors(router: FreeboxRouter) -> list[SensorEntity]:
+    """Sensors known at startup: temperatures, connection, fans, calls, line."""
+    entities: list[SensorEntity] = [
+        FreeboxSensor(
+            router,
+            SensorEntityDescription(
+                key=sensor_id,
+                name=router.temperature_names.get(sensor_id, sensor_id),
+                native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+                device_class=SensorDeviceClass.TEMPERATURE,
+                state_class=SensorStateClass.MEASUREMENT,
+            ),
+        )
+        for sensor_id in router.sensors_temperature
+    ]
+    entities.extend(
+        FreeboxSensor(router, description) for description in CONNECTION_SENSORS
+    )
+    entities.extend(
+        FreeboxConnectionSensor(router, description)
+        for description in CONNECTION_INFO_SENSORS
+    )
+    entities.extend(
+        FreeboxFanSensor(router, fan_id, fan) for fan_id, fan in router.fans.items()
+    )
+    entities.extend(
+        FreeboxCallSensor(router, description) for description in CALL_SENSORS
+    )
+    # Line details of the medium in use at startup
+    entities.extend(
+        FreeboxLineSensor(router, description)
+        for description in LINE_SENSORS.get(router.features.media or "", ())
+    )
+    entities.extend(
+        FreeboxDownloadSensor(router, description) for description in DOWNLOAD_SENSORS
+    )
+    return entities
 
 
 def _partition_entities(

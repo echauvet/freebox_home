@@ -16,9 +16,9 @@
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
 <p align="center">
-  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.3">
-    <img src="https://img.shields.io/badge/version-3.3.3-2ea44f?style=for-the-badge"
-         alt="Version 3.3.3">
+  <a href="https://github.com/echauvet/freebox_home/releases/tag/v3.3.4">
+    <img src="https://img.shields.io/badge/version-3.3.4-2ea44f?style=for-the-badge"
+         alt="Version 3.3.4">
   </a>
 </p>
 
@@ -28,7 +28,12 @@
 </p>
 
 > [!TIP]
-> **Nouveautés de la 3.3.3 :** la box est davantage ménagée (67 % de requêtes
+> **Nouveautés de la 3.3.4**, pour les mainteneurs : le code est réorganisé
+> (modules qui dialoguent avec la box dans `box/`, domotique dans son propre
+> module), sans changement pour les utilisateurs. Voir
+> [Contribuer](#contribuer-crédits-et-licence).
+>
+> **3.3.3 :** la box est davantage ménagée (67 % de requêtes
 > en moins qu'en 2.0.0, connexion maintenue, requêtes espacées), et ses
 > redémarrages sont gérés proprement : les entités deviennent indisponibles
 > aussitôt et reviennent dès que la box répond.
@@ -479,7 +484,21 @@ Assistant et de l'intégration, et les lignes de journal utiles.
 Signalements, traductions et code sont les bienvenus : voir
 [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais : architecture, deux suites de
 tests, vérifications, ajout d'une langue). L'intégration suit l'[échelle de
-qualité](quality_scale.yaml) de Home Assistant jusqu'au niveau platine.
+qualité](quality_scale.yaml) de Home Assistant jusqu'au niveau platine, et
+chaque ligne de code est testée.
+
+Le code est rangé en trois niveaux :
+
+| Dossier | Contenu |
+|---|---|
+| racine | Installation, configuration, diagnostic et plateformes (capteurs, volets, alarme…), que Home Assistant exige à cet endroit |
+| [`box/`](box) | Tout ce qui dialogue avec la box : session, routeur, domotique, WebSocket, fonctions optionnelles |
+| [`logic/`](logic) | Décisions pures (intervalles, lecture des appareils, santé io-homecontrol…), testées sans Home Assistant |
+
+Le README de chaque dossier liste ses fichiers, et le tableau
+[Where to look](CONTRIBUTING.md#where-to-look) (en anglais) mène d'une tâche
+(corriger une entité, changer un intervalle, suivre une requête en échec…) au
+fichier à ouvrir.
 
 Fondée sur l'intégration Freebox du cœur de Home Assistant, étendue à Freebox
 Home. Mainteneurs : [@hacf-fr](https://github.com/hacf-fr),

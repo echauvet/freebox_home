@@ -1,8 +1,9 @@
 """Freebox router: refresh scheduling and shared state (session in :mod:`.api`).
 
 Host presence is pushed (:mod:`.events`), each data group is polled at its own
-rate (:mod:`.logic.polling`), and only changed topics are published
-(:mod:`.logic.pubsub`). One lock serialises requests: never a burst on the box.
+rate (``logic.polling``), and only changed topics are published
+(``logic.pubsub``). One lock serialises requests: never a burst on the box.
+Home automation lives in :mod:`.home`, optional API groups in :mod:`.features`.
 """
 
 from __future__ import annotations
@@ -123,7 +124,7 @@ class FreeboxRouter:
             model_info.get("has_home_automation") is not False
         )
         self.hw_version: str | None = as_text(freebox_config.get("board_name"))
-        self._sw_v: str | None = as_text(freebox_config.get("firmware_version"))
+        self._firmware: str | None = as_text(freebox_config.get("firmware_version"))
         self._attrs: dict[str, Any] = {}
 
         self.supports_hosts = True
@@ -190,7 +191,7 @@ class FreeboxRouter:
 
     # -------------------------------------------------------------------- setup
 
-    async def async_setup(self, syst_datas: Mapping[str, Any]) -> None:
+    async def async_setup(self, system_config: Mapping[str, Any]) -> None:
         """Read every data set once, before the entities are created.
 
         A failing request is logged: its entities start empty or unknown.
@@ -198,7 +199,7 @@ class FreeboxRouter:
         await self._load_rejected_events()
         async with self._api_lock:
             await self._update_device_trackers()
-            await self._update_system(syst_datas)
+            await self._update_system(system_config)
             await self._update_calls()
             await self._update_storage()
             await self._update_home()
@@ -222,16 +223,16 @@ class FreeboxRouter:
         """
         stored = await self._events_store.async_load() or {}
         rejected = stored.get("rejected")
-        if stored.get("firmware") == self._sw_v and isinstance(rejected, list):
+        if stored.get("firmware") == self._firmware and isinstance(rejected, list):
             self.events.rejected.update(str(event) for event in rejected)
 
     @callback
     def _save_rejected_events(self) -> None:
         """Save the refused events (batched; written at the latest on stop)."""
-        data = {"firmware": self._sw_v, "rejected": sorted(self.events.rejected)}
+        data = {"firmware": self._firmware, "rejected": sorted(self.events.rejected)}
         self._events_store.async_delay_save(lambda: data, EVENTS_SAVE_DELAY)
 
-    # ------------------------------------------------------ background updates
+    # ------------------------------------------------------- background updates
 
     def start_background_updates(self) -> None:
         """Start the event listener and one polling loop per data group."""
@@ -355,49 +356,7 @@ class FreeboxRouter:
         """Poll a group now (kept until its loop starts, if not running yet)."""
         self._wake.setdefault(name, asyncio.Event()).set()
 
-    # ---------------------------------------------------------------- snapshots
-    # Keys are topics; values are compared to find what changed.
-
-    def _snapshot_hosts(self) -> Snapshot:
-        snapshot: Snapshot = {
-            host_topic(mac): dict(host) for mac, host in self.devices.items()
-        }
-        snapshot[TOPIC_HOST_LIST] = frozenset(self.devices)
-        return snapshot
-
-    def _snapshot_system(self) -> Snapshot:
-        return {
-            TOPIC_SYSTEM: (
-                dict(self.sensors_temperature),
-                dict(self.sensors_connection),
-                {fan_id: fan.get("value") for fan_id, fan in self.fans.items()},
-            ),
-            host_topic(self.mac): dict(self._attrs),
-        }
-
-    def _snapshot_calls(self) -> Snapshot:
-        return {TOPIC_CALLS: list(self.call_list)}
-
-    def _snapshot_wifi(self) -> Snapshot:
-        return {TOPIC_WIFI: self.wifi_enabled}
-
-    def _snapshot_lan_ports(self) -> Snapshot:
-        return {TOPIC_LAN_PORTS: (dict(self.lan_ports), dict(self.lan_port_stats))}
-
-    def _snapshot_storage(self) -> Snapshot:
-        return {
-            TOPIC_STORAGE: (dict(self.disks), dict(self.raids)),
-            TOPIC_DISK_LIST: frozenset(
-                (disk_id, partition.get("id"))
-                for disk_id, disk in self.disks.items()
-                for partition in disk.get("partitions") or []
-            ),
-        }
-
-    @property
-    def home_pushed(self) -> bool:
-        """True while the box pushes home automation events."""
-        return self.home.pushed(self.events.connected)
+    # ------------------------------------------------------------- availability
 
     def _set_available(self, available: bool) -> None:
         """Record whether the box answers; every entity follows it."""
@@ -417,7 +376,7 @@ class FreeboxRouter:
     async def _poll_system(self) -> None:
         """System data; also tells whether the box is reachable at all."""
         try:
-            syst_datas = await async_get_system_config(self._api)
+            system_config = await async_get_system_config(self._api)
         except FreeboxAuthError as err:
             if self.available:
                 _LOGGER.error("%s: reauthentication needed", error_text(err))
@@ -429,7 +388,7 @@ class FreeboxRouter:
                 _LOGGER.warning("%s", error_text(err))
             self._set_available(False)
             return
-        await self._update_system(syst_datas)
+        await self._update_system(system_config)
         if not self.available:
             _LOGGER.info("Freebox %s reachable again", self._host)
             self._set_available(True)
@@ -438,7 +397,7 @@ class FreeboxRouter:
                 if name != "system":
                     self.wake_group(name)
 
-    # ---------------------------------------------------------- pushed events
+    # ------------------------------------------------------------ pushed events
 
     def _on_events_connection(self, connected: bool) -> None:
         """WebSocket up or down: resync (events may be missed, intervals change)."""
@@ -465,6 +424,13 @@ class FreeboxRouter:
     def _on_home_event(self, event: str, result: Any) -> None:
         """A home event: the home part refreshes what it names."""
         self.home.on_event(event, result)
+
+    @property
+    def home_pushed(self) -> bool:
+        """True while the box pushes home automation events."""
+        return self.home.pushed(self.events.connected)
+
+    # -------------------------------------------------------------- polled data
 
     async def _update_device_trackers(self) -> None:
         """Refresh LAN hosts plus a synthetic router entry.
@@ -499,30 +465,30 @@ class FreeboxRouter:
             "attrs": self._attrs,
         }
 
-    async def _update_system(self, syst_datas: Mapping[str, Any]) -> None:
+    async def _update_system(self, system_config: Mapping[str, Any]) -> None:
         """Refresh temperatures, fans, firmware, connection and router attributes."""
-        self._read_sensors(syst_datas)
-        if isinstance(uptime_val := syst_datas.get("uptime_val"), int | float):
+        self._read_sensors(system_config)
+        if isinstance(uptime_val := system_config.get("uptime_val"), int | float):
             self._uptime = (float(uptime_val), time.monotonic())
-        self._follow_firmware(as_text(syst_datas.get("firmware_version")))
-        await self._update_connection(syst_datas)
+        self._follow_firmware(as_text(system_config.get("firmware_version")))
+        await self._update_connection(system_config)
 
-    def _read_sensors(self, syst_datas: Mapping[str, Any]) -> None:
+    def _read_sensors(self, system_config: Mapping[str, Any]) -> None:
         """Temperatures and fan speeds; ids and names vary between models."""
-        for sensor in syst_datas.get("sensors") or []:
+        for sensor in system_config.get("sensors") or []:
             if "id" in sensor:
                 sensor_id = str(sensor["id"])
                 self.sensors_temperature[sensor_id] = sensor.get("value")
                 self.temperature_names[sensor_id] = str(sensor.get("name") or sensor_id)
-        for fan in syst_datas.get("fans") or []:
+        for fan in system_config.get("fans") or []:
             if "id" in fan:
                 self.fans[str(fan["id"])] = dict(fan)
 
     def _follow_firmware(self, firmware: str | None) -> None:
         """A firmware update reboots the box: follow it without a reload."""
-        if firmware is None or firmware == self._sw_v:
+        if firmware is None or firmware == self._firmware:
             return
-        self._sw_v = firmware
+        self._firmware = firmware
         if self.device_id is not None:
             dr.async_get(self.hass).async_update_device(
                 self.device_id, sw_version=firmware
@@ -532,26 +498,26 @@ class FreeboxRouter:
             self.events.rejected.clear()
             self._save_rejected_events()
 
-    async def _update_connection(self, syst_datas: Mapping[str, Any]) -> None:
+    async def _update_connection(self, system_config: Mapping[str, Any]) -> None:
         """Connection rates and state, and the router attributes built from them."""
         try:
-            connection_datas = await self._api.connection.get_status()
+            connection = await self._api.connection.get_status()
         except FREEBOX_ERRORS as err:
             _LOGGER.warning(
                 "Error fetching connection data for %s: %s", self._host, error_text(err)
             )
             return
-        if not connection_datas:
+        if not connection:
             return
-        self.features.media = connection_datas.get("media")
+        self.features.media = connection.get("media")
         for key in CONNECTION_SENSORS_KEYS:
-            self.sensors_connection[key] = connection_datas.get(key)
-        uptime = syst_datas.get("uptime_val")
+            self.sensors_connection[key] = connection.get(key)
+        uptime = system_config.get("uptime_val")
         self._attrs = {
             # None when unknown: shown as such in the user's language
-            "IPv4": connection_datas.get("ipv4"),
-            "IPv6": connection_datas.get("ipv6"),
-            "connection_type": connection_datas.get("media"),
+            "IPv4": connection.get("ipv4"),
+            "IPv6": connection.get("ipv6"),
+            "connection_type": connection.get("media"),
             # Boot time, to the minute: read a few milliseconds apart at
             # each poll, it must not look like a change.
             "uptime": (
@@ -561,8 +527,8 @@ class FreeboxRouter:
                 if isinstance(uptime, int | float)
                 else None
             ),
-            "firmware_version": self._sw_v,
-            "serial": syst_datas.get("serial"),
+            "firmware_version": self._firmware,
+            "serial": system_config.get("serial"),
         }
         if self.mac in self.devices:
             self.devices[self.mac]["attrs"] = self._attrs
@@ -682,17 +648,46 @@ class FreeboxRouter:
             return
         self.wifi_enabled = bool((config or {}).get("enabled"))
 
-    # ------------------------------------------------------------------ uptime
+    # ---------------------------------------------------------------- snapshots
+    # Keys are topics; values are compared to find what changed.
 
-    @property
-    def uptime(self) -> float | None:
-        """Seconds since the box booted, None when unknown."""
-        if self._uptime is None:
-            return None
-        uptime, read_at = self._uptime
-        return uptime + time.monotonic() - read_at
+    def _snapshot_hosts(self) -> Snapshot:
+        snapshot: Snapshot = {
+            host_topic(mac): dict(host) for mac, host in self.devices.items()
+        }
+        snapshot[TOPIC_HOST_LIST] = frozenset(self.devices)
+        return snapshot
 
-    # ----------------------------------------------------------------- actions
+    def _snapshot_system(self) -> Snapshot:
+        return {
+            TOPIC_SYSTEM: (
+                dict(self.sensors_temperature),
+                dict(self.sensors_connection),
+                {fan_id: fan.get("value") for fan_id, fan in self.fans.items()},
+            ),
+            host_topic(self.mac): dict(self._attrs),
+        }
+
+    def _snapshot_calls(self) -> Snapshot:
+        return {TOPIC_CALLS: list(self.call_list)}
+
+    def _snapshot_wifi(self) -> Snapshot:
+        return {TOPIC_WIFI: self.wifi_enabled}
+
+    def _snapshot_lan_ports(self) -> Snapshot:
+        return {TOPIC_LAN_PORTS: (dict(self.lan_ports), dict(self.lan_port_stats))}
+
+    def _snapshot_storage(self) -> Snapshot:
+        return {
+            TOPIC_STORAGE: (dict(self.disks), dict(self.raids)),
+            TOPIC_DISK_LIST: frozenset(
+                (disk_id, partition.get("id"))
+                for disk_id, disk in self.disks.items()
+                for partition in disk.get("partitions") or []
+            ),
+        }
+
+    # ------------------------------------------------------------------ actions
 
     async def reboot(self) -> None:
         """Reboot the Freebox."""
@@ -730,7 +725,15 @@ class FreeboxRouter:
         await asyncio.gather(*tasks, return_exceptions=True)
         await async_close_api(self._api)
 
-    # -------------------------------------------------------------- properties
+    # ---------------------------------------------------- device and properties
+
+    @property
+    def uptime(self) -> float | None:
+        """Seconds since the box booted, None when unknown."""
+        if self._uptime is None:
+            return None
+        uptime, read_at = self._uptime
+        return uptime + time.monotonic() - read_at
 
     def reports_device(self, device: dr.DeviceEntry) -> bool:
         """True when ``device`` is the router or still reported (else stale)."""
@@ -761,7 +764,7 @@ class FreeboxRouter:
             "model": self.model,
             "model_id": self.model_id,
             "name": self.name,
-            "sw_version": self._sw_v,
+            "sw_version": self._firmware,
             "hw_version": self.hw_version,
         }
 

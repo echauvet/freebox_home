@@ -155,6 +155,35 @@ async def async_migrate_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) ->
     return False
 
 
+def _setup_error(
+    err: BaseException, host: str, port: int
+) -> ConfigEntryAuthFailed | ConfigEntryNotReady | None:
+    """Home Assistant error for a failed connection; None: an unexpected error.
+
+    Only a missing or refused token needs the user (reauthentication); other
+    login refusals (rate limit...) and network errors are retried.
+    """
+    if isinstance(err, (AppTokenMissingError, FreeboxAuthError)) or (
+        isinstance(err, AuthorizationError) and is_token_refused(err)
+    ):
+        return ConfigEntryAuthFailed(
+            translation_domain=DOMAIN,
+            translation_key="auth_failed",
+            translation_placeholders={"host": host, "error": str(err)},
+        )
+    if isinstance(err, (InvalidTokenError, FreeboxUnreachableError, *FREEBOX_ERRORS)):
+        return ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders={
+                "host": host,
+                "port": str(port),
+                "error": str(err),
+            },
+        )
+    return None
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> bool:
     """Connect to the Freebox, run the first poll and set up the platforms."""
     host = entry.data[CONF_HOST]
@@ -171,28 +200,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
         await router.async_setup(freebox_config)
     except BaseException as err:
         await async_close_api(api)
-        # Only a missing or refused token needs the user; other login
-        # refusals (rate limit...) are retried.
-        if isinstance(err, (AppTokenMissingError, FreeboxAuthError)) or (
-            isinstance(err, AuthorizationError) and is_token_refused(err)
-        ):
-            raise ConfigEntryAuthFailed(
-                translation_domain=DOMAIN,
-                translation_key="auth_failed",
-                translation_placeholders={"host": host, "error": str(err)},
-            ) from err
-        if isinstance(
-            err, (InvalidTokenError, FreeboxUnreachableError, *FREEBOX_ERRORS)
-        ):
-            raise ConfigEntryNotReady(
-                translation_domain=DOMAIN,
-                translation_key="cannot_connect",
-                translation_placeholders={
-                    "host": host,
-                    "port": str(port),
-                    "error": str(err),
-                },
-            ) from err
+        if (setup_error := _setup_error(err, host, port)) is not None:
+            raise setup_error from err
         raise
 
     _LOGGER.info(
