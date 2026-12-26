@@ -117,7 +117,7 @@
                             "reboot_time": "Reboot time"
                         },
                         "data_description": {
-                            "auto_reboot": "Reboot the box when two io-homecontrol shutters in a row ignore a command, the radio stack being hung. Never within 6 hours of a boot. On by default.",
+                            "auto_reboot": "Reboot the box when two io-homecontrol shutters in a row, or the same one three times, ignore a command, the radio stack being hung. Never within 6 hours of a boot. On by default.",
                             "reboot_interval_days": "Days between two reboots (0-30, 0 disables; disabled by default).",
                             "reboot_time": "Local time of the reboot."
                         }
@@ -381,13 +381,17 @@
             "title": "Freebox home automation permission missing",
             "description": "The Freebox at {host} does not let Home Assistant read its home automation devices. In Freebox OS, open **Settings → Access management → Applications**, allow **Home automation and alarm** for Home Assistant: the devices appear within a minute."
         },
+        "io_homecontrol_false_position": {
+            "title": "Freebox reports false shutter positions",
+            "description": "The Freebox at {host} reports **{device}** at {position} %, a position it never moved to: the real one may differ. Its io-homecontrol stack seems confused: rebooting the box is advised (this cuts the internet, the phone and the alarm link for a few minutes). Home Assistant does not reboot it for this. This message disappears once an io-homecontrol device really moves again."
+        },
         "io_homecontrol_unresponsive": {
             "title": "Freebox io-homecontrol devices no longer respond",
-            "description": "Two io-homecontrol devices in a row (Somfy io shutters, Velux...) ignored a command sent through the Freebox at {host}, while the box itself answers. Its io-homecontrol stack seems hung: reboot the box. To have Home Assistant do it, turn on **Reboot when io-homecontrol hangs** in the integration options. This message disappears once a device reacts again."
+            "description": "Two io-homecontrol devices in a row (Somfy io shutters, Velux...), or the same one three times, ignored a command sent through the Freebox at {host}, while the box itself answers. Its io-homecontrol stack seems hung: reboot the box. To have Home Assistant do it, turn on **Reboot when io-homecontrol hangs** in the integration options. This message disappears once a device reacts again."
         },
         "io_homecontrol_rebooted": {
             "title": "Freebox rebooted: io-homecontrol was hung",
-            "description": "Two io-homecontrol devices in a row ignored a command sent through the Freebox at {host}, so Home Assistant rebooted it, as set in the integration options. Internet, phone and the alarm link come back within a few minutes. This message disappears once a device reacts again."
+            "description": "Two io-homecontrol devices in a row, or the same one three times, ignored a command sent through the Freebox at {host}, so Home Assistant rebooted it, as set in the integration options. Internet, phone and the alarm link come back within a few minutes. This message disappears once a device reacts again."
         },
         "legacy_entry": {
             "title": "Freebox entry from version 1.x",

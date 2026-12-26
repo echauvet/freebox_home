@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# Consecutive unanswered commands that mean "hung" (one may be a blocked shutter)
-IO_FAILURES_THRESHOLD = 2
+# Consecutive unanswered commands that mean "hung": from two devices, or more of
+# them from one (it may just be blocked, or a Velux refusing to open in the rain)
+IO_FAILED_DEVICES = 2
+IO_FAILURES_ONE_DEVICE = 3
 # Only failures this recent count (seconds)
 IO_FAILURE_WINDOW = 3600
 # Minimum uptime (s) before an auto reboot, so a useless reboot cannot loop
@@ -20,20 +22,26 @@ MIN_UPTIME_FOR_AUTO_REBOOT = 6 * 3600
 class IoHealth:
     """Outcome of the recent io-homecontrol commands."""
 
-    _failures: list[float] = field(default_factory=list)
+    # (time, device) of each failure
+    _failures: list[tuple[float, int]] = field(default_factory=list)
 
-    def record(self, now: float, reacted: bool) -> None:
-        """Record whether a device reacted to a command sent at about ``now``."""
+    def record(self, now: float, device: int, reacted: bool) -> None:
+        """Record whether ``device`` reacted to a command sent at about ``now``."""
         if reacted:
             self._failures.clear()
             return
-        self._failures = [t for t in self._failures if now - t < IO_FAILURE_WINDOW]
-        self._failures.append(now)
+        self._failures = [*self._recent(now), (now, device)]
+
+    def _recent(self, now: float) -> list[tuple[float, int]]:
+        return [f for f in self._failures if now - f[0] < IO_FAILURE_WINDOW]
 
     def hung(self, now: float) -> bool:
-        """True after ``IO_FAILURES_THRESHOLD`` unanswered commands in the window."""
-        recent = [t for t in self._failures if now - t < IO_FAILURE_WINDOW]
-        return len(recent) >= IO_FAILURES_THRESHOLD
+        """True when enough commands of the window got no reaction."""
+        recent = self._recent(now)
+        return (
+            len({device for _, device in recent}) >= IO_FAILED_DEVICES
+            or len(recent) >= IO_FAILURES_ONE_DEVICE
+        )
 
     def reset(self) -> None:
         """Forget the failures (after a reboot of the box)."""

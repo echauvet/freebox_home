@@ -23,6 +23,7 @@ from .box.connect import FREEBOX_ERRORS
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOMAIN
 from .logic.nodes import (
+    Reaction,
     endpoint_value,
     node_firmware,
     node_label,
@@ -113,8 +114,13 @@ class FreeboxEntity(Entity):
         await super().async_added_to_hass()
         for topic in (TOPIC_AVAILABILITY, *self._topics):
             self.async_on_remove(
-                self._router.signals.subscribe(topic, self.async_write_ha_state)
+                self._router.signals.subscribe(topic, self._async_handle_update)
             )
+
+    @callback
+    def _async_handle_update(self) -> None:
+        """One of the entity's topics was published: write the state."""
+        self.async_write_ha_state()
 
     @property
     @override
@@ -148,7 +154,7 @@ class FreeboxFeatureEntity(FreeboxEntity):
     @property
     @override
     def available(self) -> bool:
-        """Unavailable until the data is known, or when unsupported."""
+        """Unavailable until the data is known, or when refused by the box."""
         return (
             super().available
             and self._watch_key not in self._router.features.unsupported
@@ -197,8 +203,8 @@ class FreeboxHomeEntity(FreeboxEntity):
     @property
     @override
     def available(self) -> bool:
-        """Unavailable when the box is unreachable or no longer reports the node."""
-        return super().available and (
+        """Unavailable when the box or its home API fails, or drops the node."""
+        return (super().available and self._router.home.available) and (
             not self._router.home.present_node_ids
             or self._node_id in self._router.home.present_node_ids
         )
@@ -250,7 +256,7 @@ class FreeboxHomeEntity(FreeboxEntity):
         *,
         stop_when_stable: bool = True,
         is_done: Callable[[], bool] | None = None,
-        expect_change: bool = False,
+        reaction: Callable[[], Reaction | None] | None = None,
     ) -> None:
         """Send a value to an endpoint, then fast-poll the node.
 
@@ -281,7 +287,7 @@ class FreeboxHomeEntity(FreeboxEntity):
             stop_when_stable,
             is_done,
             initial_signature=before,
-            expect_change=expect_change,
+            reaction=reaction,
         )
 
     @override

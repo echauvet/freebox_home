@@ -1,8 +1,11 @@
 """Tests for logic/nodes.py: interpretation of Freebox Home node data."""
 
 from freebox_home.logic.nodes import (
+    CoverMotion,
+    Reaction,
     alarm_state,
     binary_state,
+    cover_position,
     endpoint_value,
     find_endpoint,
     find_endpoint_id,
@@ -231,3 +234,97 @@ def test_is_io_homecontrol():
     assert not is_io_homecontrol({"type": {"inherit": "node::rts"}})
     assert not is_io_homecontrol({"type": None})
     assert not is_io_homecontrol(None)
+
+
+def test_cover_position():
+    assert cover_position(SHUTTER) == 100
+    assert cover_position({**SHUTTER, "category": "pir"}) is None
+    assert cover_position({"category": "opener"}) is None
+    assert cover_position(None) is None
+
+
+def moving(position, target, now=0):
+    motion = CoverMotion(position=position)
+    motion.command(now, target)
+    return motion
+
+
+class TestCoverMotion:
+    def test_recorded_close(self):
+        """Positions of a real io shutter (2026-12-15), polled every 3 s."""
+        motion = moving(100, 0)
+        assert motion.direction == -1 and motion.reaction is Reaction.IGNORED
+        positions = [93, 81, 69, 56, 44, 32, 23, 13, 8, 4]
+        for step, position in enumerate(positions):
+            motion.update(4 + 3 * step, position)
+            assert motion.direction == -1 and not motion.settled
+        motion.update(34, 1)
+        motion.update(37, 0)
+        assert motion.direction == 0 and motion.settled
+        assert motion.reaction is Reaction.MOVED
+
+    def test_recorded_echoes_are_false_positions(self):
+        """Really closed, asked 0 after 40: 100 then 40 reported (2026-12-26)."""
+        motion = moving(0, 0)
+        motion.update(0.4, 100)
+        assert motion.echoed and motion.reaction is Reaction.FALSE_POSITION
+        motion.command(18, 0)
+        assert motion.reaction is Reaction.IGNORED  # nothing reported yet
+        motion.update(18.4, 40)
+        assert motion.echoed and motion.direction == -1
+        assert motion.reaction is Reaction.FALSE_POSITION
+
+    def test_echo_of_the_target_tells_nothing(self):
+        motion = moving(100, 0)
+        motion.update(0.3, 0)
+        assert motion.direction == -1  # may still travel
+        assert not motion.settled and motion.reaction is None
+
+    def test_real_positions_after_an_echo(self):
+        motion = moving(100, 0)
+        motion.update(0.3, 0)
+        motion.update(12, 80)  # back from the echo: not opening
+        assert motion.direction == -1 and not motion.travelled
+        motion.update(15, 69)
+        assert motion.direction == -1 and motion.reaction is Reaction.MOVED
+
+    def test_position_only_reported_at_the_end(self):
+        motion = moving(100, 40)
+        motion.update(15, 40)
+        assert (
+            motion.settled
+            and motion.direction == 0
+            and motion.reaction is Reaction.MOVED
+        )
+
+    def test_already_at_target_or_unknown_position(self):
+        assert moving(40, 41).direction == 0
+        assert moving(40, 41).reaction is None
+        assert moving(None, 100).direction == 0
+
+    def test_moved_by_a_remote(self):
+        motion = CoverMotion(position=20)
+        motion.update(5, 25)
+        assert motion.direction == 1
+        motion.update(8, 15)
+        assert motion.direction == -1 and motion.reaction is Reaction.MOVED
+        motion.finish()
+        assert motion.direction == 0
+        motion.update(100, 100)  # already at the end stop
+        assert motion.direction == 0
+
+    def test_unknown_or_same_position_changes_nothing(self):
+        motion = moving(50, 0)
+        for position in (50, None, 40):
+            motion.update(3, position)
+        assert motion.direction == -1 and not motion.travelled
+
+    def test_stop_ignores_the_last_positions(self):
+        motion = moving(100, 0)
+        motion.update(5, 80)
+        motion.stop()
+        motion.update(8, 76)
+        assert motion.direction == 0 and motion.position == 76
+        motion.command(20, 0)
+        motion.update(23, 70)
+        assert motion.direction == -1 and motion.travelled

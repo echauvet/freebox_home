@@ -5,6 +5,33 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Shutters and openers with a position (Somfy io, Velux...) are now `opening`
+  or `closing` while they move.
+- A cover moved by a remote or the Freebox app is followed as soon as a poll
+  finds it between its end stops: its position is then refreshed every few
+  seconds until it stops, as after a command from Home Assistant.
+- Repair alert when the box reports a false position for an io-homecontrol
+  cover: rebooting the box is advised, never done for this. It goes away once
+  such a cover really moves.
+
+### Fixed
+
+- Some boxes answer a command with a position the motor never had. It counted
+  as a reaction and cleared the failures that reveal a hung io-homecontrol;
+  now it counts neither as a reaction nor as a failure. Only a move at a
+  believable speed is a reaction.
+
+- Home sensors, alarm and covers no longer keep their last state when the box
+  answers but its home automation does not: they are unavailable after three
+  failed readings in a row, logged once.
+- The automatic reboot no longer acts on a single blocked shutter (a Velux
+  closed by the rain): two shutters in a row, or the same one three times, must
+  ignore an order. A box that stops answering meanwhile no longer counts.
+- An optional feature (fibre, downloads, Wi-Fi networks...) refused once by the
+  box comes back by itself instead of staying unavailable until a reload.
+
 ## [3.4.1] - 2026-12-15
 
 ### Fixed

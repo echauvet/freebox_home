@@ -391,6 +391,7 @@ class FreeboxRouter:
         if not self.available:
             _LOGGER.info("Freebox %s reachable again", self._host)
             self._set_available(True)
+            self.features.retry_unsupported()
             # Everything may have changed while the box was unreachable.
             for name in self._wake:
                 if name != "system":

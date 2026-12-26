@@ -5,7 +5,7 @@ downloads, players, phones, Wake-on-LAN and the add_download action.
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.freebox_home.api import HttpRequestError
 from custom_components.freebox_home.const import DOMAIN
@@ -256,15 +256,17 @@ async def test_player(
 async def test_unsupported_and_errors(
     hass: HomeAssistant, enabled: MockConfigEntry, mock_api: MagicMock
 ) -> None:
-    """A refused request marks the setting unsupported: never asked again."""
+    """A refused setting is unavailable, until the box accepts again."""
+    accepted = mock_api.lcd.get_configuration.side_effect
     mock_api.lcd.get_configuration.side_effect = HttpRequestError("unknown")
     await async_poll(hass, enabled, "settings")
     assert "lcd" in enabled.runtime_data.features.unsupported
     state = _state(hass, "number", f"{MAC} lcd_brightness")
     assert state.state == STATE_UNAVAILABLE
-    calls = mock_api.lcd.get_configuration.await_count
+    mock_api.lcd.get_configuration.side_effect = accepted
     await async_poll(hass, enabled, "settings")
-    assert mock_api.lcd.get_configuration.await_count == calls
+    state = _state(hass, "number", f"{MAC} lcd_brightness")
+    assert state.state != STATE_UNAVAILABLE
 
     # A transient error keeps the last values
     mock_api.fw.get_dmz_configuration.side_effect = TimeoutError
@@ -310,3 +312,25 @@ async def test_diagnostics_and_unload(
     assert set(features["watched_groups"]) == set(GROUPS)
     assert await hass.config_entries.async_unload(enabled.entry_id)
     assert enabled.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_refusals_are_retried(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """A key that worked is asked again; another one after an outage."""
+    features = init_integration.runtime_data.features
+    features.watch("dmz")
+    features.watch("lte")
+    refused = AsyncMock(side_effect=HttpRequestError("busy"))
+
+    await features._call("dmz", AsyncMock(return_value={}))
+    await features._call("dmz", refused)
+    await features._call("lte", refused)
+    assert {"dmz", "lte"} <= features.unsupported
+    assert features.watched("dmz")
+    assert not features.watched("lte")
+
+    await features._call("dmz", AsyncMock(return_value={}))
+    assert "dmz" not in features.unsupported
+    features.retry_unsupported()
+    assert features.watched("lte")

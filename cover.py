@@ -1,12 +1,14 @@
 """Freebox Home covers: shutters and openers.
 
-``shutter`` / ``opener``: position, Freebox scale inverted (0 open, 100 closed);
+``shutter`` / ``opener``: position, Freebox scale inverted (0 open, 100 closed),
+and opening / closing while it travels (:class:`.logic.nodes.CoverMotion`);
 ``basic_shutter`` (e.g. Somfy RTS): up / down / stop and a binary state.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+import time
 from typing import Any, override
 
 from homeassistant.components.cover import (
@@ -15,18 +17,19 @@ from homeassistant.components.cover import (
     CoverEntityDescription,
     CoverEntityFeature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import HOME_NODES_COVERS, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
 from .logic.nodes import (
+    CoverMotion,
     binary_state,
     find_endpoint_id,
     freebox_to_ha_position,
     ha_to_freebox_position,
-    position_reached,
 )
 
 # Requests are serialised by the router: no limit needed here.
@@ -98,11 +101,39 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
             features |= CoverEntityFeature.STOP
         self._attr_supported_features = features
 
+        self._motion = CoverMotion(position=self.current_cover_position)
+        # A command is on its way: the node is not followed yet
+        self._sending = False
+
+    @callback
+    @override
+    def _async_handle_update(self) -> None:
+        """Follow the travel from the reported position, then write the state."""
+        self._motion.update(time.monotonic(), self.current_cover_position)
+        if (
+            not self._sending
+            and self._node_id not in self._router.home.fast_refresh_node_ids
+        ):
+            self._motion.finish()
+        super()._async_handle_update()
+
     @property
     @override
     def current_cover_position(self) -> int | None:
         """Position in Home Assistant scale (0 closed, 100 open)."""
         return freebox_to_ha_position(self.endpoint_value(self._get_endpoint_id))
+
+    @property
+    @override
+    def is_opening(self) -> bool:
+        """True while travelling up."""
+        return self._motion.direction > 0
+
+    @property
+    @override
+    def is_closing(self) -> bool:
+        """True while travelling down."""
+        return self._motion.direction < 0
 
     @property
     @override
@@ -115,15 +146,26 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Move to a position (Home Assistant scale)."""
         target = int(kwargs[ATTR_POSITION])
+        if self._set_endpoint_id is not None:
+            self._motion.command(time.monotonic(), target)
+            self.async_write_ha_state()
 
         # A cover not at its target must move: if it never does, the radio
         # stack may be hung (logic/health.py).
-        await self.async_send_command(
-            self._set_endpoint_id,
-            ha_to_freebox_position(target),
-            is_done=lambda: position_reached(self.current_cover_position, target),
-            expect_change=not position_reached(self.current_cover_position, target),
-        )
+        self._sending = True
+        try:
+            await self.async_send_command(
+                self._set_endpoint_id,
+                ha_to_freebox_position(target),
+                is_done=lambda: self._motion.settled,
+                reaction=lambda: self._motion.reaction,
+            )
+        except HomeAssistantError:
+            self._motion.finish()
+            self.async_write_ha_state()
+            raise
+        finally:
+            self._sending = False
 
     @override
     async def async_open_cover(self, **kwargs: Any) -> None:
@@ -139,6 +181,8 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop moving."""
         await self.async_send_command(self._stop_endpoint_id, True)
+        self._motion.stop()
+        self.async_write_ha_state()
 
 
 class FreeboxHomeNodeBasicCover(FreeboxCoverBase):

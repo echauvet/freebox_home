@@ -65,7 +65,7 @@
 <text x="220.0" y="338.0" class="ink2" font-size="12" text-anchor="start" font-weight="600">no</text>
 <polygon points="210,348.0 205,339.0 215,339.0" class="arrow"/>
 <polygon points="210,348.0 335.0,391.0 210,434.0 85.0,391.0" class="box" stroke-width="1.5"/>
-<text x="210.0" y="387.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">Second failure in a row</text>
+<text x="210.0" y="387.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">Two shutters, or one 3×,</text>
 <text x="210.0" y="404.5" class="ink" font-size="12.5" text-anchor="middle" font-weight="normal">within an hour?</text>
 <line x1="335.0" y1="391.0" x2="450" y2="391.0" class="edge" stroke-width="1.5"/>
 <text x="392.5" y="383.0" class="ink2" font-size="12" text-anchor="middle" font-weight="600">no</text>

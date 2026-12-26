@@ -212,11 +212,11 @@ becomes unstable.
 
 <p align="center">
   <img src="docs/images/io-homecontrol-watchdog.svg" width="760"
-       alt="A shutter gets an order and does not move, twice in a row within an hour: the box is rebooted and an alert tells you; otherwise an alert advises rebooting it.">
+       alt="A shutter gets an order and does not move; if two shutters in a row, or the same one three times, fail within an hour: the box is rebooted and an alert tells you; otherwise an alert advises rebooting it.">
 </p>
 
-If two orders in a row to an io-homecontrol shutter have no effect within an
-hour, the integration reboots the box and tells you in **Settings → Repairs**.
+If two io-homecontrol shutters in a row, or the same one three times, ignore an
+order within an hour, the integration reboots the box and tells you in **Settings → Repairs**.
 With the option off, the alert only advises rebooting it.
 
 - Never twice in a row: not within 6 hours after a start.
@@ -290,6 +290,7 @@ cards:
 | **Cannot connect** | Check the host and port; from outside, remote access must be enabled in Freebox OS. Home Assistant retries on its own. |
 | **No alarm or shutters** | Tick the *Home automation and alarm* permission (an alert reminds you): they appear within a minute. |
 | **io-homecontrol shutters no longer move** | Reboot the box, or let the integration do it ([see above](#reboot-when-the-shutters-stop-responding)). |
+| **Alert: false shutter positions** | The box reports a position the shutter never moved to: reboot the box when it suits you. The integration does not do it for this. |
 | **"Migration error" after an update** | Your setup dates from 1.x: install [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) first to keep your history, or delete and add the Freebox again. |
 | **A device does not update** | On its page: ⋮ → *Download diagnostics* (your identifiers are masked), and attach them to your report. |
 | **A device was removed from the Freebox** | Delete it from its page (⋮ → *Delete*). |

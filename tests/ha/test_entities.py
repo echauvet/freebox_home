@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+import time
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from custom_components.freebox_home.api import (
     HttpRequestError,
@@ -27,11 +28,13 @@ from homeassistant.const import (
     CONF_HOST,
     CONF_PORT,
     STATE_CLOSED,
+    STATE_CLOSING,
     STATE_HOME,
     STATE_NOT_HOME,
     STATE_OFF,
     STATE_ON,
     STATE_OPEN,
+    STATE_OPENING,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
@@ -123,6 +126,44 @@ async def test_position_cover(
     mock_api.home.set_home_endpoint_value.assert_awaited_with(
         SHUTTER_ID, 3, {"value": True}
     )
+
+
+async def test_cover_motion(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Opening / closing from the command until the node is no longer followed."""
+    home = init_integration.runtime_data.home
+    signal = _node(mock_api, SHUTTER_ID)["show_endpoints"][0]
+    clock = [time.monotonic()]
+
+    async def report(freebox_position: int) -> str:
+        clock[0] += 5
+        signal["value"] = freebox_position
+        await home.async_refresh_node(SHUTTER_ID)
+        return hass.states.get("cover.cuisine").state
+
+    with patch("custom_components.freebox_home.cover.time.monotonic", lambda: clock[0]):
+        await _call(hass, "cover", "set_cover_position", "cover.cuisine", position=40)
+        assert hass.states.get("cover.cuisine").state == STATE_CLOSING
+        assert await report(50) == STATE_CLOSING
+        assert await report(60) == STATE_OPEN  # target reached
+
+        await _call(hass, "cover", "open_cover", "cover.cuisine")
+        assert await report(30) == STATE_OPENING
+        await _call(hass, "cover", "stop_cover", "cover.cuisine")
+        assert hass.states.get("cover.cuisine").state == STATE_OPEN
+        assert await report(28) == STATE_OPEN  # last position, no new travel
+
+        # Blocked halfway: over when the node is no longer followed
+        await _call(hass, "cover", "close_cover", "cover.cuisine")
+        assert await report(50) == STATE_CLOSING
+        home.stop_fast_refresh(SHUTTER_ID)
+        assert await report(51) == STATE_OPEN
+
+        mock_api.home.set_home_endpoint_value.side_effect = HttpRequestError("down")
+        with pytest.raises(HomeAssistantError):
+            await _call(hass, "cover", "open_cover", "cover.cuisine")
+        assert hass.states.get("cover.cuisine").state == STATE_OPEN
 
 
 async def test_basic_cover(

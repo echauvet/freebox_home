@@ -2,7 +2,9 @@
 
 Settings, Wi-Fi BSS, parental filters, port forwards, line, downloads, players.
 Lists are read once at startup to create the (disabled by default) entities.
-A key the API refuses is unsupported, and not asked again, until reload.
+A key the API refuses is unsupported: its entities are unavailable. It is asked
+again only if it worked before (the refusal is then temporary), or once the box
+is back after an outage (it may have been starting).
 """
 
 from __future__ import annotations
@@ -99,7 +101,9 @@ class FreeboxFeatures:
         self._wake = wake
         self._create_task = create_task
         self._watchers: Counter[str] = Counter()
+        # Keys refused by the box, and keys it answered at least once
         self.unsupported: set[str] = set()
+        self._worked: set[str] = set()
         self.tasks: set[asyncio.Task[None]] = set()
 
         self.settings: dict[str, dict[str, Any]] = {}
@@ -134,29 +138,39 @@ class FreeboxFeatures:
         return _release
 
     def watched(self, key: str) -> bool:
-        """True while an entity watches ``key`` and the box supports it."""
-        return self._watchers[key] > 0 and key not in self.unsupported
+        """True while an entity watches ``key`` and the box may answer it."""
+        return self._watchers[key] > 0 and (
+            key not in self.unsupported or key in self._worked
+        )
+
+    def retry_unsupported(self) -> None:
+        """Ask again for the refused keys, at their next update."""
+        self.unsupported.clear()
 
     @property
     def watched_groups(self) -> set[str]:
         """Groups with at least one watched key."""
         return {
             group
-            for key, count in self._watchers.items()
-            if count > 0 and key not in self.unsupported
+            for key in self._watchers
+            if self.watched(key)
             if (group := feature_group(key))
         }
 
     async def _call(self, key: str, request: Getter) -> Any:
         """Run one request; None on error, ``key`` unsupported if the API refuses."""
         try:
-            return await request()
+            result = await request()
         except HttpRequestError as err:
             if key not in self.unsupported:
                 self.unsupported.add(key)
                 _LOGGER.info("Freebox %s not available: %s", key, error_text(err))
         except FREEBOX_ERRORS as err:
             _LOGGER.debug("Error fetching Freebox %s: %s", key, error_text(err))
+        else:
+            self._worked.add(key)
+            self.unsupported.discard(key)
+            return result
         return None
 
     # ----------------------------------------------------------------- updates

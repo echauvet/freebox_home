@@ -8,6 +8,8 @@ A node has ``id``, ``label``, ``category``, ``type.inherit`` (``node::ios``...),
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any
 
 from .utilities import truncate_string
@@ -24,6 +26,9 @@ CATEGORY_TO_MODEL: dict[str, str] = {
     "rts": "RTS",
     "iohome": "IOHome",
 }
+
+# Categories of the covers with a position
+POSITION_COVER_CATEGORIES = frozenset({"shutter", "opener"})
 
 # Freebox alarm state -> Home Assistant AlarmControlPanelState value.
 # "alarm1" is the full (away) mode, "alarm2" the partial (home) mode.
@@ -141,6 +146,120 @@ def ha_to_freebox_position(position: int) -> int:
 def position_reached(current: int | None, target: int, tolerance: int = 1) -> bool:
     """True when ``current`` is within ``tolerance`` of ``target``."""
     return current is not None and abs(current - target) <= tolerance
+
+
+def cover_position(node: Node | None) -> int | None:
+    """HA position of a cover node, None for other nodes or when unknown."""
+    if not node or node.get("category") not in POSITION_COVER_CATEGORIES:
+        return None
+    endpoint_id = find_endpoint_id(node.get("show_endpoints"), "signal", "position_set")
+    return freebox_to_ha_position(endpoint_value(node, endpoint_id))
+
+
+# Fastest believable travel (points per second), with some slack (points): real
+# io-homecontrol shutters were seen at 4 points per second. Faster is an echo:
+# some boxes answer a command with a position the motor never had.
+MAX_TRAVEL_SPEED = 10
+TRAVEL_SLACK = 5
+
+
+class Reaction(Enum):
+    """How a device answered a command to move."""
+
+    MOVED = "moved"
+    IGNORED = "ignored"  # nothing changed
+    # Only echoes, away from the target: a shutter was seen closed, as asked,
+    # while the box kept reporting the 40 % of an earlier command.
+    FALSE_POSITION = "false_position"
+
+
+@dataclass
+class CoverMotion:
+    """Travel of a cover, from its commands and the positions it reports.
+
+    Positions in Home Assistant scale (0 closed, 100 open); ``now`` is a
+    monotonic time in seconds. The caller ends the travel (:meth:`finish`) when
+    it stops following the node: a still cover reports nothing.
+    """
+
+    position: int | None = None
+    direction: int = 0  # 1 opening, -1 closing, 0 still
+    target: int | None = None
+    travelled: bool = False  # moved for real since the command
+    echoed: bool = False  # the position is an echo, not a measure
+    misled: bool = False  # an echo was reported since the command
+    _halted: bool = field(default=False, repr=False)
+    _changed_at: float | None = field(default=None, repr=False)
+
+    def command(self, now: float, target: int) -> None:
+        """A move to ``target`` is requested."""
+        self.finish()
+        self.target = target
+        self.travelled = False
+        self.misled = False
+        self._changed_at = now
+        if self.position is not None and not position_reached(self.position, target):
+            self.direction = 1 if target > self.position else -1
+
+    def stop(self) -> None:
+        """A stop is requested: the last positions reported are no new travel."""
+        self.finish()
+        self._halted = True
+
+    def finish(self) -> None:
+        """The travel is over."""
+        self.direction = 0
+        self.target = None
+        self.echoed = False
+        self._halted = False
+
+    def update(self, now: float, position: int | None) -> None:
+        """Record the position the node reports."""
+        previous, self.position = self.position, position
+        if position is None or previous is None or position == previous:
+            return
+        elapsed = None if self._changed_at is None else now - self._changed_at
+        self._changed_at = now
+        after_echo = self.echoed
+        self.echoed = (
+            elapsed is not None
+            and abs(position - previous) > MAX_TRAVEL_SPEED * elapsed + TRAVEL_SLACK
+        )
+        self.misled = self.misled or self.echoed
+        # A change from or to an echo tells nothing about the motor.
+        if self.echoed or after_echo or self._halted:
+            return
+        self.travelled = True
+        self.direction = 1 if position > previous else -1
+        end = 100 if self.direction > 0 else 0
+        if position == end or self.settled:
+            self.direction = 0
+
+    @property
+    def settled(self) -> bool:
+        """True once at the target, for real as far as can be told."""
+        return (
+            self.target is not None
+            and not self.echoed
+            and position_reached(self.position, self.target)
+        )
+
+    @property
+    def reaction(self) -> Reaction | None:
+        """How the device answered the command; None when it cannot be told.
+
+        No position, or at the target without travel: already there, or an echo of the target,
+        which a motor may still have followed.
+        """
+        if self.travelled:
+            return Reaction.MOVED
+        if (
+            self.target is None
+            or self.position is None
+            or position_reached(self.position, self.target)
+        ):
+            return None
+        return Reaction.FALSE_POSITION if self.misled else Reaction.IGNORED
 
 
 # ----------------------------------------------------------------- sensors

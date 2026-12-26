@@ -59,6 +59,10 @@ UNREACHABLE_INTERVAL = 30
 # While the 'home' permission is missing, how often to check it again (s)
 PERMISSIONS_RECHECK_INTERVAL = 60
 
+# Failed readings of the home nodes in a row after which they are unavailable:
+# one refusal must not make every sensor blink, nor a dead API freeze them.
+HOME_FAILURES_UNAVAILABLE = 3
+
 # Node categories whose events must be seen quickly
 ALARM_CATEGORIES = frozenset({"alarm", "pir", "dws", "kfb"})
 

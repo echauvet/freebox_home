@@ -117,7 +117,7 @@
                             "reboot_time": "Heure du redémarrage"
                         },
                         "data_description": {
-                            "auto_reboot": "Redémarre la box quand deux volets io-homecontrol de suite ignorent une commande, la pile radio étant bloquée. Jamais dans les 6 heures suivant un démarrage. Activé par défaut.",
+                            "auto_reboot": "Redémarre la box quand deux volets io-homecontrol de suite, ou trois fois le même, ignorent une commande, la pile radio étant bloquée. Jamais dans les 6 heures suivant un démarrage. Activé par défaut.",
                             "reboot_interval_days": "Jours entre deux redémarrages (0-30, 0 désactive ; désactivé par défaut).",
                             "reboot_time": "Heure locale du redémarrage."
                         }
@@ -381,13 +381,17 @@
             "title": "Permission domotique Freebox manquante",
             "description": "La Freebox {host} n'autorise pas Home Assistant à lire ses appareils domotiques. Dans Freebox OS, ouvrez **Paramètres → Gestion des accès → Applications**, autorisez **Domotique et alarme** pour Home Assistant : les appareils apparaissent dans la minute."
         },
+        "io_homecontrol_false_position": {
+            "title": "La Freebox indique de fausses positions de volets",
+            "description": "La Freebox {host} indique **{device}** à {position} %, une position que l'appareil n'a pas rejointe : la vraie peut être différente. Sa pile io-homecontrol semble perturbée : il est conseillé de redémarrer la box (cela coupe internet, le téléphone et le lien avec l'alarme quelques minutes). Home Assistant ne la redémarre pas pour cela. Ce message disparaît dès qu'un appareil io-homecontrol bouge vraiment de nouveau."
+        },
         "io_homecontrol_unresponsive": {
             "title": "Les appareils io-homecontrol de la Freebox ne répondent plus",
-            "description": "Deux appareils io-homecontrol de suite (volets Somfy io, Velux…) ont ignoré une commande envoyée par la Freebox {host}, alors que la box elle-même répond. Sa pile io-homecontrol semble bloquée : redémarrez la box. Pour que Home Assistant le fasse, activez **Redémarrer si io-homecontrol est bloqué** dans les options de l'intégration. Ce message disparaît dès qu'un appareil réagit de nouveau."
+            "description": "Deux appareils io-homecontrol de suite (volets Somfy io, Velux…), ou trois fois le même, ont ignoré une commande envoyée par la Freebox {host}, alors que la box elle-même répond. Sa pile io-homecontrol semble bloquée : redémarrez la box. Pour que Home Assistant le fasse, activez **Redémarrer si io-homecontrol est bloqué** dans les options de l'intégration. Ce message disparaît dès qu'un appareil réagit de nouveau."
         },
         "io_homecontrol_rebooted": {
             "title": "Freebox redémarrée : io-homecontrol était bloqué",
-            "description": "Deux appareils io-homecontrol de suite ont ignoré une commande envoyée par la Freebox {host} : Home Assistant l'a redémarrée, comme prévu dans les options de l'intégration. Internet, le téléphone et le lien avec l'alarme reviennent en quelques minutes. Ce message disparaît dès qu'un appareil réagit de nouveau."
+            "description": "Deux appareils io-homecontrol de suite, ou trois fois le même, ont ignoré une commande envoyée par la Freebox {host} : Home Assistant l'a redémarrée, comme prévu dans les options de l'intégration. Internet, le téléphone et le lien avec l'alarme reviennent en quelques minutes. Ce message disparaît dès qu'un appareil réagit de nouveau."
         },
         "legacy_entry": {
             "title": "Entrée Freebox de la version 1.x",

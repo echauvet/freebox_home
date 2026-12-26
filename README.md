@@ -218,11 +218,11 @@ la box devient instable.
 
 <p align="center">
   <img src="docs/images/io-homecontrol-watchdog.fr.svg" width="760"
-       alt="Un volet reçoit un ordre et ne bouge pas, deux fois de suite en moins d'une heure : la box est redémarrée et une alerte prévient ; sinon une alerte conseille de la redémarrer.">
+       alt="Un volet reçoit un ordre et ne bouge pas ; si deux volets de suite, ou trois fois le même, échouent en moins d'une heure : la box est redémarrée et une alerte prévient ; sinon une alerte conseille de la redémarrer.">
 </p>
 
-Si deux ordres de suite à un volet io-homecontrol restent sans effet en moins
-d'une heure, l'intégration redémarre la box et vous prévient dans **Paramètres →
+Si deux volets io-homecontrol de suite, ou trois fois le même, ignorent un ordre
+en moins d'une heure, l'intégration redémarre la box et vous prévient dans **Paramètres →
 Réparations**. Option désactivée : l'alerte vous conseille seulement de la
 redémarrer.
 
@@ -297,6 +297,7 @@ cards:
 | **Connexion impossible** | Vérifiez l'hôte et le port ; depuis l'extérieur, l'accès à distance doit être activé dans Freebox OS. Home Assistant réessaie tout seul. |
 | **Pas d'alarme ni de volets** | Cochez le droit *Domotique et alarme* (une alerte vous le rappelle) : ils apparaissent en moins d'une minute. |
 | **Les volets io-homecontrol ne bougent plus** | Redémarrez la box, ou laissez l'intégration le faire ([voir plus haut](#redémarrage-quand-les-volets-ne-répondent-plus)). |
+| **Alerte : fausses positions de volets** | La box indique une position que le volet n'a pas rejointe : redémarrez-la quand cela vous arrange. L'intégration ne le fait pas pour cela. |
 | **« Erreur de migration » après une mise à jour** | Votre installation date de la 1.x : installez d'abord la [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) pour garder votre historique, ou supprimez puis rajoutez la Freebox. |
 | **Un appareil ne se met pas à jour** | Sur sa page : ⋮ → *Télécharger les diagnostics* (vos identifiants y sont masqués), et joignez-les à votre signalement. |
 | **Un appareil a été retiré de la Freebox** | Supprimez-le depuis sa page (⋮ → *Supprimer*). |
