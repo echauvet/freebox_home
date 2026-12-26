@@ -132,7 +132,7 @@ for a new authorization.
 | Alarm | The Freebox alarm: away, home, disarmed; optional code |
 | Sensors | Temperatures, fans, connection and speeds, missed calls, disk space, batteries, last keyfob button; ADSL/VDSL or fibre line\*, downloads\* |
 | Detectors | Motion, door or window open, tampering, network cables plugged in, failing disks |
-| Shutters | io-homecontrol shutters with position, RTS shutters (up, down, stop) |
+| Shutters | io-homecontrol shutters with position, shown opening or closing even when moved by the remote or the Freebox app; RTS shutters (up, down, stop) |
 | Cameras | Live video and snapshots |
 | Presence | The devices connected to your Freebox |
 | Buttons | Reboot the Freebox, mark calls as read; ring the phones\*, WPS\*, wake a device\* |
@@ -203,7 +203,9 @@ integration asks as little as possible:
 - one question at a time, each at its own pace;
 - nothing is asked for disabled entities or features the box does not have;
 - when the box restarts, its entities go unavailable, then come back as soon
-  as it answers.
+  as it answers;
+- if only the home automation part stops answering, only its entities go
+  unavailable.
 
 Keep the default paces: shortening one is the first thing to undo if the box
 becomes unstable.
@@ -216,8 +218,9 @@ becomes unstable.
 </p>
 
 If two io-homecontrol shutters in a row, or the same one three times, ignore an
-order within an hour, the integration reboots the box and tells you in **Settings → Repairs**.
-With the option off, the alert only advises rebooting it.
+order within an hour, the integration reboots the box and tells you in
+**Settings → Repairs**. With the option off, the alert only advises rebooting
+it.
 
 - Never twice in a row: not within 6 hours after a start.
 - The alert goes away as soon as a shutter reacts again.

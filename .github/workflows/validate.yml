@@ -41,9 +41,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+      # habluetooth: the version Home Assistant 2026.12.2 pins; pip would take
+      # the latest one, which breaks the test fixtures
       - run: >-
           pip install pytest-homeassistant-custom-component==0.13.375
-          pytest-timeout PyTurboJPEG
+          pytest-timeout PyTurboJPEG habluetooth==7.2.1
       # Both suites; fails below 100 % (Home Assistant requires 95 %)
       - run: tests/coverage.sh --timeout 60
 

@@ -133,7 +133,7 @@ redemande pas d'autorisation.
 | Alarme | L'alarme Freebox : absent, présent, désarmé ; code facultatif |
 | Capteurs | Températures, ventilateurs, connexion et débits, appels manqués, espace disque, piles, dernière touche des télécommandes ; ligne ADSL/VDSL ou fibre\*, téléchargements\* |
 | Détecteurs | Mouvement, porte ou fenêtre ouverte, sabotage, câbles réseau branchés, disques en défaut |
-| Volets | Volets io-homecontrol avec position, volets RTS (monter, descendre, stop) |
+| Volets | Volets io-homecontrol avec position, affichés en ouverture ou en fermeture même s'ils sont actionnés par la télécommande ou l'application Freebox ; volets RTS (monter, descendre, stop) |
 | Caméras | Vidéo en direct et images |
 | Présence | Les appareils connectés à votre Freebox |
 | Boutons | Redémarrer la Freebox, marquer les appels comme lus ; faire sonner les téléphones\*, WPS\*, réveiller un appareil\* |
@@ -209,7 +209,9 @@ répond toujours. L'intégration la sollicite donc le moins possible :
 - rien n'est demandé pour les entités désactivées ou les fonctions que la box
   n'a pas ;
 - quand la box redémarre, ses entités passent en indisponible, puis reviennent
-  dès qu'elle répond.
+  dès qu'elle répond ;
+- si seule la partie domotique ne répond plus, seules ses entités passent en
+  indisponible.
 
 Gardez les rythmes par défaut : en réduire un est la première chose à annuler si
 la box devient instable.
@@ -222,9 +224,9 @@ la box devient instable.
 </p>
 
 Si deux volets io-homecontrol de suite, ou trois fois le même, ignorent un ordre
-en moins d'une heure, l'intégration redémarre la box et vous prévient dans **Paramètres →
-Réparations**. Option désactivée : l'alerte vous conseille seulement de la
-redémarrer.
+en moins d'une heure, l'intégration redémarre la box et vous prévient dans
+**Paramètres → Réparations**. Option désactivée : l'alerte vous conseille
+seulement de la redémarrer.
 
 - Jamais deux fois de suite : pas dans les 6 heures qui suivent un démarrage.
 - L'alerte disparaît dès qu'un volet réagit de nouveau.

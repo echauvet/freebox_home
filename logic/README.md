@@ -8,7 +8,7 @@ without Home Assistant, in under a second).
 |---|---|
 | [`polling.py`](polling.py) | What is pushed and what is polled, every interval, WebSocket message kinds |
 | [`pacing.py`](pacing.py) | Gap between two requests, keep-alive duration |
-| [`nodes.py`](nodes.py) | Reading Freebox Home node JSON: endpoints, positions, states, labels |
+| [`nodes.py`](nodes.py) | Reading Freebox Home node JSON: endpoints, positions, states, labels; whether a cover is moving, and false positions |
 | [`fast_refresh.py`](fast_refresh.py) | When to stop following a device after a command |
 | [`health.py`](health.py) | When io-homecontrol looks hung, and whether the box may be rebooted |
 | [`features.py`](features.py) | Reading the optional API groups' JSON |
