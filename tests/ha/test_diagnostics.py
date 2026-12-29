@@ -30,7 +30,10 @@ async def test_entry_diagnostics(
     assert router["io_homecontrol_hung"] is False
     assert router["events"]["connected"] is False
     camera = next(node for node in data["home_nodes"] if node["id"] == CAMERA_ID)
-    assert camera["props"] == {"Ip": REDACTED, "Login": REDACTED, "Pass": REDACTED}
+    assert set(camera["props"]) == {"Ip", "Login", "Pass", "Stream"}
+    assert set(camera["props"].values()) == {REDACTED}
+    for secret in ("p%40ss", "9876", "447599f5cab8", "e515a55b"):
+        assert secret not in str(data)
     assert data["lan_ports"][0]["mac_list"] == REDACTED
     assert "Téléphone" not in str(data)
 
@@ -45,3 +48,4 @@ async def test_device_diagnostics(
     data = await async_get_device_diagnostics(hass, init_integration, device)
     assert data["device_identifiers"] == [ALARM_ID]
     assert data["home_nodes"][0]["label"] == "Alarme"
+    assert "9876" not in str(data)  # the alarm code

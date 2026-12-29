@@ -27,6 +27,9 @@ CATEGORY_TO_MODEL: dict[str, str] = {
     "iohome": "IOHome",
 }
 
+# Endpoints whose value is a secret (the alarm code): never logged nor exported
+SECRET_ENDPOINTS = frozenset({"pin"})
+
 # Categories of the covers with a position
 POSITION_COVER_CATEGORIES = frozenset({"shutter", "opener"})
 
@@ -96,6 +99,15 @@ def node_signature(node: Node | None) -> tuple[Any, ...]:
         (ep.get("id"), repr(ep.get("value")), repr((ep.get("history") or [None])[-1]))
         for ep in node.get("show_endpoints") or []
     )
+
+
+def signal_values(node: Node | None) -> dict[str, Any]:
+    """Values reported by a node, by endpoint name, without secrets (for logs)."""
+    return {
+        str(ep.get("name")): ep.get("value")
+        for ep in (node or {}).get("show_endpoints") or []
+        if ep.get("ep_type") == "signal" and ep.get("name") not in SECRET_ENDPOINTS
+    }
 
 
 def is_io_homecontrol(node: Node | None) -> bool:

@@ -222,7 +222,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> b
         entry.async_on_unload(
             hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_close)
         )
-        entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     except BaseException:
         try:
             await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -298,11 +297,6 @@ async def _async_setup_scheduled_reboot(
         minute,
         last_reboot,
     )
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> None:
-    """Reload the entry when its options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: FreeboxConfigEntry) -> bool:

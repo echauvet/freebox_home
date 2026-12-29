@@ -169,6 +169,12 @@ async def test_buttons(
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_fxs"))
         await hass.async_block_till_done()
 
+    # Closed while the phones ring: they are stopped first
+    mock_api.phone.stop_dect_page.reset_mock()
+    await enabled.runtime_data.features.async_ring(dect=True)
+    await hass.config_entries.async_reload(enabled.entry_id)
+    mock_api.phone.stop_dect_page.assert_awaited_once()
+
     mock_api.lan.wake_lan_host.side_effect = HttpRequestError("refused")
     with pytest.raises(HomeAssistantError):
         await _call(
@@ -252,6 +258,15 @@ async def test_player(
     await async_poll(hass, enabled, "players")
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
 
+    # Missing from one list, then back
+    mock_api.player.get_players.return_value = []
+    await async_poll(hass, enabled, "players")
+    assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    player_api.get_player_status.side_effect = None
+    player_api.get_players.return_value = [{"id": PLAYER_ID, "reachable": True}]
+    await async_poll(hass, enabled, "players")
+    assert hass.states.get(entity_id).state == STATE_OFF
+
 
 async def test_unsupported_and_errors(
     hass: HomeAssistant, enabled: MockConfigEntry, mock_api: MagicMock
@@ -267,6 +282,17 @@ async def test_unsupported_and_errors(
     await async_poll(hass, enabled, "settings")
     state = _state(hass, "number", f"{MAC} lcd_brightness")
     assert state.state != STATE_UNAVAILABLE
+
+    # Refused, then the box restarts: available again although nothing changed
+    mock_api.lcd.get_configuration.side_effect = HttpRequestError("busy")
+    await async_poll(hass, enabled, "settings")
+    mock_api.system.get_config.side_effect = TimeoutError
+    await async_poll(hass, enabled, "system")
+    mock_api.lcd.get_configuration.side_effect = accepted
+    mock_api.system.get_config.side_effect = None
+    await async_poll(hass, enabled, "system")
+    await async_poll(hass, enabled, "settings")
+    assert _state(hass, "number", f"{MAC} lcd_brightness").state == "80.0"
 
     # A transient error keeps the last values
     mock_api.fw.get_dmz_configuration.side_effect = TimeoutError

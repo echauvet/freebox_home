@@ -152,6 +152,8 @@ class FreeboxRouter:
         self._background_tasks: list[asyncio.Task[None]] = []
         self._wake: dict[str, asyncio.Event] = {}
         self._failing_groups: set[str] = set()
+        # Hosts of the last list; pushed ones may never be in it (guest Wi-Fi)
+        self._listed_hosts: set[str] = set()
         # Monotonic time of the last pushed event, by LAN host
         self._host_event_at: dict[str, float] = {}
         self.events = FreeboxEventListener(
@@ -390,8 +392,9 @@ class FreeboxRouter:
         await self._update_system(system_config)
         if not self.available:
             _LOGGER.info("Freebox %s reachable again", self._host)
-            self._set_available(True)
+            # First: entities read it when the return of the box is published
             self.features.retry_unsupported()
+            self._set_available(True)
             # Everything may have changed while the box was unreachable.
             for name in self._wake:
                 if name != "system":
@@ -450,11 +453,21 @@ class FreeboxRouter:
                 )
                 self.check_reachable(err)
 
+        listed: set[str] = set()
         for host in hosts:
             mac = safe_get(host, "l2ident", "id")
+            if not mac:
+                continue
+            listed.add(mac)
             # A host pushed while the list was being fetched is fresher than it.
-            if mac and self._host_event_at.get(mac, 0) <= requested:
+            if self._host_event_at.get(mac, 0) <= requested:
                 self.devices[mac] = host
+        if listed:  # nothing listed: request failed or bridge mode
+            # Forgotten by the box: no longer connected, its device can be deleted
+            for mac in self._listed_hosts - listed:
+                if self._host_event_at.get(mac, 0) <= requested:
+                    self.devices.pop(mac, None)
+            self._listed_hosts = listed
 
         self.devices[self.mac] = {
             "primary_name": self.name,

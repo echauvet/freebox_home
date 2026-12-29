@@ -18,7 +18,6 @@ from homeassistant.components.cover import (
     CoverEntityFeature,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .box.router import FreeboxConfigEntry, FreeboxRouter
@@ -102,8 +101,8 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
         self._attr_supported_features = features
 
         self._motion = CoverMotion(position=self.current_cover_position)
-        # A command is on its way: the node is not followed yet
-        self._sending = False
+        # Last command on its way: the node is not followed yet
+        self._sending: object | None = None
 
     @callback
     @override
@@ -111,7 +110,7 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
         """Follow the travel from the reported position, then write the state."""
         self._motion.update(time.monotonic(), self.current_cover_position)
         if (
-            not self._sending
+            self._sending is None
             and self._node_id not in self._router.home.fast_refresh_node_ids
         ):
             self._motion.finish()
@@ -152,7 +151,7 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
 
         # A cover not at its target must move: if it never does, the radio
         # stack may be hung (logic/health.py).
-        self._sending = True
+        self._sending = command = object()
         try:
             await self.async_send_command(
                 self._set_endpoint_id,
@@ -160,12 +159,14 @@ class FreeboxHomeNodeCover(FreeboxCoverBase):
                 is_done=lambda: self._motion.settled,
                 reaction=lambda: self._motion.reaction,
             )
-        except HomeAssistantError:
-            self._motion.finish()
-            self.async_write_ha_state()
+        except BaseException:  # refused, or cancelled (a script that restarts)
+            if self._sending is command:  # else a newer command is on its way
+                self._motion.finish()
+                self.async_write_ha_state()
             raise
         finally:
-            self._sending = False
+            if self._sending is command:
+                self._sending = None
 
     @override
     async def async_open_cover(self, **kwargs: Any) -> None:

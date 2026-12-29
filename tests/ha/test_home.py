@@ -76,6 +76,8 @@ async def test_home_permission_issue(
         PERMISSIONS_RECHECK_INTERVAL
     )
     await async_poll(hass, config_entry, "home")
+    # The answer given when the session was opened would never change
+    mock_api.get_permissions.assert_awaited_once_with(refresh=True)
     assert issues.async_get_issue(DOMAIN, issue_id) is None
     assert hass.states.get("cover.cuisine") is not None
 
@@ -186,6 +188,32 @@ async def test_nodes_appear_disappear_renamed(
     mock_api.nodes.remove(shutter)
     await async_poll(hass, init_integration, "home")
     assert hass.states.get("cover.cuisine").state == STATE_UNAVAILABLE
+
+    mock_api.nodes.clear()  # an empty list: every node is gone
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get("binary_sensor.detecteur").state == STATE_UNAVAILABLE
+
+
+async def test_pushed_outside_move_followed(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A pushed move is followed too: the list is then read every 5 min only."""
+    router = init_integration.runtime_data
+    router.events.connected = True
+    signal = _node(mock_api, SHUTTER_ID)["show_endpoints"][0]
+    signal["value"] = 60
+    router._on_home_event(HOME_VALUE_EVENT, {"node_id": SHUTTER_ID, "value": 60})
+    await hass.async_block_till_done()
+    assert router.home.fast_refresh_node_ids == [SHUTTER_ID]
+    assert hass.states.get("cover.cuisine").state == "closing"
+
+    # The next event does not restart it
+    task = router.home._fast_refresh_tasks[SHUTTER_ID]
+    signal["value"] = 80
+    router._on_home_event(HOME_VALUE_EVENT, {"node_id": SHUTTER_ID, "value": 80})
+    await hass.async_block_till_done()
+    assert router.home._fast_refresh_tasks[SHUTTER_ID] is task
+    assert hass.states.get("cover.cuisine").state == "closing"
 
 
 async def test_fast_refresh(
@@ -341,6 +369,31 @@ async def test_io_homecontrol_reboot_failure(
     await router.home._record_io_command(SHUTTER_ID, False)
     await router.home._record_io_command(OPENER_ID, False)
     assert "Automatic reboot of Freebox" in caplog.text
+    issues = ir.async_get(hass)
+    issue_id = f"io_homecontrol_{init_integration.entry_id}"
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_key == "io_homecontrol_unresponsive"
+
+    # No answer: it is probably rebooting
+    mock_api.system.reboot.side_effect = TimeoutError
+    await router.home._record_io_command(SHUTTER_ID, False)
+    await router.home._record_io_command(OPENER_ID, False)
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_key == "io_homecontrol_rebooted"
+
+
+async def test_alarm_code_not_logged(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Users attach their debug log to issues: no secret in it."""
+    router = init_integration.runtime_data
+    router.options = replace(router.options, temp_refresh_duration=0)
+    with patch("custom_components.freebox_home.box.home.asyncio.sleep", AsyncMock()):
+        await router.home._fast_refresh_loop(ALARM_ID, True, None, ())
+    assert "'state': 'idle'" in caplog.text
+    assert "9876" not in caplog.text
 
 
 @pytest.mark.parametrize(

@@ -106,7 +106,7 @@ class FreeboxPlayer(FreeboxFeatureEntity, MediaPlayerEntity):
 
     @override
     def _has_data(self) -> bool:
-        return self._player.get("reachable") is not False
+        return bool(self._player) and self._player.get("reachable") is not False
 
     @property
     @override

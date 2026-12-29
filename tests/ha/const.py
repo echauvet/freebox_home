@@ -147,8 +147,11 @@ HOME_NODES: list[dict[str, Any]] = [
             endpoint(3, "alarm2", "slot"),
             endpoint(4, "off", "slot"),
             endpoint(5, "state", "signal", "idle"),
+            endpoint(6, "pin", "signal", "9876"),
         ],
         FwVersion=11,
+        Challenge="447599f5cab8",
+        ItemId="e515a55b",
     ),
     node(
         PIR_ID,
@@ -210,6 +213,7 @@ HOME_NODES: list[dict[str, Any]] = [
         Ip="192.168.1.20",
         Login="freebox",
         Pass="p@ss word",
+        Stream="http://freebox:p%40ss%20word@192.168.1.20/img/stream.m3u8",
     ),
     node(
         PLUG_ID,

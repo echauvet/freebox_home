@@ -49,7 +49,15 @@ async def read_answer(response: ClientResponse) -> dict[str, Any]:
                 status=response.status,
                 message=f"unexpected {response.content_type} answer",
             )
-        answer = await response.json()
+        try:
+            answer = await response.json()
+        except ValueError as err:  # truncated by a restart
+            raise ClientResponseError(
+                response.request_info,
+                response.history,
+                status=response.status,
+                message="malformed JSON answer",
+            ) from err
     if not isinstance(answer, dict):
         raise ClientResponseError(
             response.request_info,
@@ -116,6 +124,20 @@ class Access:
         permissions = result.get("permissions")
         self.permissions = dict(permissions) if isinstance(permissions, dict) else {}
         _LOGGER.debug("Freebox session opened, permissions: %s", self.permissions)
+
+    async def refresh_permissions(self) -> None:
+        """Read the permissions again: those of a session date from its login.
+
+        A new login that grants nothing new is closed at once, and the session
+        in use is kept: repeated checks leave no session behind on the box.
+        """
+        token, before = self.session_token, self.permissions
+        await self.login()
+        if token and self.permissions == before:
+            try:
+                await self.logout()
+            finally:
+                self.session_token = token
 
     async def _login_step(
         self, verb: str, path: str, payload: Mapping[str, Any] | None

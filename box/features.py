@@ -116,6 +116,8 @@ class FreeboxFeatures:
         self.line: dict[str, Any] = {}
         self.downloads: dict[str, Any] | None = None
         self.players: dict[int, dict[str, Any]] = {}
+        # Players found at startup: one missing from a list may come back later
+        self._known_players: set[int] = set()
         self.player_status: dict[int, dict[str, Any] | None] = {}
         self.player_volume: dict[int, dict[str, Any] | None] = {}
 
@@ -193,6 +195,7 @@ class FreeboxFeatures:
             )
         )
         self.players = _by_id(await self._call("players", self._api.player.get_players))
+        self._known_players.update(self.players)
 
     async def update_settings(self) -> None:
         """Fetch the watched settings and lists."""
@@ -269,7 +272,7 @@ class FreeboxFeatures:
 
     async def update_players(self) -> None:
         """Fetch the player list, then status and volume of watched players."""
-        watched = [i for i in self.players if self.watched(player_key(i))]
+        watched = [i for i in self._known_players if self.watched(player_key(i))]
         if not watched:
             return
         players = await self._call("players", self._api.player.get_players)
@@ -280,8 +283,8 @@ class FreeboxFeatures:
 
     async def _fetch_player(self, player_id: int) -> None:
         """Status, plus the volume while it runs (refused in standby)."""
-        player = self.players.get(player_id) or {}
-        if player.get("reachable") is False:
+        player = self.players.get(player_id)
+        if player is None or player.get("reachable") is False:
             self.player_status[player_id] = self.player_volume[player_id] = None
             return
         status: dict[str, Any] | None
@@ -368,12 +371,16 @@ class FreeboxFeatures:
             await start()
 
         async def _stop_later() -> None:
-            await asyncio.sleep(RING_DURATION)
-            async with self._lock:
-                try:
-                    await stop()
-                except FREEBOX_ERRORS as err:
-                    _LOGGER.debug("Error stopping the phone ring: %s", error_text(err))
+            try:
+                await asyncio.sleep(RING_DURATION)
+            finally:  # also when closing meanwhile: the phones would ring on
+                async with self._lock:
+                    try:
+                        await stop()
+                    except FREEBOX_ERRORS as err:
+                        _LOGGER.debug(
+                            "Error stopping the phone ring: %s", error_text(err)
+                        )
 
         task = self._create_task(_stop_later(), "freebox_home stop ring")
         self.tasks.add(task)

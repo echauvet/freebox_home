@@ -206,10 +206,15 @@ class FreeboxClient:
 
     # --------------------------------------------------------------- session
 
-    async def get_permissions(self) -> dict[str, bool]:
-        """Permissions of the application, as granted in Freebox OS."""
+    async def get_permissions(self, *, refresh: bool = False) -> dict[str, bool]:
+        """Permissions of the application, as granted in Freebox OS.
+
+        They date from the login of the session, unless ``refresh``.
+        """
         access = self.access
-        if not access.session_token:
+        if refresh:
+            await access.refresh_permissions()
+        elif not access.session_token:
             await access.login()
         return dict(access.permissions)
 

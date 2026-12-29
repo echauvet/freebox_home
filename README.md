@@ -133,7 +133,7 @@ redemande pas d'autorisation.
 | Alarme | L'alarme Freebox : absent, présent, désarmé ; code facultatif |
 | Capteurs | Températures, ventilateurs, connexion et débits, appels manqués, espace disque, piles, dernière touche des télécommandes ; ligne ADSL/VDSL ou fibre\*, téléchargements\* |
 | Détecteurs | Mouvement, porte ou fenêtre ouverte, sabotage, câbles réseau branchés, disques en défaut |
-| Volets | Volets io-homecontrol avec position, affichés en ouverture ou en fermeture même s'ils sont actionnés par la télécommande ou l'application Freebox ; volets RTS (monter, descendre, stop) |
+| Volets | Volets io-homecontrol avec position, affichés en ouverture ou en fermeture pendant leur course ([limite avec la télécommande](#limites-connues)) ; volets RTS (monter, descendre, stop) |
 | Caméras | Vidéo en direct et images |
 | Présence | Les appareils connectés à votre Freebox |
 | Boutons | Redémarrer la Freebox, marquer les appels comme lus ; faire sonner les téléphones\*, WPS\*, réveiller un appareil\* |
@@ -316,6 +316,10 @@ Home Assistant et de l'intégration.
   minute à s'afficher.
 - Un mouvement très bref peut ne pas apparaître dans Home Assistant (l'alarme
   se déclenche quand même).
+- Un volet io-homecontrol actionné par sa télécommande peut garder une position
+  fausse dans Home Assistant : la Freebox ne signale pas toujours ces
+  mouvements, ou seulement en partie. Ne vous fiez pas à cette position dans
+  une automatisation.
 - Les caméras ne s'affichent que si Home Assistant est chez vous, sur le réseau
   de la Freebox.
 - Si Home Assistant est relié à la box en Wi-Fi, couper le Wi-Fi le coupe aussi.

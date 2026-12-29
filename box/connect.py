@@ -154,15 +154,20 @@ async def async_remove_token(hass: HomeAssistant, host: str) -> None:
     await hass.async_add_executor_job(token_path(hass, host).unlink, True)
 
 
-async def async_copy_token(hass: HomeAssistant, old_host: str, new_host: str) -> None:
-    """Copy the token of ``old_host`` to ``new_host`` (same box), never overwriting."""
+async def async_copy_token(hass: HomeAssistant, old_host: str, new_host: str) -> bool:
+    """Copy the token of ``old_host`` to ``new_host`` (same box), never overwriting.
+
+    Returns whether a copy was made.
+    """
     source, target = token_path(hass, old_host), token_path(hass, new_host)
 
-    def _copy() -> None:
-        if source.exists() and not target.exists():
-            shutil.copy2(source, target)
+    def _copy() -> bool:
+        if not source.exists() or target.exists():
+            return False
+        shutil.copy2(source, target)
+        return True
 
-    await hass.async_add_executor_job(_copy)
+    return await hass.async_add_executor_job(_copy)
 
 
 async def async_close_api(api: FreeboxClient) -> None:

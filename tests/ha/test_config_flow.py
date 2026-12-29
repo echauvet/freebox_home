@@ -373,8 +373,62 @@ async def test_reconfigure(
     assert config_entry.unique_id == "new.fbxos.fr"
     assert config_entry.title == "new.fbxos.fr"
     assert token_path(hass, "new.fbxos.fr").read_text() == '{"app_token": "secret"}'
+    assert not old_token.exists()  # nothing left once the entry is deleted
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(config_entry.entry_id)
+
+
+async def test_reconfigure_checks_the_box(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """The new address is asked before it is saved; a refused token copy goes."""
+    old_token, new_token = token_path(hass, HOST), token_path(hass, "new.fbxos.fr")
+    old_token.parent.mkdir(parents=True, exist_ok=True)
+    old_token.write_text("current")
+    new_token.write_text("revoked")
+    result = await config_entry.start_reconfigure_flow(hass)
+
+    mock_api.system.get_config.side_effect = TimeoutError
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "new.fbxos.fr", CONF_PORT: 1}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert config_entry.data == {CONF_HOST: HOST, CONF_PORT: PORT}
+    assert new_token.exists()
+
+    # A token copied for an address that does not work is not left behind
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "wrong.fbxos.fr", CONF_PORT: PORT}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert not token_path(hass, "wrong.fbxos.fr").exists()
+
+    mock_api.system.get_config.side_effect = REFUSED_TOKEN
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "new.fbxos.fr", CONF_PORT: PORT}
+    )
+    assert result["errors"] == {"base": "register_failed"}
+    assert not new_token.exists()
+
+    # The token of the entry itself is left to the reauthentication
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST, CONF_PORT: 8443}
+    )
+    assert result["errors"] == {"base": "register_failed"}
+    assert old_token.read_text() == "current"
+
+
+async def test_reconfigure_reloads_once(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Each reload reads everything from the box again: one is enough."""
+    result = await init_integration.start_reconfigure_flow(hass)
+    mock_api.lan.get_hosts_list.reset_mock()
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: HOST, CONF_PORT: 8443}
+    )
+    await hass.async_block_till_done()
+    mock_api.lan.get_hosts_list.assert_awaited_once()
 
 
 async def test_reconfigure_errors(
@@ -450,3 +504,23 @@ async def test_options(
         CONF_ALARM_CODE: "1234",
     }
     assert type(config_entry.options[CONF_POLL_HOME_INTERVAL]) is int
+
+
+async def test_options_reload(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    """Saved options apply at once: the entry is reloaded."""
+    router = init_integration.runtime_data
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            CONF_ALARM_CODE: "1234",
+            SECTION_POLLING: {},
+            SECTION_FAST_REFRESH: {},
+            SECTION_SCHEDULED_REBOOT: {},
+        },
+    )
+    await hass.async_block_till_done()
+    assert init_integration.runtime_data is not router
+    assert init_integration.runtime_data.options.alarm_code == "1234"

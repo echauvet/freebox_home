@@ -9,7 +9,12 @@ from typing import Any, override
 
 import probatio
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT, UnitOfTime
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
@@ -318,13 +323,29 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                 self._host = host
                 self._port = int(user_input[CONF_PORT])
                 self._registration_name = entry.data.get(CONF_REGISTRATION_NAME)
-                await async_copy_token(self.hass, entry.data[CONF_HOST], host)
+                old_host = entry.data[CONF_HOST]
+                copied = await async_copy_token(self.hass, old_host, host)
                 try:
-                    await async_close_api(await self._async_connect())
+                    fbx = await self._async_connect()
+                    try:
+                        # A saved token opens without asking the box anything:
+                        # this first request checks the address and the token.
+                        await fbx.system.get_config()
+                    finally:
+                        await async_close_api(fbx)
                 except Exception as err:  # noqa: BLE001 - mapped to a form error
                     self._log_error("reconfigure", err)
+                    refused = isinstance(err, AuthorizationError) and is_token_refused(
+                        err
+                    )
+                    if copied or (refused and host != old_host):
+                        # Leave no token under an address that does not work; a
+                        # retry copies the current one again.
+                        await async_remove_token(self.hass, host)
                     errors["base"] = self._error_key(err)
                 else:
+                    if host != old_host:  # else it would outlive the entry
+                        await async_remove_token(self.hass, old_host)
                     return self.async_update_reload_and_abort(
                         entry,
                         unique_id=host,
@@ -425,7 +446,7 @@ def _options_schema(current: FreeboxOptions) -> probatio.Schema:
     )
 
 
-class FreeboxOptionsFlowHandler(OptionsFlow):
+class FreeboxOptionsFlowHandler(OptionsFlowWithReload):
     """Alarm code, polling, fast refresh and reboot options (sections, stored flat)."""
 
     async def async_step_init(

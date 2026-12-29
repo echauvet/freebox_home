@@ -31,6 +31,34 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ignore an order. A box that stops answering meanwhile no longer counts.
 - An optional feature (fibre, downloads, Wi-Fi networks...) refused once by the
   box comes back by itself instead of staying unavailable until a reload.
+- Reconfigure checks the new host and port with the box before saving them: with
+  a saved authorization, a wrong address was accepted and broke the entry. The
+  entry is then reloaded once instead of twice.
+- The home automation permission granted after the setup is seen within a
+  minute, as the repair alert says: the answer read when the session was opened
+  was used again and again.
+- Home entities are unavailable when the box reports no node at all, instead of
+  keeping their last state.
+- A device forgotten by the box is no longer shown as home, and can be deleted.
+- A Freebox Player missing from one list comes back by itself.
+- On boxes that push home events, a cover moved by a remote or the Freebox app
+  is followed as well.
+- The phones stop ringing when the integration is reloaded or Home Assistant
+  stops while they ring.
+- A cover command cancelled before it is sent (a script that restarts) no longer
+  leaves the cover `opening` or `closing`, nor does the late failure of an older
+  command end the travel of a newer one.
+- The repair alert no longer says that the box was rebooted when it refused to.
+- JSON cut short by a box that restarts is handled as no answer: the setup is
+  retried instead of failing for good.
+- Changing the host leaves no copy of the authorization under the old address,
+  nor under one that does not work.
+
+### Security
+
+- Diagnostics no longer contain the camera stream address (it holds the login
+  and password), the alarm code and the pairing data of the home devices.
+- The debug log no longer contains the alarm code.
 
 ## [3.4.1] - 2026-12-15
 

@@ -6,17 +6,19 @@ names are left out entirely.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict
 import time
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .box.router import FreeboxConfigEntry
 from .const import DOMAIN
+from .logic.nodes import SECRET_ENDPOINTS
 from .logic.utilities import node_device_identifier
 from .logic.validation import CONF_ALARM_CODE
 
@@ -28,6 +30,10 @@ TO_REDACT = {
     "Pass",
     "Ip",
     "Mac",
+    "Stream",  # URL with the login and password
+    # radio pairing of the home devices (node props)
+    "Challenge",
+    "ItemId",
     # router identity
     "serial",
     "IPv4",
@@ -47,6 +53,25 @@ TO_REDACT = {
     "key",
     "ip",
 }
+
+
+def _redact_nodes(nodes: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Raw nodes without credentials, nor the values of secret endpoints."""
+    return [
+        async_redact_data(
+            {
+                **node,
+                "show_endpoints": [
+                    {**endpoint, "value": REDACTED, "history": REDACTED}
+                    if endpoint.get("name") in SECRET_ENDPOINTS
+                    else endpoint
+                    for endpoint in node.get("show_endpoints") or []
+                ],
+            },
+            TO_REDACT,
+        )
+        for node in nodes
+    ]
 
 
 def _router_summary(entry: FreeboxConfigEntry) -> dict[str, Any]:
@@ -106,7 +131,7 @@ async def async_get_config_entry_diagnostics(
             "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "router": _router_summary(entry),
-        "home_nodes": async_redact_data(list(router.home.nodes.values()), TO_REDACT),
+        "home_nodes": _redact_nodes(router.home.nodes.values()),
         "disks": async_redact_data(list(router.disks.values()), TO_REDACT),
         "raids": async_redact_data(list(router.raids.values()), TO_REDACT),
         "lan_ports": async_redact_data(list(router.lan_ports.values()), TO_REDACT),
@@ -127,5 +152,5 @@ async def async_get_device_diagnostics(
     return {
         "router": _router_summary(entry),
         "device_identifiers": node_ids,
-        "home_nodes": async_redact_data(nodes, TO_REDACT),
+        "home_nodes": _redact_nodes(nodes),
     }

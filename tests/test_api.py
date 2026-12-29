@@ -50,6 +50,7 @@ class FakeBox:
         self.challenge: str | None = "challenge-1"  # None: no result
         self.session = "session-1"
         self.logins = 0
+        self.permissions = PERMISSIONS
         self.expire_next = False  # next request answers auth_required
         self.answers: dict[str, Any] = {}  # path -> raw answer (dict or text)
         self.authorize_status = ["pending", "granted"]
@@ -95,7 +96,10 @@ class FakeBox:
         return web.json_response(
             {
                 "success": True,
-                "result": {"session_token": self.session, "permissions": PERMISSIONS},
+                "result": {
+                    "session_token": self.session,
+                    "permissions": self.permissions,
+                },
             }
         )
 
@@ -131,7 +135,8 @@ class FakeBox:
         self.requests.append((request.method, path, body))
         answer = self.answers.get(path, {"success": True, "result": {"done": path}})
         if isinstance(answer, str):  # an error page
-            return web.Response(text=answer, content_type="text/html", status=502)
+            kind = "text/html" if answer.startswith("<") else "application/json"
+            return web.Response(text=answer, content_type=kind, status=502)
         return web.json_response(answer)
 
 
@@ -323,6 +328,15 @@ async def test_unusable_answer(box, session, tmp_path, answer) -> None:
     fake.answers["system/"] = answer
     client = await _open(box, session, _token_file(tmp_path))
     with pytest.raises((ClientResponseError, HttpRequestError)):
+        await client.system.get_config()
+
+
+async def test_malformed_json(box, session, tmp_path) -> None:
+    """JSON cut short by a restart is no usable answer either."""
+    fake, _server = box
+    fake.answers["system/"] = '{"success": tr'
+    client = await _open(box, session, _token_file(tmp_path))
+    with pytest.raises(ClientResponseError, match="malformed JSON"):
         await client.system.get_config()
 
 
@@ -630,6 +644,25 @@ async def test_get_permissions_logs_in(box, session, tmp_path) -> None:
     """Permissions come with the login."""
     client = await _open(box, session, _token_file(tmp_path))
     assert await client.get_permissions() == PERMISSIONS
+
+
+async def test_refresh_permissions(box, session, tmp_path) -> None:
+    """A refresh logs in again; without any change it leaves no session behind."""
+    fake, _server = box
+    fake.permissions = {"home": False}
+    client = await _open(box, session, _token_file(tmp_path))
+    assert await client.get_permissions(refresh=True) == {"home": False}
+    assert client.access.session_token == "session-1"
+
+    assert await client.get_permissions(refresh=True) == {"home": False}
+    assert fake.requests == [("POST", "login/logout", None)]
+    assert client.access.session_token == "session-1"
+
+    fake.permissions = PERMISSIONS  # granted in Freebox OS meanwhile
+    assert await client.get_permissions() == {"home": False}
+    assert await client.get_permissions(refresh=True) == PERMISSIONS
+    assert client.access.session_token == "session-3"
+    assert len(fake.requests) == 1
 
 
 def test_ssl_context() -> None:

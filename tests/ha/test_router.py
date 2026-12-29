@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import logging
+import time
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -58,6 +59,32 @@ async def test_bridge_mode(
     assert list(router.devices) == [MAC]
     await async_poll(hass, config_entry, "hosts")
     mock_api.lan.get_hosts_list.assert_awaited_once()
+
+
+async def test_forgotten_host(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A host the box forgot is away; one only known from events stays."""
+    router = init_integration.runtime_data
+    guest = {"l2ident": {"id": "AA:00:00:00:00:99"}, "active": True}
+    router._on_lan_host_event("lan_host_l3addr_reachable", guest)
+    assert hass.states.get("device_tracker.telephone").state == "home"
+
+    known = mock_api.lan.get_hosts_list.return_value
+    mock_api.lan.get_hosts_list.return_value = known[1:]
+    # Pushed after the request: fresher than the list
+    router._host_event_at[HOST_MAC] = time.monotonic() + 60
+    await async_poll(hass, init_integration, "hosts")
+    assert hass.states.get("device_tracker.telephone").state == "home"
+
+    mock_api.lan.get_hosts_list.return_value = [{"primary_name": "no id"}, *known]
+    await async_poll(hass, init_integration, "hosts")
+    router._host_event_at.clear()
+    mock_api.lan.get_hosts_list.return_value = known[1:]
+    await async_poll(hass, init_integration, "hosts")
+    assert hass.states.get("device_tracker.telephone").state == "not_home"
+    assert HOST_MAC not in router.devices
+    assert "AA:00:00:00:00:99" in router.devices
 
 
 async def test_every_request_failing(
@@ -225,6 +252,7 @@ async def test_poll_without_answer_checks_the_box(
 
     # Refused request: the box answers, nothing else is checked
     mock_api.system.get_config.reset_mock()
+    nodes = mock_api.home.get_home_nodes.side_effect
     mock_api.home.get_home_nodes.side_effect = HttpRequestError("busy")
     await async_poll(hass, init_integration, "home")
     mock_api.system.get_config.assert_not_awaited()
@@ -240,7 +268,7 @@ async def test_poll_without_answer_checks_the_box(
     assert router.poll_intervals["system"] == UNREACHABLE_INTERVAL
 
     # Back: normal rate again
-    mock_api.home.get_home_nodes.side_effect = None
+    mock_api.home.get_home_nodes.side_effect = nodes
     mock_api.system.get_config.side_effect = None
     await async_poll(hass, init_integration, "system")
     await async_poll(hass, init_integration)

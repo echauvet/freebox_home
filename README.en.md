@@ -132,7 +132,7 @@ for a new authorization.
 | Alarm | The Freebox alarm: away, home, disarmed; optional code |
 | Sensors | Temperatures, fans, connection and speeds, missed calls, disk space, batteries, last keyfob button; ADSL/VDSL or fibre line\*, downloads\* |
 | Detectors | Motion, door or window open, tampering, network cables plugged in, failing disks |
-| Shutters | io-homecontrol shutters with position, shown opening or closing even when moved by the remote or the Freebox app; RTS shutters (up, down, stop) |
+| Shutters | io-homecontrol shutters with position, shown opening or closing while they travel ([limitation with the remote](#known-limitations)); RTS shutters (up, down, stop) |
 | Cameras | Live video and snapshots |
 | Presence | The devices connected to your Freebox |
 | Buttons | Reboot the Freebox, mark calls as read; ring the phones\*, WPS\*, wake a device\* |
@@ -309,6 +309,9 @@ Freebox model and the Home Assistant and integration versions.
   show.
 - A very short motion may not show in Home Assistant (the alarm still goes
   off).
+- An io-homecontrol shutter moved by its remote may keep a wrong position in
+  Home Assistant: the Freebox does not always report these moves, or only in
+  part. Do not rely on this position in an automation.
 - Cameras only show if Home Assistant is at home, on the Freebox network.
 - If Home Assistant reaches the box over Wi-Fi, turning Wi-Fi off cuts it too.
 

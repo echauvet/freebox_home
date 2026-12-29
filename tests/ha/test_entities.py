@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 import time
 from typing import Any
@@ -126,6 +127,40 @@ async def test_position_cover(
     mock_api.home.set_home_endpoint_value.assert_awaited_with(
         SHUTTER_ID, 3, {"value": True}
     )
+
+
+async def test_cover_command_cancelled(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A command cancelled while it waits for the box: the cover is not moving."""
+    async with init_integration.runtime_data._api_lock:
+        task = hass.async_create_task(
+            _call(hass, "cover", "close_cover", "cover.cuisine")
+        )
+        await asyncio.sleep(0)
+        assert hass.states.get("cover.cuisine").state == STATE_CLOSING
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    mock_api.home.set_home_endpoint_value.assert_not_awaited()
+    assert hass.states.get("cover.cuisine").state == STATE_OPEN
+
+
+async def test_cover_failure_during_a_newer_command(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A late failure does not end the travel of the command sent since."""
+    entity = "cover.cuisine"
+    mock_api.home.set_home_endpoint_value.side_effect = [TimeoutError, None]
+    async with init_integration.runtime_data._api_lock:
+        first = hass.async_create_task(_call(hass, "cover", "close_cover", entity))
+        await asyncio.sleep(0)
+        second = hass.async_create_task(_call(hass, "cover", "close_cover", entity))
+        await asyncio.sleep(0)
+    with pytest.raises(HomeAssistantError):
+        await first
+    await second
+    assert hass.states.get(entity).state == STATE_CLOSING
 
 
 async def test_cover_motion(

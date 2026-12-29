@@ -204,9 +204,11 @@ class FreeboxHomeEntity(FreeboxEntity):
     @override
     def available(self) -> bool:
         """Unavailable when the box or its home API fails, or drops the node."""
-        return (super().available and self._router.home.available) and (
-            not self._router.home.present_node_ids
-            or self._node_id in self._router.home.present_node_ids
+        home = self._router.home
+        return (
+            super().available
+            and home.available
+            and self._node_id in home.present_node_ids
         )
 
     @property

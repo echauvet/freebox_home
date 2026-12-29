@@ -279,10 +279,11 @@ async def test_scheduled_reboot_first_day(
     await hass.async_block_till_done()
     assert hass_storage[key]["data"] == {"last_reboot": "2026-12-10"}
 
-    # Disabled from the options: the entry reloads and forgets the date
+    # Disabled in the options: the reloaded entry forgets the date
     hass.config_entries.async_update_entry(
         entry, options={CONF_REBOOT_INTERVAL_DAYS: 0, CONF_REBOOT_TIME: "03:00"}
     )
+    await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     assert key not in hass_storage

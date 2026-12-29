@@ -28,6 +28,7 @@ from custom_components.freebox_home.logic.nodes import (
     is_io_homecontrol,
     node_label,
     node_signature,
+    signal_values,
 )
 from custom_components.freebox_home.logic.polling import (
     ALARM_CATEGORIES,
@@ -49,7 +50,7 @@ from custom_components.freebox_home.logic.validation import FreeboxOptions
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from .connect import FREEBOX_ERRORS
+from .connect import CONNECTION_ERRORS, FREEBOX_ERRORS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -188,7 +189,8 @@ class FreeboxHome:
             return False
         self._permissions_checked_at = now
         try:
-            permissions = await self._api.get_permissions()
+            # Checked before: ask the box again, not the session's login answer
+            permissions = await self._api.get_permissions(refresh=checked is not None)
         except FREEBOX_ERRORS as err:
             _LOGGER.warning("Error checking Freebox permissions: %s", error_text(err))
             self._router.check_reachable(err)
@@ -236,8 +238,8 @@ class FreeboxHome:
     ) -> None:
         """Follow a cover moved by a remote or the Freebox app, if still between ends.
 
-        The caller checked that its position changed *in the list*: a list late on
-        the node detail must not start one fast refresh after another.
+        From the list, the caller checked that the position changed *in the list*:
+        a list late on the node detail must not start one fast refresh after another.
         """
         position, known = cover_position(node), cover_position(previous)
         if position is None or known in (None, position) or not 0 < position < 100:
@@ -317,7 +319,7 @@ class FreeboxHome:
         try:
             while True:
                 self._node_event_pending.discard(node_id)
-                await self.async_refresh_node(node_id)
+                await self.async_refresh_node(node_id, follow=True)
                 if node_id not in self._node_event_pending:
                     return
         finally:
@@ -332,11 +334,15 @@ class FreeboxHome:
         if detail:
             self.nodes[node_id] = {**self.nodes.get(node_id, {}), **detail}
 
-    async def async_refresh_node(self, node_id: int) -> bool:
-        """Fetch one node now, notify its entities if it changed; False on error."""
+    async def async_refresh_node(self, node_id: int, follow: bool = False) -> bool:
+        """Fetch one node now, notify its entities if it changed; False on error.
+
+        ``follow``: a cover found moving is then followed until it stops.
+        """
         before = node_signature(self.nodes.get(node_id))
         try:
             async with self._api_lock:
+                previous = self.nodes.get(node_id)
                 await self._fetch_node(node_id)
         except FREEBOX_ERRORS as err:
             _LOGGER.debug("Error refreshing home node %s: %s", node_id, error_text(err))
@@ -344,6 +350,9 @@ class FreeboxHome:
         except Exception:  # runs in background tasks: log, never raise
             _LOGGER.exception("Unexpected error refreshing home node %s", node_id)
             return False
+        if follow and node_id not in self._fast_refresh_tasks:
+            # Before publishing: the cover shows its travel while it is followed
+            self._follow_outside_move(node_id, self.nodes[node_id], previous)
         if node_signature(self.nodes.get(node_id)) != before:
             self._signals.publish(node_topic(node_id))
         return True
@@ -410,7 +419,7 @@ class FreeboxHome:
                     "Fast refresh node %s at +%.0fs: %s",
                     node_id,
                     now - tracker.started,
-                    signature,
+                    signal_values(self.nodes.get(node_id)),
                 )
                 if reason := tracker.update(now, signature):
                     _LOGGER.debug("Fast refresh node %s stopped (%s)", node_id, reason)
@@ -477,6 +486,12 @@ class FreeboxHome:
             return
         options = self._router.options
         reboot = options.auto_reboot and may_auto_reboot(self._router.uptime)
+        if reboot:
+            reboot = await self._auto_reboot()
+        else:
+            _LOGGER.warning(
+                "io-homecontrol of Freebox %s looks hung: reboot the box", self._host
+            )
         ir.async_create_issue(
             self._hass,
             DOMAIN,
@@ -488,11 +503,9 @@ class FreeboxHome:
             ),
             translation_placeholders={"host": self._host},
         )
-        if not reboot:
-            _LOGGER.warning(
-                "io-homecontrol of Freebox %s looks hung: reboot the box", self._host
-            )
-            return
+
+    async def _auto_reboot(self) -> bool:
+        """Reboot the box; False when it refuses (missing permission...)."""
         _LOGGER.warning(
             "io-homecontrol of Freebox %s looks hung: rebooting the box", self._host
         )
@@ -503,6 +516,9 @@ class FreeboxHome:
             _LOGGER.error(
                 "Automatic reboot of Freebox %s failed: %s", self._host, error_text(err)
             )
+            # Without any answer, the box may well be rebooting
+            return isinstance(err, CONNECTION_ERRORS)
+        return True
 
     # ------------------------------------------------------------------ actions
 
