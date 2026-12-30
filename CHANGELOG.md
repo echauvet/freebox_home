@@ -5,6 +5,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-30
+
 ### Added
 
 - Shutters and openers with a position (Somfy io, Velux...) are now `opening`
@@ -467,7 +469,8 @@ rebuilt setup, recovery and options.
 ### Added
 - Initial release with documentation and translations.
 
-[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.4.1...HEAD
+[Unreleased]: https://github.com/echauvet/freebox_home/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/echauvet/freebox_home/compare/v3.4.1...v3.5.0
 [3.4.1]: https://github.com/echauvet/freebox_home/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/echauvet/freebox_home/compare/v3.3.4...v3.4.0
 [3.3.4]: https://github.com/echauvet/freebox_home/compare/v3.3.3...v3.3.4
