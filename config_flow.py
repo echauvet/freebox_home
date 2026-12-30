@@ -18,6 +18,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PORT, UnitOfTime
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
@@ -39,6 +40,7 @@ from .box.connect import (
     async_secure_token,
     get_api,
     get_hosts_list_if_supported,
+    token_path,
 )
 from .box.router import FreeboxConfigEntry
 from .box.session import async_open_freebox
@@ -302,6 +304,19 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured(updates={CONF_PORT: port})
         return await self.async_step_user({CONF_HOST: host, CONF_PORT: port})
 
+    def _is_box_of(self, entry: FreeboxConfigEntry, mac: str) -> bool:
+        """True when ``mac`` is the box of the entry, or its box is not known yet."""
+        boxes = {
+            identifier
+            for device in dr.async_entries_for_config_entry(
+                dr.async_get(self.hass), entry.entry_id
+            )
+            if device.via_device_id is None
+            for domain, identifier in device.identifiers
+            if domain == DOMAIN
+        }
+        return not boxes or mac in boxes
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -324,13 +339,17 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                 self._port = int(user_input[CONF_PORT])
                 self._registration_name = entry.data.get(CONF_REGISTRATION_NAME)
                 old_host = entry.data[CONF_HOST]
+                # Two spellings of a host may share one token file
+                same_token = token_path(self.hass, host) == token_path(
+                    self.hass, old_host
+                )
                 copied = await async_copy_token(self.hass, old_host, host)
                 try:
                     fbx = await self._async_connect()
                     try:
                         # A saved token opens without asking the box anything:
                         # this first request checks the address and the token.
-                        await fbx.system.get_config()
+                        config = await fbx.system.get_config()
                     finally:
                         await async_close_api(fbx)
                 except Exception as err:  # noqa: BLE001 - mapped to a form error
@@ -338,13 +357,15 @@ class FreeboxFlowHandler(ConfigFlow, domain=DOMAIN):
                     refused = isinstance(err, AuthorizationError) and is_token_refused(
                         err
                     )
-                    if copied or (refused and host != old_host):
+                    if copied or (refused and not same_token):
                         # Leave no token under an address that does not work; a
                         # retry copies the current one again.
                         await async_remove_token(self.hass, host)
                     errors["base"] = self._error_key(err)
                 else:
-                    if host != old_host:  # else it would outlive the entry
+                    if not self._is_box_of(entry, config["mac"]):
+                        return self.async_abort(reason="wrong_freebox")
+                    if not same_token:  # else it would outlive the entry
                         await async_remove_token(self.hass, old_host)
                     return self.async_update_reload_and_abort(
                         entry,

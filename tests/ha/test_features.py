@@ -4,6 +4,7 @@ downloads, players, phones, Wake-on-LAN and the add_download action.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -161,18 +162,40 @@ async def test_buttons(
     with patch("custom_components.freebox_home.box.features.RING_DURATION", 0):
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_dect"))
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_fxs"))
-        await hass.async_block_till_done()
+        # Background tasks, which block_till_done does not wait
+        await asyncio.gather(*enabled.runtime_data.features._ring_tasks)
     mock_api.phone.start_dect_page.assert_awaited_once()
     mock_api.phone.stop_dect_page.assert_awaited_once()
     mock_api.phone.stop_fxs_ring.side_effect = HttpRequestError("gone")
     with patch("custom_components.freebox_home.box.features.RING_DURATION", 0):
         await _call(hass, "button", "press", _eid(hass, "button", f"{MAC} ring_fxs"))
-        await hass.async_block_till_done()
+        # Background tasks, which block_till_done does not wait
+        await asyncio.gather(*enabled.runtime_data.features._ring_tasks)
 
     # Closed while the phones ring: they are stopped first
     mock_api.phone.stop_dect_page.reset_mock()
     await enabled.runtime_data.features.async_ring(dect=True)
     await hass.config_entries.async_reload(enabled.entry_id)
+    mock_api.phone.stop_dect_page.assert_awaited_once()
+
+    # No answer: they may be ringing, unlike after a refusal
+    features = enabled.runtime_data.features
+    mock_api.phone.stop_dect_page.reset_mock()
+    mock_api.phone.start_dect_page.side_effect = HttpRequestError("refused")
+    with pytest.raises(HttpRequestError):
+        await features.async_ring(dect=True)
+    assert not features._ring_tasks
+    mock_api.phone.start_dect_page.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        await features.async_ring(dect=True)
+    # Closed while the stop waits for another request: it is still sent
+    lock = enabled.runtime_data._api_lock
+    await lock.acquire()
+    closing = hass.async_create_task(features.async_close())
+    await asyncio.sleep(0)
+    mock_api.phone.stop_dect_page.assert_not_awaited()
+    lock.release()
+    await closing
     mock_api.phone.stop_dect_page.assert_awaited_once()
 
     mock_api.lan.wake_lan_host.side_effect = HttpRequestError("refused")

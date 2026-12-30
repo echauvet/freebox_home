@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from contextlib import suppress
 import logging
 from typing import Any
 
@@ -104,7 +105,9 @@ class FreeboxFeatures:
         # Keys refused by the box, and keys it answered at least once
         self.unsupported: set[str] = set()
         self._worked: set[str] = set()
-        self.tasks: set[asyncio.Task[None]] = set()
+        # Phones ringing: their stop requests, and the signal to send them now
+        self._ring_tasks: set[asyncio.Task[None]] = set()
+        self._closing = asyncio.Event()
 
         self.settings: dict[str, dict[str, Any]] = {}
         self.bss: dict[str, dict[str, Any]] = {}
@@ -367,24 +370,37 @@ class FreeboxFeatures:
             if dect
             else (api.start_fxs_ring, api.stop_fxs_ring)
         )
-        async with self._lock:
-            await start()
+        try:
+            async with self._lock:
+                await start()
+        except HttpRequestError:  # refused: nothing rings
+            raise
+        except BaseException:  # no answer, or cancelled: they may be ringing
+            self._stop_ring_later(stop)
+            raise
+        self._stop_ring_later(stop)
+
+    def _stop_ring_later(self, stop: Callable[[], Awaitable[Any]]) -> None:
+        """Stop the phones after ``RING_DURATION``, or as soon as closing."""
 
         async def _stop_later() -> None:
-            try:
-                await asyncio.sleep(RING_DURATION)
-            finally:  # also when closing meanwhile: the phones would ring on
-                async with self._lock:
-                    try:
-                        await stop()
-                    except FREEBOX_ERRORS as err:
-                        _LOGGER.debug(
-                            "Error stopping the phone ring: %s", error_text(err)
-                        )
+            with suppress(TimeoutError):
+                async with asyncio.timeout(RING_DURATION):
+                    await self._closing.wait()
+            async with self._lock:
+                try:
+                    await stop()
+                except FREEBOX_ERRORS as err:
+                    _LOGGER.debug("Error stopping the phone ring: %s", error_text(err))
 
         task = self._create_task(_stop_later(), "freebox_home stop ring")
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self._ring_tasks.add(task)
+        task.add_done_callback(self._ring_tasks.discard)
+
+    async def async_close(self) -> None:
+        """Stop the phones that still ring; not cancelled, they would ring on."""
+        self._closing.set()
+        await asyncio.gather(*self._ring_tasks, return_exceptions=True)
 
     async def async_set_throttling(self, mode: str) -> None:
         """Set the download speed mode (normal, slow, hibernate, schedule)."""

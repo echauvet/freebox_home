@@ -2,6 +2,7 @@
     "config": {
         "abort": {
             "already_configured": "L'appareil est déjà configuré",
+            "wrong_freebox": "Cette adresse est celle d'une autre Freebox : ajoutez-la plutôt comme nouvel appareil",
             "not_supported": "Cette Freebox ne peut pas être configurée automatiquement",
             "reauth_successful": "Réauthentification réussie",
             "already_in_progress": "La configuration est déjà en cours",

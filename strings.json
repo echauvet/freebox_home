@@ -51,7 +51,8 @@
       "not_supported": "This Freebox cannot be configured automatically",
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
       "already_in_progress": "[%key:common::config_flow::abort::already_in_progress%]",
-      "reconfigure_successful": "Re-configuration was successful"
+      "reconfigure_successful": "Re-configuration was successful",
+      "wrong_freebox": "This address is that of another Freebox: add it as a new device instead"
     }
   },
   "options": {

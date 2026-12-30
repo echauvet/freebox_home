@@ -8,14 +8,14 @@ from __future__ import annotations
 from typing import Any, override
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 import homeassistant.util.dt as dt_util
 
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import TRACKER_HOST_TYPES
-from .entity import FreeboxEntity
+from .entity import FreeboxEntity, async_add_new_entities
 from .logic.pubsub import TOPIC_HOST_LIST, host_topic
 
 # Requests are serialised by the router: no limit needed here.
@@ -29,20 +29,13 @@ async def async_setup_entry(
 ) -> None:
     """Create trackers for known hosts and add new ones as they appear."""
     router = entry.runtime_data
-    tracked: set[str] = set()
-
-    @callback
-    def _add_new_devices() -> None:
-        """Create a tracker for each host not tracked yet."""
-        new = [
-            FreeboxDevice(router, mac) for mac in router.devices if mac not in tracked
-        ]
-        tracked.update(device.mac_address for device in new)
-        if new:
-            async_add_entities(new)
-
-    entry.async_on_unload(router.signals.subscribe(TOPIC_HOST_LIST, _add_new_devices))
-    _add_new_devices()
+    async_add_new_entities(
+        entry,
+        async_add_entities,
+        TOPIC_HOST_LIST,
+        lambda: router.devices,
+        lambda mac: [FreeboxDevice(router, mac)],
+    )
 
 
 def tracker_translation_key(device: dict[str, Any]) -> str:

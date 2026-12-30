@@ -86,6 +86,18 @@ async def test_forgotten_host(
     assert HOST_MAC not in router.devices
     assert "AA:00:00:00:00:99" in router.devices
 
+    # Back after its device was deleted: tracked again, without a reload
+    registry = dr.async_get(hass)
+    device = registry.async_get_device(
+        connections={(dr.CONNECTION_NETWORK_MAC, HOST_MAC)}
+    )
+    registry.async_remove_device(device.id)
+    await hass.async_block_till_done()
+    assert hass.states.get("device_tracker.telephone") is None
+    mock_api.lan.get_hosts_list.return_value = known
+    await async_poll(hass, init_integration, "hosts")
+    assert hass.states.get("device_tracker.telephone").state == "home"
+
 
 async def test_every_request_failing(
     hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry

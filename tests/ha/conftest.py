@@ -105,6 +105,11 @@ def build_api(token_file: Path) -> MagicMock:
                 return copy.deepcopy(node)
         return None
 
+    async def _get_endpoint(node_id: int, endpoint_id: int) -> dict[str, Any]:
+        node = next(node for node in api.nodes if node["id"] == node_id)
+        return next(dict(e) for e in node["show_endpoints"] if e["id"] == endpoint_id)
+
+    api.home.get_home_endpoint_value = AsyncMock(side_effect=_get_endpoint)
     api.home.get_home_nodes = AsyncMock(side_effect=_get_home_nodes)
     api.home.get_home_node = AsyncMock(side_effect=_get_home_node)
     api.home.set_home_endpoint_value = AsyncMock()

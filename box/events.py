@@ -221,6 +221,10 @@ class FreeboxEventListener:
                 if isinstance(result, Mapping)
                 else type(result).__name__,
             )
-        _LOGGER.debug("Freebox event %s/%s: %s", source, event, result)
+        logged = result
+        if kind == MSG_HOME and isinstance(result, Mapping) and "value" in result:
+            # May be the alarm code: the event does not name its endpoint
+            logged = {**result, "value": "**REDACTED**"}
+        _LOGGER.debug("Freebox event %s/%s: %s", source, event, logged)
         handler = self._on_lan_host if kind == MSG_LAN_HOST else self._on_home
         handler(event, result)

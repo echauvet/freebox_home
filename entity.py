@@ -13,7 +13,7 @@ from typing import Any, override
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity, EntityDescription
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -62,16 +62,32 @@ def async_add_new_entities[K: Hashable](
     keys: Callable[[], Iterable[K]],
     build: Callable[[K], Iterable[Entity]],
 ) -> None:
-    """Create the entities of each item ``keys()`` lists: now, then on ``topic``."""
-    known: set[K] = set()
+    """Create the entities of each item ``keys()`` lists: now, then on ``topic``.
+
+    An item listed again after its entities were deleted gets them again.
+    """
+    known: dict[K, set[str | None]] = {}  # unique ids of the entities of each item
+    missing: set[K] = set()  # known, but no longer listed
+
+    @callback
+    def _deleted(key: K) -> bool:
+        """No entity of this item is left in the registry."""
+        registered = er.async_entries_for_config_entry(
+            er.async_get(entry.runtime_data.hass), entry.entry_id
+        )
+        return known[key].isdisjoint(entity.unique_id for entity in registered)
 
     @callback
     def _add_new() -> None:
         entities: list[Entity] = []
-        for key in list(keys()):
-            if key not in known:
-                known.add(key)
-                entities.extend(build(key))
+        listed = list(keys())
+        for key in listed:
+            if key not in known or (key in missing and _deleted(key)):
+                built = list(build(key))
+                known[key] = {entity.unique_id for entity in built}
+                entities.extend(built)
+        missing.clear()
+        missing.update(known.keys() - set(listed))
         if entities:
             async_add_entities(entities)
 
@@ -205,11 +221,7 @@ class FreeboxHomeEntity(FreeboxEntity):
     def available(self) -> bool:
         """Unavailable when the box or its home API fails, or drops the node."""
         home = self._router.home
-        return (
-            super().available
-            and home.available
-            and self._node_id in home.present_node_ids
-        )
+        return super().available and home.node_available(self._node_id)
 
     @property
     @override

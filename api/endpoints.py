@@ -176,6 +176,10 @@ class Home(Group):
         """GET ``home/nodes/{node_id}``."""
         return await self._access.get(f"home/nodes/{node_id}")
 
+    async def get_home_endpoint_value(self, node_id: int, endpoint_id: int) -> Any:
+        """GET ``home/endpoints/{node_id}/{endpoint_id}``: one value."""
+        return await self._access.get(f"home/endpoints/{node_id}/{endpoint_id}")
+
     async def set_home_endpoint_value(
         self, node_id: int, endpoint_id: int, value: Payload
     ) -> Any:

@@ -242,3 +242,20 @@ async def test_run_backs_off_after_a_failed_registration() -> None:
     ):
         await listener.run()
     assert [call.args for call in sleep.await_args_list] == [(5,)]
+
+
+async def test_home_values_not_logged(caplog: pytest.LogCaptureFixture) -> None:
+    """A pushed value may be the alarm code: handled, not logged."""
+    listener, _api, _lan, on_home, _conn = _listener()
+    result = {"node_id": 3, "value": "9876"}
+    listener._dispatch(
+        {
+            "action": "notification",
+            "source": "home",
+            "event": "home_node_endpoint_value_changed",
+            "result": result,
+        }
+    )
+    on_home.assert_called_once_with("home_node_endpoint_value_changed", result)
+    assert "REDACTED" in caplog.text
+    assert "9876" not in caplog.text

@@ -418,6 +418,47 @@ async def test_reconfigure_checks_the_box(
     assert old_token.read_text() == "current"
 
 
+async def test_reconfigure_same_token_file(
+    hass: HomeAssistant, mock_api: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    """Another spelling of the host shares its token file, which must stay."""
+    token = token_path(hass, HOST)
+    token.parent.mkdir(parents=True, exist_ok=True)
+    token.write_text("current")
+    result = await config_entry.start_reconfigure_flow(hass)
+    user_input = {CONF_HOST: HOST.upper(), CONF_PORT: PORT}
+    assert HOST.upper() != HOST
+
+    mock_api.system.get_config.side_effect = REFUSED_TOKEN
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+    assert result["errors"] == {"base": "register_failed"}
+    assert token.exists()
+
+    mock_api.system.get_config.side_effect = None
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input
+    )
+    assert result["reason"] == "reconfigure_successful"
+    assert token.read_text() == "current"
+    await hass.async_block_till_done()
+
+
+async def test_reconfigure_other_box(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """The entry does not move to another Freebox: its entities would be lost."""
+    result = await init_integration.start_reconfigure_flow(hass)
+    config = mock_api.system.get_config.return_value
+    mock_api.system.get_config.return_value = {**config, "mac": "00:00:00:00:00:01"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "other.fbxos.fr", CONF_PORT: PORT}
+    )
+    assert result["reason"] == "wrong_freebox"
+    assert init_integration.data[CONF_HOST] == HOST
+
+
 async def test_reconfigure_reloads_once(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:

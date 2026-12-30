@@ -731,11 +731,12 @@ class FreeboxRouter:
 
         Awaiting keeps a task blocked on the lock from resuming on a closed session.
         """
-        tasks = [*self._background_tasks, *self.home.take_tasks(), *self.features.tasks]
+        tasks = [*self._background_tasks, *self.home.take_tasks()]
         self._background_tasks.clear()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await self.features.async_close()
         await async_close_api(self._api)
 
     # ---------------------------------------------------- device and properties

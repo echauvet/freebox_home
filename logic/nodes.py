@@ -88,6 +88,18 @@ def endpoint_value(node: Node | None, endpoint_id: int | None) -> Any:
     return None if endpoint is None else endpoint.get("value")
 
 
+def with_signal_value(node: Node, endpoint_id: int, value: Any) -> dict[str, Any]:
+    """Copy of ``node`` whose signal ``endpoint_id`` has ``value`` (added if absent)."""
+    endpoints = [dict(ep) for ep in node.get("show_endpoints") or []]
+    for endpoint in endpoints:
+        if endpoint.get("id") == endpoint_id:
+            endpoint["value"] = value
+            break
+    else:
+        endpoints.append({"id": endpoint_id, "ep_type": "signal", "value": value})
+    return {**node, "show_endpoints": endpoints}
+
+
 def node_signature(node: Node | None) -> tuple[Any, ...]:
     """Hashable snapshot of the endpoint values, used to detect changes.
 
@@ -158,6 +170,13 @@ def ha_to_freebox_position(position: int) -> int:
 def position_reached(current: int | None, target: int, tolerance: int = 1) -> bool:
     """True when ``current`` is within ``tolerance`` of ``target``."""
     return current is not None and abs(current - target) <= tolerance
+
+
+def position_endpoint_id(node: Node | None) -> int | None:
+    """Id of the reported position of a cover node, None for other nodes."""
+    if not node or node.get("category") not in POSITION_COVER_CATEGORIES:
+        return None
+    return find_endpoint_id(node.get("show_endpoints"), "signal", "position_set")
 
 
 def cover_position(node: Node | None) -> int | None:

@@ -26,7 +26,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from homeassistant.components.alarm_control_panel import AlarmControlPanelState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -481,3 +481,124 @@ async def test_silent_box_is_no_io_failure(
             SHUTTER_ID, True, None, (), lambda: Reaction.IGNORED
         )
     record.assert_not_awaited()
+
+
+async def test_alarm_state_read_directly(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A box that leaves the state out of the node is asked for it directly."""
+    home = init_integration.runtime_data.home
+    alarm = "alarm_control_panel.alarme"
+    node = _node(mock_api, ALARM_ID)
+    node["show_endpoints"] = [e for e in node["show_endpoints"] if e["id"] != 5]
+    read = mock_api.home.get_home_endpoint_value
+    read.side_effect = None
+
+    read.return_value = {"value": "alarm2_armed"}
+    await home.async_refresh_node(ALARM_ID)
+    read.assert_awaited_with(ALARM_ID, 5)
+    assert hass.states.get(alarm).state == AlarmControlPanelState.ARMED_HOME
+
+    # A state never seen before, or a refusal: unknown, and logged once
+    read.return_value = {"value": "brand_new"}
+    await home.async_refresh_node(ALARM_ID)
+    await home.async_refresh_node(ALARM_ID)
+    assert hass.states.get(alarm).state == STATE_UNKNOWN
+    assert caplog.text.count("Unknown state of the alarm Alarme: 'brand_new'") == 1
+    read.side_effect = HttpRequestError("nope")
+    await home.async_refresh_node(ALARM_ID)
+    await home.async_refresh_node(ALARM_ID)
+    assert caplog.text.count("refuses to read endpoint 5") == 1
+
+    node["type"]["endpoints"] = []
+    await home.async_refresh_node(ALARM_ID)
+    assert "has no state endpoint" in caplog.text
+
+
+async def test_alarm_detail_failures(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An alarm that cannot be read does not keep its last state for ever."""
+    home = init_integration.runtime_data.home
+    alarm = "alarm_control_panel.alarme"
+    detail = mock_api.home.get_home_node.side_effect
+    mock_api.home.get_home_node.side_effect = HttpRequestError("internal")
+    for _ in range(HOME_FAILURES_UNAVAILABLE):
+        assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
+        home._alarm_detail_at = None
+        await async_poll(hass, init_integration, "home")
+    assert hass.states.get(alarm).state == STATE_UNAVAILABLE
+    warnings = [r for r in caplog.records if "reading the alarm" in r.message]
+    assert [r.levelname for r in warnings].count("WARNING") == 1
+
+    mock_api.home.get_home_node.side_effect = detail
+    home._alarm_detail_at = None
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
+
+
+async def test_cover_read_directly(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A move the node list misses is found by reading the covers in turn."""
+    home = init_integration.runtime_data.home
+    read = mock_api.home.get_home_endpoint_value
+    read.side_effect = None
+    read.return_value = {"value": 100}
+    home._covers_read_at = {OPENER_ID: time.monotonic()}  # the shutter is next
+
+    read.reset_mock()
+    await async_poll(hass, init_integration, "home")
+    read.assert_not_awaited()  # not at every poll
+
+    home._cover_read_at = None
+    await async_poll(hass, init_integration, "home")
+    read.assert_awaited_once_with(SHUTTER_ID, 1)
+    assert hass.states.get("cover.cuisine").state == "closed"
+
+    # Seen moving: read at the next poll, then left alone once still. The list
+    # keeps its old position meanwhile, and does not bring it back.
+    await async_poll(hass, init_integration, "home")
+    await async_poll(hass, init_integration, "home")
+    assert read.await_count == 2
+    assert hass.states.get("cover.cuisine").state == "closed"
+
+    # The list moves again: it is right
+    _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 0
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get("cover.cuisine").attributes["current_position"] == 100
+
+
+async def test_cover_direct_read_refused(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """The node detail is read instead; without any answer, nothing changes."""
+    home = init_integration.runtime_data.home
+    read = mock_api.home.get_home_endpoint_value
+    read.side_effect = HttpRequestError("nope")
+    home._cover_read_at, home._covers_read_at = None, {OPENER_ID: time.monotonic()}
+    mock_api.home.get_home_node.reset_mock()
+    await async_poll(hass, init_integration, "home")
+    mock_api.home.get_home_node.assert_awaited_once_with(SHUTTER_ID)
+
+    read.side_effect = TimeoutError
+    home._cover_read_at = None
+    state = hass.states.get("cover.cuisine")
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get("cover.cuisine") == state
+
+
+async def test_cover_endpoint_gone(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """A cover listed without its position is not given an old one."""
+    _node(mock_api, SHUTTER_ID)["show_endpoints"] = []
+    init_integration.runtime_data.home._listed_positions[SHUTTER_ID] = None
+    await async_poll(hass, init_integration, "home")
+    assert hass.states.get("cover.cuisine").state == STATE_UNKNOWN

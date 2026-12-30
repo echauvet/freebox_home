@@ -12,6 +12,9 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A cover moved by a remote or the Freebox app is followed as soon as a poll
   finds it between its end stops: its position is then refreshed every few
   seconds until it stops, as after a command from Home Assistant.
+- On trial: the position of the covers is also read directly from the box, one
+  cover every 30 seconds in turn, as the node list may miss the moves made with
+  a remote. The log tells when both differ.
 - Repair alert when the box reports a false position for an io-homecontrol
   cover: rebooting the box is advised, never done for this. It goes away once
   such a cover really moves.
@@ -51,6 +54,15 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The repair alert no longer says that the box was rebooted when it refused to.
 - JSON cut short by a box that restarts is handled as no answer: the setup is
   retried instead of failing for good.
+- The alarm is no longer always `unknown` on boxes that leave its state out of
+  the node: it is read directly. An unknown state is logged.
+- An alarm that can no longer be read is unavailable after three failures,
+  instead of keeping its last state.
+- A cover no longer jumps back to its old position when the node list is late.
+- A device deleted then seen again by the box is created again without a reload.
+- Reconfigure refuses the address of another Freebox, and keeps the
+  authorization when the host is only spelled differently.
+- The phones also stop ringing when the box answers too late to the request.
 - Changing the host leaves no copy of the authorization under the old address,
   nor under one that does not work.
 
@@ -58,7 +70,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Diagnostics no longer contain the camera stream address (it holds the login
   and password), the alarm code and the pairing data of the home devices.
-- The debug log no longer contains the alarm code.
+- The debug log no longer contains the alarm code, nor the values of pushed home
+  events, which may hold it.
 
 ## [3.4.1] - 2026-12-15
 

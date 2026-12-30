@@ -420,6 +420,14 @@ ENDPOINTS: list[tuple[str, tuple[Any, ...], dict[str, Any], str, str, Any]] = [
     ("home.get_home_nodes", (), {}, "GET", "home/nodes", None),
     ("home.get_home_node", (4,), {}, "GET", "home/nodes/4", None),
     (
+        "home.get_home_endpoint_value",
+        (4, 5),
+        {},
+        "GET",
+        "home/endpoints/4/5",
+        None,
+    ),
+    (
         "home.set_home_endpoint_value",
         (4, 5, {"value": 1}),
         {},

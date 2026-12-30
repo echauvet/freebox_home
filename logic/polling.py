@@ -37,6 +37,9 @@ HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
 # The alarm state is read from the alarm node detail: one more request, made
 # at most this often, and at once when a sensor of the alarm changes.
 ALARM_DETAIL_INTERVAL = 60
+# Covers with a position: one is read directly (one request) this often, in
+# turn, as the node list may miss the moves made with a remote.
+COVER_READ_INTERVAL = 30
 # LAN hosts
 HOSTS_INTERVAL = 30
 HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
