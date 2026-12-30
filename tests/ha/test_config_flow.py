@@ -545,6 +545,9 @@ async def test_options(
         CONF_ALARM_CODE: "1234",
     }
     assert type(config_entry.options[CONF_POLL_HOME_INTERVAL]) is int
+    # Saving reloads the entry: let it finish
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
 
 
 async def test_options_reload(
