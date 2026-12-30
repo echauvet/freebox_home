@@ -12,9 +12,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A cover moved by a remote or the Freebox app is followed as soon as a poll
   finds it between its end stops: its position is then refreshed every few
   seconds until it stops, as after a command from Home Assistant.
-- The position of a cover is read directly from the box, as the alarm state is:
-  after a command, while a move seen by a poll lasts, or on demand. The rest of
-  the time the box is not asked about it.
 - The `homeassistant.update_entity` action reads a home device at once.
 - Repair alert when the box reports a false position for an io-homecontrol
   cover: rebooting the box is advised, never done for this. It goes away once
@@ -66,7 +63,6 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the node: it is read directly. An unknown state is logged.
 - An alarm that can no longer be read is unavailable after three failures,
   instead of keeping its last state.
-- A cover no longer jumps back to its old position when the node list is late.
 - A device deleted then seen again by the box is created again without a reload.
 - Reconfigure refuses the address of another Freebox, and keeps the
   authorization when the host is only spelled differently.

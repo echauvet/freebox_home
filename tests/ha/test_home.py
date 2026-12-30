@@ -40,7 +40,6 @@ from .conftest import async_poll
 from .const import (
     ALARM_ID,
     BASIC_SHUTTER_ID,
-    DWS_ID,
     MAC,
     OPENER_ID,
     PIR_ID,
@@ -480,7 +479,7 @@ async def test_silent_box_is_no_io_failure(
     """Without an answer about the node, nothing is said of io-homecontrol."""
     router = init_integration.runtime_data
     router.options = replace(router.options, temp_refresh_duration=0)
-    mock_api.home.get_home_endpoint_value.side_effect = TimeoutError
+    mock_api.home.get_home_node.side_effect = TimeoutError
     record = AsyncMock()
     with (
         patch.object(router.home, "_record_io_command", record),
@@ -573,51 +572,19 @@ async def _update_entity(hass: HomeAssistant, entity_id: str) -> None:
 async def test_read_on_demand(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
-    """Covers are read directly when asked, and only then; others by their node."""
-    read = mock_api.home.get_home_endpoint_value
-    read.side_effect = None
-    read.return_value = {"value": 100}
-    read.reset_mock()
-    await async_poll(hass, init_integration, "home")
-    read.assert_not_awaited()
-
+    """Home devices are read when asked; a cover by its detail, never directly."""
+    mock_api.home.get_home_endpoint_value.reset_mock()
+    _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 100
     await _update_entity(hass, "cover.cuisine")
-    read.assert_awaited_once_with(SHUTTER_ID, 1)
+    mock_api.home.get_home_node.assert_awaited_with(SHUTTER_ID)
+    mock_api.home.get_home_endpoint_value.assert_not_awaited()
     assert hass.states.get("cover.cuisine").state == "closed"
-    # The list keeps its old position, and does not bring it back
-    await async_poll(hass, init_integration, "home")
-    assert hass.states.get("cover.cuisine").state == "closed"
-    # The list moves again: it is right
-    _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 0
-    await async_poll(hass, init_integration, "home")
-    assert hass.states.get("cover.cuisine").attributes["current_position"] == 100
-
-    mock_api.home.get_home_node.reset_mock()
-    await _update_entity(hass, "binary_sensor.porte")
-    mock_api.home.get_home_node.assert_awaited_once_with(DWS_ID)
 
     # Nothing is asked of a box that is down
     init_integration.runtime_data.home.present_node_ids = set()
-    read.reset_mock()
-    await _update_entity(hass, "cover.cuisine")
-    read.assert_not_awaited()
-
-
-async def test_direct_read_refused(
-    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
-) -> None:
-    """The node detail is read instead; without any answer, nothing changes."""
-    read = mock_api.home.get_home_endpoint_value
-    read.side_effect = HttpRequestError("nope")
     mock_api.home.get_home_node.reset_mock()
     await _update_entity(hass, "cover.cuisine")
-    mock_api.home.get_home_node.assert_awaited_once_with(SHUTTER_ID)
-
-    read.side_effect = TimeoutError
-    position = hass.states.get("cover.cuisine").attributes["current_position"]
-    await _update_entity(hass, "cover.cuisine")
-    state = hass.states.get("cover.cuisine")
-    assert state.attributes["current_position"] == position
+    mock_api.home.get_home_node.assert_not_awaited()
 
 
 async def test_polled_faster_once_armed(

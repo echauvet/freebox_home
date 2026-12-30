@@ -24,8 +24,8 @@ from custom_components.freebox_home.logic.health import IoHealth, may_auto_reboo
 from custom_components.freebox_home.logic.nodes import (
     Reaction,
     alarm_state,
+    alarm_state_endpoint_id,
     cover_position,
-    direct_endpoint_id,
     endpoint_value,
     is_io_homecontrol,
     node_label,
@@ -144,7 +144,7 @@ class FreeboxHome:
     def _disarmed(self) -> bool:
         """True when the box has an alarm, known to be disarmed."""
         states = [
-            alarm_state(endpoint_value(node, direct_endpoint_id(node)))
+            alarm_state(endpoint_value(node, alarm_state_endpoint_id(node)))
             for node in self.nodes.values()
             if node.get("category") == FreeboxHomeCategory.ALARM
         ]
@@ -243,13 +243,12 @@ class FreeboxHome:
             previous = self.nodes.get(node_id)
             category = node.get("category")
             alarm = category == FreeboxHomeCategory.ALARM
-            direct_id = direct_endpoint_id(node)
-            if previous is not None and direct_id is not None:
-                # Read directly since: the list is wrong about the alarm, and
-                # late on a cover as long as it repeats the same position.
-                known = endpoint_value(previous, direct_id)
-                if alarm or (not listed_move and known is not None):
-                    node = with_signal_value(node, direct_id, known)
+            if previous is not None and alarm:
+                # The list is unreliable about its state: keep the one read directly
+                state_id = alarm_state_endpoint_id(node)
+                if state_id is not None:
+                    state = endpoint_value(previous, state_id)
+                    node = with_signal_value(node, state_id, state)
             if (
                 previous is not None
                 and not alarm
@@ -385,13 +384,14 @@ class FreeboxHome:
     # ------------------------------------------------------ per-node refreshing
 
     async def _fetch_node(self, node_id: int) -> None:
-        """Read one node: only its main value for a cover or an alarm.
+        """Read one node: only its state for an alarm, else its detail.
 
-        The box may leave this value out of the nodes, or not keep it up to date
-        there. The node detail is read for the others, or if the box refuses.
+        The box may leave the state of the alarm out of the nodes; the detail is
+        read if it refuses to give it directly. The position of a cover only
+        progresses in the detail: read directly, it stays still during a travel.
         """
         node = self.nodes.get(node_id, {})
-        endpoint_id = direct_endpoint_id(node)
+        endpoint_id = alarm_state_endpoint_id(node)
         value = None
         if endpoint_id is not None:
             value = await self._read_endpoint(node_id, endpoint_id)

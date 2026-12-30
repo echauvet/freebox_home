@@ -4,9 +4,9 @@ from freebox_home.logic.nodes import (
     CoverMotion,
     Reaction,
     alarm_state,
+    alarm_state_endpoint_id,
     binary_state,
     cover_position,
-    direct_endpoint_id,
     endpoint_value,
     find_endpoint,
     find_endpoint_id,
@@ -237,17 +237,12 @@ def test_is_io_homecontrol():
     assert not is_io_homecontrol(None)
 
 
-def test_direct_endpoint_id():
+def test_alarm_state_endpoint_id():
     state = {"id": 5, "name": "state", "ep_type": "signal"}
-    position = {"id": 1, "name": "position_set", "ep_type": "signal"}
-    # The alarm declares its state in its type, even when it is not shown
+    # Declared by the type, even when it is not shown
     alarm = {"category": "alarm", "type": {"endpoints": [state]}}
-    assert direct_endpoint_id(alarm) == 5
-    assert (
-        direct_endpoint_id({"category": "shutter", "show_endpoints": [position]}) == 1
-    )
-    assert direct_endpoint_id({"category": "pir", "show_endpoints": [position]}) is None
-    assert direct_endpoint_id(None) is None
+    assert alarm_state_endpoint_id(alarm) == 5
+    assert alarm_state_endpoint_id({**alarm, "category": "pir"}) is None
 
 
 def test_cover_position():
