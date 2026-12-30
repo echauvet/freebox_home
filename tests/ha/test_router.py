@@ -88,8 +88,12 @@ async def test_forgotten_host(
 
     # Back after its device was deleted: tracked again, without a reload
     registry = dr.async_get(hass)
-    device = registry.async_get_device(
-        connections={(dr.CONNECTION_NETWORK_MAC, HOST_MAC)}
+    device = next(
+        device
+        for device in dr.async_entries_for_config_entry(
+            registry, init_integration.entry_id
+        )
+        if (dr.CONNECTION_NETWORK_MAC, dr.format_mac(HOST_MAC)) in device.connections
     )
     registry.async_remove_device(device.id)
     await hass.async_block_till_done()
