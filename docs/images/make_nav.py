@@ -74,10 +74,10 @@ BUTTONS = {
     ),
     "entities": ("Entités", "Ce que vous obtenez", "Entities", "What you get"),
     "faq": (
-        "Comment faire ?",
-        "Les questions fréquentes",
-        "How do I…?",
-        "Frequent questions",
+        "Exemples",
+        "Des automatisations prêtes",
+        "Examples",
+        "Ready-made automations",
     ),
     "troubleshooting": (
         "Dépannage",

@@ -65,6 +65,8 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The event connection and the polls no longer log in at the same time: it could
   leave a session open on the box, or have a valid authorization refused.
 - An incomplete login answer is a refused login, not an unexpected error.
+- READMEs: shorter, with a table of the options; the options page names parental
+  control instead of the former filters.
 - JSON cut short by a box that restarts is handled as no answer: the setup is
   retried instead of failing for good.
 - The alarm is no longer always `unknown` on boxes that leave its state out of

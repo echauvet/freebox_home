@@ -91,7 +91,7 @@
                             "poll_calls_interval": "Missed calls (60-3600 s, default 300).",
                             "poll_wifi_interval": "Wi-Fi state (60-3600 s, default 300).",
                             "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800).",
-                            "poll_settings_interval": "Shares, DMZ, UPnP, screen, 4G, Wi-Fi networks, parental filters, port forwards (60-86400 s, default 900). Only while one of their entities is enabled.",
+                            "poll_settings_interval": "Shares, DMZ, UPnP, screen, 4G, Wi-Fi networks, parental control, port forwards (60-86400 s, default 900). Only while one of their entities is enabled.",
                             "poll_line_interval": "xDSL or fibre line details (60-3600 s, default 300). Only while one of their entities is enabled.",
                             "poll_downloads_interval": "Download rates and mode (15-3600 s, default 60). Only while one of their entities is enabled.",
                             "poll_players_interval": "State and volume of the Freebox Players (10-600 s, default 30). Only while a player entity is enabled."

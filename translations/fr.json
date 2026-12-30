@@ -91,7 +91,7 @@
                             "poll_calls_interval": "Appels manqués (60-3600 s, défaut 300).",
                             "poll_wifi_interval": "État du Wi-Fi (60-3600 s, défaut 300).",
                             "poll_storage_interval": "Espace libre des disques et état RAID (300-86400 s, défaut 1800).",
-                            "poll_settings_interval": "Partages, DMZ, UPnP, écran, 4G, réseaux Wi-Fi, filtres parentaux, redirections de ports (60-86400 s, 900 par défaut). Seulement si l'une de leurs entités est activée.",
+                            "poll_settings_interval": "Partages, DMZ, UPnP, écran, 4G, réseaux Wi-Fi, contrôle parental, redirections de ports (60-86400 s, 900 par défaut). Seulement si l'une de leurs entités est activée.",
                             "poll_line_interval": "Détails de la ligne xDSL ou fibre (60-3600 s, 300 par défaut). Seulement si l'une de leurs entités est activée.",
                             "poll_downloads_interval": "Débits et mode des téléchargements (15-3600 s, 60 par défaut). Seulement si l'une de leurs entités est activée.",
                             "poll_players_interval": "État et volume des Freebox Players (10-600 s, 30 par défaut). Seulement si une entité de lecteur est activée."

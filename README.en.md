@@ -30,7 +30,7 @@
   <a href="#configuration"><img src="docs/images/nav-configuration.svg" width="240" alt="Configuration: authorize Home Assistant"></a>
   <br>
   <a href="#entities"><img src="docs/images/nav-entities.svg" width="240" alt="Entities: what you get"></a>
-  <a href="#how-do-i"><img src="docs/images/nav-faq.svg" width="240" alt="How do I…? Frequent questions"></a>
+  <a href="#examples"><img src="docs/images/nav-faq.svg" width="240" alt="Examples: ready-made automations"></a>
   <a href="#troubleshooting"><img src="docs/images/nav-troubleshooting.svg" width="240" alt="Troubleshooting: problems and fixes"></a>
 </p>
 
@@ -57,10 +57,11 @@ not go through the Freebox, so it does not show here.
 You need Home Assistant 2026.9 or later.
 
 - **With HACS** (recommended): ⋮ → **Custom repositories**, add
-  `https://github.com/echauvet/freebox_home` as an **Integration**, install
-  **Freebox Home**, then restart Home Assistant.
-- **By hand**: copy this repository into `config/custom_components/freebox_home/`,
-  then restart Home Assistant.
+  `https://github.com/echauvet/freebox_home` as an **Integration**, then install
+  **Freebox Home**.
+- **By hand**: copy this repository into `config/custom_components/freebox_home/`.
+
+Then restart Home Assistant.
 
 ## Configuration
 
@@ -69,8 +70,8 @@ You need Home Assistant 2026.9 or later.
        alt="Three steps: 1. add Freebox Home in Settings, Devices and services; 2. accept the request on the Freebox Server screen or in the Freebox Connect app; 3. grant the permissions in Freebox OS, Access management, Applications">
 </p>
 
-1. **Settings → Devices & services → Add integration → Freebox Home**. At home:
-   host `mafreebox.freebox.fr`, port `443`.
+1. **Settings → Devices & services → Add integration → Freebox Home**: host
+   `mafreebox.freebox.fr`, port `443`.
 2. Accept the request on the Freebox screen or in the Freebox Connect app.
 3. In Freebox OS, **Freebox settings → Access management → Applications**, give
    Home Assistant the permissions you need:
@@ -83,15 +84,11 @@ You need Home Assistant 2026.9 or later.
    | Calls | Missed calls |
    | Parental control and profiles, downloads, Freebox Player | The matching entities, if you enable them |
 
-**From outside**: open http://mafreebox.freebox.fr/api_version and use
-`api_domain` as host and `https_port` as port.
+**From outside**: enable remote access in Freebox OS, then use `api_domain` as
+host and `https_port` as port, both shown on
+http://mafreebox.freebox.fr/api_version.
 
 ## Entities
-
-<p align="center">
-  <img src="docs/images/entity-map.svg" width="760"
-       alt="Entity map: router, Freebox Home, network and storage produce sensors, the alarm, shutters, cameras, trackers, LAN ports, disks and RAIDs">
-</p>
 
 | Type | What you get |
 |---|---|
@@ -102,19 +99,26 @@ You need Home Assistant 2026.9 or later.
 | Cameras | Live video and snapshots |
 | Presence | The devices connected to the Freebox |
 | Buttons | Reboot, mark calls as read; ring the phones\*, WPS\*, wake a device\* |
-| Switches | Wi-Fi, plugs and relays; Wi-Fi networks\*, parental control\*, port forwarding\*, shares\*, 4G backup\*… |
+| Switches | Wi-Fi, plugs and relays; Wi-Fi networks\*, internet access per profile\*, port forwarding\*, shares\*, 4G backup\*… |
 | Players and settings | Freebox Players\*, screen brightness\*, download mode\* |
 
-\* Disabled at first: the box is only asked about those you enable.
+\* Disabled at first. To enable one: **Freebox Home → Entities**, pick it, then
+⚙ → *Enabled*.
 
-The box is asked as little as possible: every 10 seconds while the alarm is
-armed, every minute otherwise. To read a shutter or a sensor at once, use the
-`homeassistant.update_entity` action.
+**Actions**: `freebox_home.add_download` adds a download from a link;
+`homeassistant.update_entity` reads a shutter or a sensor again at once.
 
 ## Options
 
-**Settings → Devices & services → Freebox Home → Configure**: alarm code,
-update pace and automatic reboot.
+**Settings → Devices & services → Freebox Home → Configure**
+
+| Option | At first |
+|---|---|
+| Alarm code | None |
+| How often the box is read | Alarm and shutters: 10 s while armed, 1 min otherwise; the rest: 30 s to 30 min |
+| Follow-up after a command | Every 3 s, for 1 min at most |
+| Reboot when io-homecontrol hangs | Yes |
+| Scheduled reboot | No |
 
 **Keep the default paces**: asked too often, some Freeboxes become unstable
 after a day or two, and io-homecontrol shutters stop moving.
@@ -126,26 +130,45 @@ after a day or two, and io-homecontrol shutters stop moving.
        alt="A shutter gets an order and does not move; if two shutters in a row, or the same one three times, fail within an hour: the box is rebooted and an alert tells you; otherwise an alert advises rebooting it.">
 </p>
 
-If two io-homecontrol shutters in a row, or the same one three times, ignore an
-order within an hour, the box is rebooted and an alert tells you. Never within
-6 hours after a start. On by default; when off, the alert only advises a reboot.
+The box is never rebooted this way within 6 hours after a start.
 
 > [!WARNING]
 > A reboot cuts the internet, the phone and the link with the alarm for a few
 > minutes.
 
-## How do I…?
+## Troubleshooting
 
-| You want to… | Do this |
+| Problem | What to do |
 |---|---|
-| Know who is home | Assign your phone's *Presence* to your person: **Settings → People** |
-| Enable a disabled entity | **Freebox Home → Entities**, pick it, then ⚙ → *Enabled*; also give the permission in Freebox OS |
-| Change the host or port | **Freebox Home → ⋮ → Reconfigure** |
-| Add a download | `freebox_home.add_download` action with a link |
-| Automate | Start from the examples below |
+| **New authorization requested** | Open the notification, submit, then accept on the box screen. |
+| **Cannot connect** | Check the host and port: **Freebox Home → ⋮ → Reconfigure**. |
+| **No alarm or shutters** | Give the *Home automation and alarm* permission. |
+| **Entity enabled but unavailable** | Give the matching permission in Freebox OS. |
+| **io-homecontrol shutters stuck, or false position alert** | Reboot the box. |
+| **"Migration error"** | From a 1.x, install [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) first, or delete and add the Freebox again. |
+
+**To report a problem**, attach the diagnostics (device page → ⋮ → *Download
+diagnostics*), your Freebox model and your Home Assistant and integration
+versions.
+
+### Known limitations
+
+- **io-homecontrol shutter moved by its remote**: the Freebox does not always
+  report these moves, so its position may stay wrong. Do not rely on it in an
+  automation.
+- **Alarm disarmed**: a door, a motion, or an alarm change made outside Home
+  Assistant can take a minute to show.
+- **Very short motion**: it may not show; the alarm still goes off.
+- **Alarm**: no "night" mode.
+- **Cameras**: Home Assistant must be on the Freebox network.
+
+## Examples
+
+**Know who is home**: in **Settings → People**, assign your phone's *Presence*
+to your person.
 
 <details>
-<summary><b>Automations and a card</b> (entity names depend on your devices)</summary>
+<summary><b>Three automations</b> (adapt the entity names)</summary>
 
 ```yaml
 # Get notified when a door opens while the alarm is armed
@@ -185,47 +208,7 @@ automation:
           message: "The Freebox lost its internet connection"
 ```
 
-```yaml
-# Dashboard card with the alarm and missed calls
-type: vertical-stack
-cards:
-  - type: alarm-panel
-    entity: alarm_control_panel.alarm
-    states: [arm_home, arm_away]
-  - type: entities
-    entities:
-      - sensor.freebox_server_missed_calls
-      - button.freebox_server_mark_calls_as_read
-      - switch.freebox_server_wi_fi
-```
-
 </details>
-
-## Troubleshooting
-
-| Problem | What to do |
-|---|---|
-| **New authorization requested** | Open the notification, submit, then accept on the box screen. |
-| **Cannot connect** | Check the host and port; from outside, enable remote access in Freebox OS. |
-| **No alarm or shutters** | Give the *Home automation and alarm* permission. |
-| **io-homecontrol shutters no longer move** | Reboot the box. |
-| **Alert: false shutter positions** | Reboot the box when it suits you. |
-| **"Migration error"** | From a 1.x, install [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) first, or delete and add the Freebox again. |
-
-**To report a problem**, attach the diagnostics (device page → ⋮ → *Download
-diagnostics*), your Freebox model and your Home Assistant and integration
-versions.
-
-## Known limitations
-
-- **io-homecontrol shutter moved by its remote**: its position may stay wrong,
-  as the Freebox does not always report these moves. Read it again with
-  `homeassistant.update_entity`, and do not rely on it in an automation.
-- With the alarm disarmed, a door or a motion can take a minute to show.
-- An alarm armed or disarmed outside Home Assistant can take a minute to show;
-  it has no "night" mode.
-- A very short motion may not show (the alarm still goes off).
-- Cameras need Home Assistant to be on the Freebox network.
 
 ## Removal
 
