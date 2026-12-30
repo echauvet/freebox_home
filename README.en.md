@@ -81,7 +81,7 @@ You need Home Assistant 2026.9 or later.
    | Cameras | The camera images |
    | Freebox settings | Wi-Fi, reboot, settings |
    | Calls | Missed calls |
-   | Parental control, downloads, Freebox Player | The matching entities, if you enable them |
+   | Parental control and profiles, downloads, Freebox Player | The matching entities, if you enable them |
 
 **From outside**: open http://mafreebox.freebox.fr/api_version and use
 `api_domain` as host and `https_port` as port.

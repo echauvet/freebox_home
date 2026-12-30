@@ -21,7 +21,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from .conftest import async_poll
-from .const import BSS_ID, HOST_MAC, MAC, PARENTAL_ID, PLAYER_ID, REDIR_ID
+from .const import BSS_ID, HOST_MAC, MAC, PLAYER_ID, PROFILE_ID, REDIR_ID
 
 GROUPS = ("settings", "line", "downloads", "players")
 
@@ -82,7 +82,9 @@ async def test_states(hass: HomeAssistant, enabled: MockConfigEntry) -> None:
     assert _state(hass, "switch", f"{MAC} samba_file_share").state == STATE_ON
     assert _state(hass, "switch", f"{MAC} led_strip").state == STATE_ON
     assert _state(hass, "switch", f"{MAC} bss {BSS_ID}").state == STATE_ON
-    assert _state(hass, "switch", f"{MAC} parental {PARENTAL_ID}").state == STATE_ON
+    profile = _state(hass, "switch", f"{MAC} profile {PROFILE_ID}")
+    assert profile.state == STATE_ON
+    assert "Enfants" in profile.attributes["friendly_name"]
     redir = _state(hass, "switch", f"{MAC} redir {REDIR_ID}")
     assert redir.state == STATE_ON
     assert "NAS" in redir.attributes["friendly_name"]
@@ -129,25 +131,35 @@ async def test_setting_commands(
 async def test_list_commands(
     hass: HomeAssistant, enabled: MockConfigEntry, mock_api: MagicMock
 ) -> None:
-    """Wi-Fi network, parental filter and port forward switches."""
+    """Wi-Fi network, parental control and port forward switches."""
     await _call(hass, "switch", "turn_off", _eid(hass, "switch", f"{MAC} bss {BSS_ID}"))
     mock_api.wifi.edit_wifi_bss.assert_awaited_with(
-        BSS_ID, {"bss_params": {"enabled": False}}
+        BSS_ID, {"config": {"enabled": False}}
     )
-    parental = _eid(hass, "switch", f"{MAC} parental {PARENTAL_ID}")
+    parental = _eid(hass, "switch", f"{MAC} profile {PROFILE_ID}")
+    # A device added in Freebox OS since the last poll is kept
+    mock_api.parental.get_network_controls.return_value[0]["macs"].append("new")
+    kept = {"macs": [HOST_MAC, "new"], "cdayranges": []}
+    mock_api.parental.get_profiles.reset_mock()
     await _call(hass, "switch", "turn_off", parental)
-    mock_api.parental.edit_parental_filter.assert_awaited_with(
-        PARENTAL_ID, {"forced": True, "forced_mode": "denied"}
+    mock_api.parental.edit_network_control.assert_awaited_with(
+        PROFILE_ID,
+        {**kept, "override": True, "override_mode": "denied", "override_until": 0},
     )
     await _call(hass, "switch", "turn_on", parental)
-    mock_api.parental.edit_parental_filter.assert_awaited_with(
-        PARENTAL_ID, {"forced": False}
+    mock_api.parental.edit_network_control.assert_awaited_with(
+        PROFILE_ID, {**kept, "override": False}
     )
+    mock_api.parental.get_profiles.assert_not_awaited()  # no new profile
     redir = _eid(hass, "switch", f"{MAC} redir {REDIR_ID}")
     await _call(hass, "switch", "turn_off", redir)
     mock_api.fw.edit_port_forwarding_configuration.assert_awaited_with(
         REDIR_ID, {"enabled": False}
     )
+    # An answer that is no list leaves the known forwards alone
+    mock_api.fw.get_all_port_forwarding_configuration.return_value = None
+    await _call(hass, "switch", "turn_on", redir)
+    assert REDIR_ID in enabled.runtime_data.features.redirs
 
 
 async def test_buttons(
@@ -244,8 +256,8 @@ async def test_player(
     await _call(hass, "media_player", "volume_mute", entity_id, is_volume_muted=True)
     player_api.update_player_volume.assert_awaited_with(mute=True, player_id=PLAYER_ID)
     for service, command in (
-        ("media_play", "play"),
-        ("media_pause", "pause"),
+        ("media_play", "play_pause"),
+        ("media_pause", "play_pause"),
         ("media_stop", "stop"),
         ("media_next_track", "next"),
         ("media_previous_track", "prev"),

@@ -81,7 +81,7 @@ Il faut Home Assistant 2026.9 ou plus récent.
    | Caméras | Les images des caméras |
    | Réglages de la Freebox | Le Wi-Fi, le redémarrage, les réglages |
    | Appels | Les appels manqués |
-   | Contrôle parental, téléchargements, Freebox Player | Les entités du même nom, si vous les activez |
+   | Contrôle parental et profils, téléchargements, Freebox Player | Les entités du même nom, si vous les activez |
 
 **Depuis l'extérieur** : ouvrez http://mafreebox.freebox.fr/api_version et
 utilisez `api_domain` comme hôte et `https_port` comme port.

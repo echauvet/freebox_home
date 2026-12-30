@@ -32,9 +32,9 @@ The library evolved slowly and needed workarounds: blocking file and SSL work
 in the event loop, refusals only readable by parsing their message, non-JSON
 answers while the box restarts, a new authorization asked for when the token
 file was unreadable. The integration uses only about sixty calls, so owning
-them was simpler and safer: each one is tested here, with the same paths and
-payloads as `freebox-api` 1.3.1, and the same token file (no new
-authorization when upgrading).
+them was simpler and safer: each one is tested here, against the documentation
+of the box, with the same token file as `freebox-api` (no new authorization
+when upgrading).
 
 Thanks to `freebox-api`, which this builds on; the improvements were offered
 back to it ([hacf-fr/freebox-api#1108](https://github.com/hacf-fr/freebox-api/pull/1108)).
@@ -55,7 +55,7 @@ Access.request("get", "wifi/bss/")
 https://host:port/api/v6/wifi/bss/   header X-Fbx-App-Auth: <session token>
         │
         ├─ success          → "result"
-        ├─ auth_required    → log in again, send once more
+        ├─ auth_required    → log in again (once for all requests), send once more
         ├─ insufficient_rights → InsufficientPermissionsError
         ├─ other refusal    → HttpRequestError (error_code: "nodev"…)
         └─ not JSON         → aiohttp.ClientResponseError (box restarting)
@@ -63,8 +63,10 @@ https://host:port/api/v6/wifi/bss/   header X-Fbx-App-Auth: <session token>
 
 ## Add a call
 
-1. Add the method to its group in `endpoints.py` (path from the Freebox OS
-   documentation, `https://mafreebox.freebox.fr/doc`).
+1. Add the method to its group in `endpoints.py` (verb, path and body
+   from the documentation the box serves itself, complete and up to date:
+   `https://mafreebox.freebox.fr/doc/index.html`; the public site lacks groups).
+   A call added after v6 gives its version: `/api/v8/network_control`.
 2. Add its row (verb, path, body) to `ENDPOINTS` in `tests/test_api.py`:
    `test_every_endpoint_tested` fails until you do.
 3. The Home Assistant test mock (`tests/ha/conftest.py`) only accepts methods

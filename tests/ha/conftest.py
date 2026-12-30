@@ -44,12 +44,13 @@ from .const import (  # noqa: E402
     HOSTS,
     LAN_PORT_STATS,
     LAN_PORTS,
-    PARENTAL_FILTERS,
+    NETWORK_CONTROLS,
     PERMISSIONS,
     PLAYER_STATUS,
     PLAYER_VOLUME,
     PLAYERS,
     PORT,
+    PROFILES,
     RAIDS,
     REDIRS,
     SETTINGS,
@@ -131,7 +132,7 @@ SETTING_CALLS: dict[str, tuple[str, str, str]] = {
     "upnpav": ("upnpav", "get_configuration", "set_configuration"),
     "airmedia": ("airmedia", "get_configuration", "set_configuration"),
     "lcd": ("lcd", "get_configuration", "set_configuration"),
-    "lte": ("connection", "get_lte_config", "set_lte_config"),
+    "lte": ("connection", "get_aggregation", "set_aggregation"),
 }
 
 
@@ -152,10 +153,11 @@ def _mock_features(api: MagicMock) -> None:
     api.wifi.get_ap_list = AsyncMock(return_value=copy.deepcopy(WIFI_APS))
     api.wifi.edit_wifi_bss = AsyncMock()
     api.wifi.start_wps_session = AsyncMock()
-    api.parental.get_parental_filters = AsyncMock(
-        return_value=copy.deepcopy(PARENTAL_FILTERS)
+    api.parental.get_network_controls = AsyncMock(
+        return_value=copy.deepcopy(NETWORK_CONTROLS)
     )
-    api.parental.edit_parental_filter = AsyncMock()
+    api.parental.get_profiles = AsyncMock(return_value=copy.deepcopy(PROFILES))
+    api.parental.edit_network_control = AsyncMock()
     api.fw.get_all_port_forwarding_configuration = AsyncMock(
         return_value=copy.deepcopy(REDIRS)
     )

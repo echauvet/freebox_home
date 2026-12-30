@@ -57,6 +57,14 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   leaves the cover `opening` or `closing`, nor does the late failure of an older
   command end the travel of a newer one.
 - The repair alert no longer says that the box was rebooted when it refused to.
+- Checked against the documentation served by the box (API 16.1): adding a
+  download, play and pause on a Freebox Player, turning one Wi-Fi network on or
+  off, and 4G aggregation were sent in a form the box does not document.
+- Parental control uses the user profiles of Freebox OS: the filters it relied on
+  no longer work since API 8. One switch per profile replaces those per filter.
+- The event connection and the polls no longer log in at the same time: it could
+  leave a session open on the box, or have a valid authorization refused.
+- An incomplete login answer is a refused login, not an unexpected error.
 - JSON cut short by a box that restarts is handled as no answer: the setup is
   retried instead of failing for good.
 - The alarm is no longer always `unknown` on boxes that leave its state out of

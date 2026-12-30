@@ -172,13 +172,13 @@ class FreeboxPlayer(FreeboxFeatureEntity, MediaPlayerEntity):
 
     @override
     async def async_media_play(self) -> None:
-        """Play."""
-        await self._async_command(self._control("play"))
+        """Play: the box only has a play/pause toggle."""
+        await self._async_command(self._control("play_pause"))
 
     @override
     async def async_media_pause(self) -> None:
-        """Pause."""
-        await self._async_command(self._control("pause"))
+        """Pause: the same toggle."""
+        await self._async_command(self._control("play_pause"))
 
     @override
     async def async_media_stop(self) -> None:

@@ -1,4 +1,4 @@
-"""Switches: Wi-Fi, settings, Wi-Fi networks, parental filters, forwards, node slots."""
+"""Switches: Wi-Fi, settings, Wi-Fi networks, parental control, forwards, node slots."""
 
 from __future__ import annotations
 
@@ -30,7 +30,6 @@ from .logic.features import (
     bss_enabled,
     bss_label,
     parental_allowed,
-    parental_label,
     redir_label,
     setting_flag,
 )
@@ -70,7 +69,7 @@ async def async_setup_entry(
         async_add_entities,
         TOPIC_SETTINGS,
         lambda: features.parental,
-        lambda filter_id: [FreeboxParentalSwitch(router, filter_id)],
+        lambda profile_id: [FreeboxParentalSwitch(router, profile_id)],
     )
     async_add_new_entities(
         entry,
@@ -251,29 +250,31 @@ class FreeboxBssSwitch(FreeboxFeatureSwitch):
 
 
 class FreeboxParentalSwitch(FreeboxFeatureSwitch):
-    """Internet access of the devices of a parental filter (off = blocked)."""
+    """Internet access of the devices of a user profile (off = blocked)."""
 
     _attr_translation_key = "parental"
     _watch_key = "parental"
 
-    def __init__(self, router: FreeboxRouter, filter_id: int) -> None:
-        """Name it after the filter description."""
+    def __init__(self, router: FreeboxRouter, profile_id: int) -> None:
+        """Name it after the profile."""
         super().__init__(router)
-        self._filter_id = filter_id
-        self._attr_unique_id = f"{router.mac} parental {filter_id}"
+        self._profile_id = profile_id
+        # Not "parental <id>": those were filters, with ids of their own
+        self._attr_unique_id = f"{router.mac} profile {profile_id}"
         self._attr_translation_placeholders = {
-            "name": parental_label(router.features.parental[filter_id])
+            "name": router.features.profile_names.get(profile_id)
+            or f"Profile {profile_id}"
         }
 
     @property
     @override
     def is_on(self) -> bool | None:
         """Access allowed right now."""
-        return parental_allowed(self._router.features.parental.get(self._filter_id))
+        return parental_allowed(self._router.features.parental.get(self._profile_id))
 
     @override
     async def _async_set(self, on: bool) -> None:
-        await self._router.features.async_set_parental(self._filter_id, on)
+        await self._router.features.async_set_parental(self._profile_id, on)
 
 
 class FreeboxRedirSwitch(FreeboxFeatureSwitch):

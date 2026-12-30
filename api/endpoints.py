@@ -1,7 +1,11 @@
 """The Freebox OS API calls used by the integration, grouped as on the box.
 
 Each method is one request; it returns the ``result`` of the answer. Paths
-follow the Freebox OS API documentation (``https://mafreebox.freebox.fr/doc``).
+follow the Freebox OS API documentation, served in full by the box itself
+(``https://mafreebox.freebox.fr/doc/index.html``; the public site lacks groups).
+
+Paths are relative to the version the client uses (v6). A call added to the API
+later gives its own version in an absolute path (``/api/v8/...``).
 """
 
 from __future__ import annotations
@@ -52,13 +56,13 @@ class Connection(Group):
         """GET ``connection/ftth/``."""
         return await self._access.get("connection/ftth/")
 
-    async def get_lte_config(self) -> Any:
-        """GET ``connection/lte/config/``."""
-        return await self._access.get("connection/lte/config/")
+    async def get_aggregation(self) -> Any:
+        """GET ``connection/aggregation`` (xDSL and 4G, API v10)."""
+        return await self._access.get("/api/v10/connection/aggregation")
 
-    async def set_lte_config(self, config: Payload) -> Any:
-        """PUT ``connection/lte/config/``."""
-        return await self._access.put("connection/lte/config/", config)
+    async def set_aggregation(self, config: Payload) -> Any:
+        """PUT ``connection/aggregation``."""
+        return await self._access.put("/api/v10/connection/aggregation", config)
 
 
 class Lan(Group):
@@ -145,7 +149,7 @@ class Wifi(Group):
         return await self._access.get("wifi/bss/")
 
     async def edit_wifi_bss(self, bss_id: str, config: Payload) -> Any:
-        """PUT ``wifi/bss/{bss_id}``."""
+        """PUT ``wifi/bss/{bss_id}``: changes go in ``config``."""
         return await self._access.put(f"wifi/bss/{bss_id}", config)
 
     async def get_ap_list(self) -> Any:
@@ -221,9 +225,9 @@ class Player(Group):
         return await self._access.put(self._path(player_id, "control/volume"), data)
 
     async def execute_media_control_command(self, command: str, player_id: int) -> Any:
-        """POST ``player/<id>/.../control/mediactrl``."""
+        """``play_pause``, ``stop``, ``prev``, ``next``, ``select_...``."""
         return await self._access.post(
-            self._path(player_id, "control/mediactrl"), {"name": command}
+            self._path(player_id, "control/mediactrl"), {"cmd": command}
         )
 
     async def open_media_url(self, url: str, player_id: int) -> Any:
@@ -234,15 +238,19 @@ class Player(Group):
 
 
 class Parental(Group):
-    """``parental/filter/``: parental control profiles."""
+    """Parental control: user profiles and their Internet access (API v8)."""
 
-    async def get_parental_filters(self) -> Any:
-        """GET ``parental/filter/``."""
-        return await self._access.get("parental/filter/")
+    async def get_profiles(self) -> Any:
+        """GET ``profile``: names of the profiles."""
+        return await self._access.get("/api/v8/profile")
 
-    async def edit_parental_filter(self, filter_id: int, config: Payload) -> Any:
-        """PUT ``parental/filter/{filter_id}``."""
-        return await self._access.put(f"parental/filter/{filter_id}", config)
+    async def get_network_controls(self) -> Any:
+        """GET ``network_control``: Internet access of every profile."""
+        return await self._access.get("/api/v8/network_control")
+
+    async def edit_network_control(self, profile_id: int, config: Payload) -> Any:
+        """PUT ``network_control/{profile_id}``."""
+        return await self._access.put(f"/api/v8/network_control/{profile_id}", config)
 
 
 class Fw(Group):
@@ -279,8 +287,8 @@ class Download(Group):
         return await self._access.put("downloads/throttling", {"throttling": mode})
 
     async def add_download_task_from_url(self, url: str) -> Any:
-        """POST ``downloads/add/``."""
-        return await self._access.post("downloads/add/", {"download_url": url})
+        """POST ``downloads/add``: the one call that takes a form, not JSON."""
+        return await self._access.post_form("downloads/add", {"download_url": url})
 
 
 class _Settings(Group):

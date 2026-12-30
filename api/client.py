@@ -214,8 +214,8 @@ class FreeboxClient:
         access = self.access
         if refresh:
             await access.refresh_permissions()
-        elif not access.session_token:
-            await access.login()
+        else:
+            await access.login()  # nothing sent when already logged in
         return dict(access.permissions)
 
     async def ws_connect(
@@ -236,7 +236,9 @@ class FreeboxClient:
         result = await self._login_call(
             session, "post", f"{base_url}login/authorize/", self.app_desc
         )
-        app_token, track_id = str(result["app_token"]), int(result["track_id"])
+        app_token, track_id = result.get("app_token"), result.get("track_id")
+        if not isinstance(app_token, str) or not isinstance(track_id, int):
+            raise AuthorizationError("Authorization answer without token")
         asked_user = False
         while True:
             status = (

@@ -1,6 +1,6 @@
 """Optional API groups of the box, fetched only while an entity watches them.
 
-Settings, Wi-Fi BSS, parental filters, port forwards, line, downloads, players.
+Settings, Wi-Fi BSS, parental control, port forwards, line, downloads, players.
 Lists are read once at startup to create the (disabled by default) entities.
 A key the API refuses is unsupported: its entities are unavailable. It is asked
 again only if it worked before (the refusal is then temporary), or once the box
@@ -68,7 +68,7 @@ def _setting_calls(api: FreeboxClient, key: str) -> tuple[Getter, Setter]:
         "upnpav": (api.upnpav.get_configuration, api.upnpav.set_configuration),
         "airmedia": (api.airmedia.get_configuration, api.airmedia.set_configuration),
         "lcd": (api.lcd.get_configuration, api.lcd.set_configuration),
-        "lte": (api.connection.get_lte_config, api.connection.set_lte_config),
+        "lte": (api.connection.get_aggregation, api.connection.set_aggregation),
     }
     return calls[key]
 
@@ -112,7 +112,9 @@ class FreeboxFeatures:
         self.settings: dict[str, dict[str, Any]] = {}
         self.bss: dict[str, dict[str, Any]] = {}
         self.ap_names: dict[Any, str] = {}
+        # Internet access of the user profiles, and their names
         self.parental: dict[int, dict[str, Any]] = {}
+        self.profile_names: dict[int, str] = {}
         self.redirs: dict[int, dict[str, Any]] = {}
         # Connection medium ("xdsl", "ftth"...), set by the system poll
         self.media: str | None = None
@@ -189,9 +191,7 @@ class FreeboxFeatures:
             self.ap_names = {
                 ap_id: str(ap.get("name") or ap_id) for ap_id, ap in aps.items()
             }
-        self.parental = _by_id(
-            await self._call("parental", self._api.parental.get_parental_filters)
-        )
+        await self._fetch_list("parental")
         self.redirs = _by_id(
             await self._call(
                 "redirs", self._api.fw.get_all_port_forwarding_configuration
@@ -220,12 +220,22 @@ class FreeboxFeatures:
     async def _fetch_list(self, key: str) -> None:
         request: Getter = {
             "bss": self._api.wifi.get_bss,
-            "parental": self._api.parental.get_parental_filters,
+            "parental": self._api.parental.get_network_controls,
             "redirs": self._api.fw.get_all_port_forwarding_configuration,
         }[key]
         items = await self._call(key, request)
-        if isinstance(items, list):
-            setattr(self, key, _by_id(items))
+        if not isinstance(items, list):
+            return
+        found = _by_id(items, "profile_id" if key == "parental" else "id")
+        if key == "parental" and found.keys() - self.parental.keys():
+            profiles = _by_id(
+                await self._call("profiles", self._api.parental.get_profiles)
+            )
+            self.profile_names = {
+                profile_id: str(profile.get("name") or "").strip()
+                for profile_id, profile in profiles.items()
+            }
+        setattr(self, key, found)
 
     def snapshot_settings(self) -> Snapshot:
         """Settings and lists, for change detection."""
@@ -329,9 +339,7 @@ class FreeboxFeatures:
     async def async_set_bss_enabled(self, bss_id: str, enabled: bool) -> None:
         """Turn one Wi-Fi network (BSS) on or off."""
         async with self._lock:
-            await self._api.wifi.edit_wifi_bss(
-                bss_id, {"bss_params": {"enabled": enabled}}
-            )
+            await self._api.wifi.edit_wifi_bss(bss_id, {"config": {"enabled": enabled}})
             await self._fetch_list("bss")
         self._signals.publish(TOPIC_SETTINGS)
 
@@ -340,11 +348,13 @@ class FreeboxFeatures:
         async with self._lock:
             await self._api.wifi.start_wps_session({"bssid": bss_id})
 
-    async def async_set_parental(self, filter_id: int, allow: bool) -> None:
-        """Allow or deny Internet access through a parental filter."""
-        payload = parental_payload(self.parental.get(filter_id) or {}, allow)
+    async def async_set_parental(self, profile_id: int, allow: bool) -> None:
+        """Allow or deny Internet access to the devices of a user profile."""
         async with self._lock:
-            await self._api.parental.edit_parental_filter(filter_id, payload)
+            # Its devices are sent back: read them now, not at the last poll
+            await self._fetch_list("parental")
+            payload = parental_payload(self.parental.get(profile_id) or {}, allow)
+            await self._api.parental.edit_network_control(profile_id, payload)
             await self._fetch_list("parental")
         self._signals.publish(TOPIC_SETTINGS)
 

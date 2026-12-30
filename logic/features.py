@@ -165,27 +165,23 @@ def bss_station_count(bss: Mapping[str, Any] | None) -> int | None:
 # ------------------------------------------------------- parental, firewall
 
 
-def parental_label(rule: Mapping[str, Any]) -> str:
-    """Description of a parental filter."""
-    return str(rule.get("desc") or "").strip() or f"Filter {rule.get('id')}"
-
-
 def parental_allowed(rule: Mapping[str, Any] | None) -> bool | None:
-    """Internet allowed by a parental filter right now (web only counts)."""
+    """Internet allowed for a user profile right now (web only counts)."""
     mode = (rule or {}).get("current_mode")
     return None if not isinstance(mode, str) else mode != "denied"
 
 
 def parental_payload(rule: Mapping[str, Any], allow: bool) -> dict[str, Any]:
-    """Update allowing or denying access now.
+    """Update allowing or denying access from now on, without end.
 
-    Allowing unforces when the planning allows anyway, so it applies again.
+    Allowing lifts the override when the rules allow anyway, so they apply again.
+    The devices and special days are sent back unchanged, as the API documents.
     """
-    if not allow:
-        return {"forced": True, "forced_mode": "denied"}
-    if rule.get("scheduled_mode") in ("allowed", "webonly"):
-        return {"forced": False}
-    return {"forced": True, "forced_mode": "allowed"}
+    kept = {key: rule[key] for key in ("macs", "cdayranges") if key in rule}
+    if allow and rule.get("rule_mode") in ("allowed", "webonly"):
+        return {**kept, "override": False}
+    mode = "allowed" if allow else "denied"
+    return {**kept, "override": True, "override_mode": mode, "override_until": 0}
 
 
 def redir_label(redir: Mapping[str, Any]) -> str:

@@ -240,14 +240,17 @@ BSS: list[dict[str, Any]] = [
     }
 ]
 WIFI_APS: list[dict[str, Any]] = [{"id": 0, "name": "5G"}]
-PARENTAL_ID = 1
-PARENTAL_FILTERS: list[dict[str, Any]] = [
+PROFILE_ID = 5
+PROFILES: list[dict[str, Any]] = [{"id": PROFILE_ID, "name": "Enfants"}]
+NETWORK_CONTROLS: list[dict[str, Any]] = [
     {
-        "id": PARENTAL_ID,
-        "desc": "Enfants",
+        "profile_id": PROFILE_ID,
+        "override": False,
+        "override_mode": "denied",
         "current_mode": "allowed",
-        "scheduled_mode": "allowed",
+        "rule_mode": "allowed",
         "macs": [HOST_MAC],
+        "cdayranges": [],
     }
 ]
 REDIR_ID = 2

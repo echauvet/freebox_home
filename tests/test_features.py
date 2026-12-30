@@ -11,7 +11,6 @@ from freebox_home.logic.features import (
     feature_group,
     ftth_values,
     parental_allowed,
-    parental_label,
     parental_payload,
     player_key,
     player_label,
@@ -109,16 +108,19 @@ def test_bss():
 
 
 def test_parental():
-    assert parental_label({"id": 4, "desc": " "}) == "Filter 4"
-    assert parental_label({"desc": "Kids"}) == "Kids"
     assert parental_allowed({"current_mode": "webonly"}) is True
     assert parental_allowed({"current_mode": "denied"}) is False
     assert parental_allowed(None) is None
-    assert parental_payload({}, False) == {"forced": True, "forced_mode": "denied"}
-    assert parental_payload({"scheduled_mode": "allowed"}, True) == {"forced": False}
-    assert parental_payload({"scheduled_mode": "denied"}, True) == {
-        "forced": True,
-        "forced_mode": "allowed",
+    denied = {"override": True, "override_mode": "denied", "override_until": 0}
+    assert parental_payload({}, False) == denied
+    rule = {"rule_mode": "allowed", "macs": ["m"], "cdayranges": [], "hosts": ["h"]}
+    kept = {"macs": ["m"], "cdayranges": []}
+    assert parental_payload(rule, False) == {**kept, **denied}
+    assert parental_payload(rule, True) == {**kept, "override": False}
+    assert parental_payload({"rule_mode": "denied"}, True) == {
+        "override": True,
+        "override_mode": "allowed",
+        "override_until": 0,
     }
 
 

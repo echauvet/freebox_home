@@ -7,6 +7,7 @@ tests hold for any model.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 import hashlib
 import hmac
@@ -48,8 +49,11 @@ class FakeBox:
     def __init__(self) -> None:
         self.app_token = TOKEN
         self.challenge: str | None = "challenge-1"  # None: no result
+        self.challenge_answer: dict[str, Any] | None = None  # raw result
         self.session = "session-1"
         self.logins = 0
+        self.rotate = False  # a login makes the previous challenge invalid
+        self.session_answer: dict[str, Any] | None = None  # raw result
         self.permissions = PERMISSIONS
         self.expire_next = False  # next request answers auth_required
         self.answers: dict[str, Any] = {}  # path -> raw answer (dict or text)
@@ -69,13 +73,18 @@ class FakeBox:
         app.router.add_get("/api/v6/login/authorize/{track}", self.get_authorize)
         app.router.add_get("/api/v6/ws/event", self.ws_event)
         app.router.add_route("*", "/api/v6/{path:.*}", self.request)
+        # Calls of a later API version: recorded with their absolute path
+        app.router.add_route("*", "/{path:api/v(?:8|10)/.*}", self.request)
         return app
 
     async def get_challenge(self, _request: web.Request) -> web.Response:
         if self.challenge is None:
             return web.json_response({"success": True})
         return web.json_response(
-            {"success": True, "result": {"challenge": self.challenge}}
+            {
+                "success": True,
+                "result": self.challenge_answer or {"challenge": self.challenge},
+            }
         )
 
     async def post_session(self, request: web.Request) -> web.Response:
@@ -92,6 +101,10 @@ class FakeBox:
                 }
             )
         self.logins += 1
+        if self.rotate:
+            self.challenge = f"challenge-{self.logins + 1}"
+        if self.session_answer is not None:
+            return web.json_response({"success": True, "result": self.session_answer})
         self.session = f"session-{self.logins}"
         return web.json_response(
             {
@@ -126,7 +139,13 @@ class FakeBox:
 
     async def request(self, request: web.Request) -> web.Response:
         path = request.match_info["path"]
-        body = await request.json() if request.can_read_body else None
+        if path.startswith("api/"):
+            path = f"/{path}"
+        body: Any = None
+        if request.content_type == "application/x-www-form-urlencoded":
+            body = await request.text()
+        elif request.can_read_body:
+            body = await request.json()
         if request.headers.get("X-Fbx-App-Auth") != self.session or self.expire_next:
             self.expire_next = False
             return web.json_response(
@@ -277,6 +296,9 @@ async def test_authorize_refused(box, session, tmp_path) -> None:
     with pytest.raises(AuthorizationError) as err:
         await _open(box, session, tmp_path / "token.conf")
     assert err.value.error_code == "ratelimited"
+    fake.authorize_answer = {"success": True, "result": {"track_id": 7}}
+    with pytest.raises(AuthorizationError, match="without token"):
+        await _open(box, session, tmp_path / "token.conf")
 
 
 # -------------------------------------------------------------- requests
@@ -358,6 +380,45 @@ async def test_login_without_result(box, session, tmp_path) -> None:
         await client.system.get_config()
 
 
+@pytest.mark.parametrize("answer", [{}, {"session_token": None}])
+async def test_login_without_token(box, session, tmp_path, answer) -> None:
+    """Nor is there a session without its token."""
+    fake, _server = box
+    fake.session_answer = answer
+    client = await _open(box, session, _token_file(tmp_path))
+    with pytest.raises(AuthorizationError, match="without session token"):
+        await client.system.get_config()
+
+
+async def test_login_without_challenge(box, session, tmp_path) -> None:
+    """A clear error, not a KeyError."""
+    fake, _server = box
+    fake.challenge_answer = {"logged_in": False}
+    client = await _open(box, session, _token_file(tmp_path))
+    with pytest.raises(AuthorizationError, match="without challenge"):
+        await client.system.get_config()
+
+
+async def test_concurrent_logins(box, session, tmp_path) -> None:
+    """One login for requests and WebSocket sent together, first or renewed.
+
+    Two at once left a session behind, or had the valid token refused when the
+    challenge changed in between.
+    """
+    fake, _server = box
+    fake.rotate = True
+    client = await _open(box, session, _token_file(tmp_path))
+    for logins in (1, 2):
+        _config, _nodes, ws = await asyncio.gather(
+            client.system.get_config(),
+            client.home.get_home_nodes(),
+            client.ws_connect(),
+        )
+        await ws.close()
+        assert fake.logins == logins
+        fake.session = "expired"  # the box forgets it: all are refused
+
+
 # ------------------------------------------------- endpoints, one by one
 
 # (call, HTTP verb, path, body sent)
@@ -367,13 +428,20 @@ ENDPOINTS: list[tuple[str, tuple[Any, ...], dict[str, Any], str, str, Any]] = [
     ("connection.get_status", (), {}, "GET", "connection/", None),
     ("connection.get_xdsl", (), {}, "GET", "connection/xdsl/", None),
     ("connection.get_ftth", (), {}, "GET", "connection/ftth/", None),
-    ("connection.get_lte_config", (), {}, "GET", "connection/lte/config/", None),
     (
-        "connection.set_lte_config",
+        "connection.get_aggregation",
+        (),
+        {},
+        "GET",
+        "/api/v10/connection/aggregation",
+        None,
+    ),
+    (
+        "connection.set_aggregation",
         ({"a": 1},),
         {},
         "PUT",
-        "connection/lte/config/",
+        "/api/v10/connection/aggregation",
         {"a": 1},
     ),
     ("lan.get_hosts_list", (), {}, "GET", "lan/browser/pub", None),
@@ -463,11 +531,11 @@ ENDPOINTS: list[tuple[str, tuple[Any, ...], dict[str, Any], str, str, Any]] = [
     ),
     (
         "player.execute_media_control_command",
-        ("play", 1),
+        ("play_pause", 1),
         {},
         "POST",
         "player/1/api/v6/control/mediactrl",
-        {"name": "play"},
+        {"cmd": "play_pause"},
     ),
     (
         "player.open_media_url",
@@ -477,13 +545,14 @@ ENDPOINTS: list[tuple[str, tuple[Any, ...], dict[str, Any], str, str, Any]] = [
         "player/1/api/v6/control/open",
         {"url": "tv:?c=2"},
     ),
-    ("parental.get_parental_filters", (), {}, "GET", "parental/filter/", None),
+    ("parental.get_profiles", (), {}, "GET", "/api/v8/profile", None),
+    ("parental.get_network_controls", (), {}, "GET", "/api/v8/network_control", None),
     (
-        "parental.edit_parental_filter",
+        "parental.edit_network_control",
         (3, {"a": 1}),
         {},
         "PUT",
-        "parental/filter/3",
+        "/api/v8/network_control/3",
         {"a": 1},
     ),
     ("fw.get_all_port_forwarding_configuration", (), {}, "GET", "fw/redir/", None),
@@ -511,8 +580,8 @@ ENDPOINTS: list[tuple[str, tuple[Any, ...], dict[str, Any], str, str, Any]] = [
         ("magnet:?x",),
         {},
         "POST",
-        "downloads/add/",
-        {"download_url": "magnet:?x"},
+        "downloads/add",
+        "download_url=magnet%3A%3Fx",  # a form
     ),
     ("upnpigd.get_configuration", (), {}, "GET", "upnpigd/config/", None),
     (

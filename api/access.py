@@ -2,11 +2,13 @@
 
 Login: the box sends a challenge; the password is HMAC-SHA1(app token,
 challenge). The session token then goes in the ``X-Fbx-App-Auth`` header. An
-expired session (``auth_required``, ``invalid_session``) is renewed once.
+expired session (``auth_required``, ``invalid_session``) is renewed once. The
+challenge changes often: one login at a time, shared by the waiting requests.
 """
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Mapping
 import hashlib
 import hmac
@@ -95,6 +97,7 @@ class Access:
         self._timeout = ClientTimeout(total=timeout)
         self.session_token: str | None = None
         self.permissions: dict[str, bool] = {}
+        self._login_lock = asyncio.Lock()
 
     @property
     def app_token(self) -> str:
@@ -107,23 +110,38 @@ class Access:
 
     # ------------------------------------------------------------------ login
 
-    async def login(self) -> None:
-        """Open a session: answer the challenge with the application token.
+    async def login(self, expired: str | None = None) -> None:
+        """Open a session, unless one other than ``expired`` is already open.
+
+        The event WebSocket and the polls may both ask: the second one waits,
+        then uses the session of the first.
 
         Raises:
             AuthorizationError: the box refuses the token (or the login).
         """
-        challenge = await self._login_step("get", "login/", None)
+        async with self._login_lock:
+            if self.session_token and self.session_token != expired:
+                return
+            self.session_token, self.permissions = await self._open_session()
+
+    async def _open_session(self) -> tuple[str, dict[str, bool]]:
+        """New ``(session token, permissions)``: answer the box challenge."""
+        challenge = (await self._login_step("get", "login/", None)).get("challenge")
+        if not isinstance(challenge, str):
+            raise AuthorizationError("Login answer without challenge")
         password = hmac.new(
-            self._app_token.encode(), str(challenge["challenge"]).encode(), hashlib.sha1
+            self._app_token.encode(), challenge.encode(), hashlib.sha1
         ).hexdigest()
         result = await self._login_step(
             "post", "login/session/", {"app_id": self.app_id, "password": password}
         )
-        self.session_token = result.get("session_token")
-        permissions = result.get("permissions")
-        self.permissions = dict(permissions) if isinstance(permissions, dict) else {}
-        _LOGGER.debug("Freebox session opened, permissions: %s", self.permissions)
+        token = result.get("session_token")
+        if not isinstance(token, str) or not token:
+            raise AuthorizationError("Login answer without session token")
+        granted = result.get("permissions")
+        permissions = dict(granted) if isinstance(granted, dict) else {}
+        _LOGGER.debug("Freebox session opened, permissions: %s", permissions)
+        return token, permissions
 
     async def refresh_permissions(self) -> None:
         """Read the permissions again: those of a session date from its login.
@@ -131,13 +149,12 @@ class Access:
         A new login that grants nothing new is closed at once, and the session
         in use is kept: repeated checks leave no session behind on the box.
         """
-        token, before = self.session_token, self.permissions
-        await self.login()
-        if token and self.permissions == before:
-            try:
-                await self.logout()
-            finally:
-                self.session_token = token
+        async with self._login_lock:
+            token, permissions = await self._open_session()
+            if self.session_token and permissions == self.permissions:
+                await self._send("post", "login/logout", token)
+            else:
+                self.session_token, self.permissions = token, permissions
 
     async def _login_step(
         self, verb: str, path: str, payload: Mapping[str, Any] | None
@@ -156,18 +173,22 @@ class Access:
 
         An expired session is not renewed just to close it.
         """
-        if self.session_token:
-            try:
-                await self._send("post", "login/logout", None)
-            finally:
-                self.session_token = None
+        token, self.session_token = self.session_token, None
+        if token:
+            await self._send("post", "login/logout", token)
 
     # --------------------------------------------------------------- requests
 
     async def request(
-        self, verb: str, path: str, payload: Mapping[str, Any] | None = None
+        self,
+        verb: str,
+        path: str,
+        payload: Mapping[str, Any] | None = None,
+        form: Mapping[str, str] | None = None,
     ) -> Any:
         """``result`` of an API request, logging in again once if needed.
+
+        The body is ``payload`` as JSON, or ``form`` URL-encoded.
 
         Raises:
             InsufficientPermissionsError: the application lacks the permission.
@@ -175,13 +196,13 @@ class Access:
             AuthorizationError: the login was refused.
             aiohttp.ClientError, TimeoutError: no usable answer.
         """
-        if not self.session_token:
-            await self.login()
-        answer = await self._send(verb, path, payload)
+        await self.login()
+        token = self.session_token
+        answer = await self._send(verb, path, token, payload, form)
         if answer.get("error_code") in SESSION_EXPIRED:
             _LOGGER.debug("Freebox session expired, logging in again")
-            await self.login()
-            answer = await self._send(verb, path, payload)
+            await self.login(expired=token)
+            answer = await self._send(verb, path, self.session_token, payload, form)
         if not answer.get("success"):
             message, code = _error(answer)
             if code == "insufficient_rights":
@@ -190,13 +211,19 @@ class Access:
         return answer.get("result")
 
     async def _send(
-        self, verb: str, path: str, payload: Mapping[str, Any] | None
+        self,
+        verb: str,
+        path: str,
+        token: str | None,
+        payload: Mapping[str, Any] | None = None,
+        form: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         response = await self.session.request(
             verb,
             self.url(path),
             json=payload,
-            headers={AUTH_HEADER: self.session_token or ""},
+            data=form,
+            headers={AUTH_HEADER: token or ""},
             timeout=self._timeout,
         )
         return await read_answer(response)
@@ -208,6 +235,10 @@ class Access:
     async def post(self, path: str, payload: Mapping[str, Any] | None = None) -> Any:
         """POST ``payload`` to ``path``."""
         return await self.request("post", path, payload)
+
+    async def post_form(self, path: str, form: Mapping[str, str]) -> Any:
+        """POST ``form`` to ``path``, URL-encoded instead of JSON."""
+        return await self.request("post", path, form=form)
 
     async def put(self, path: str, payload: Mapping[str, Any]) -> Any:
         """PUT ``payload`` to ``path``."""
@@ -224,21 +255,23 @@ class Access:
 
         ``kwargs`` go to ``aiohttp.ClientSession.ws_connect`` (``heartbeat``...).
         """
-        if not self.session_token:
-            await self.login()
+        await self.login()
+        token = self.session_token
         try:
-            return await self._ws_connect(path, **kwargs)
+            return await self._ws_connect(path, token, **kwargs)
         except WSServerHandshakeError as err:
             if err.status not in WS_SESSION_REFUSED:
                 raise
         _LOGGER.debug("Freebox WebSocket refused, logging in again")
-        await self.login()
-        return await self._ws_connect(path, **kwargs)
+        await self.login(expired=token)
+        return await self._ws_connect(path, self.session_token, **kwargs)
 
-    async def _ws_connect(self, path: str, **kwargs: Any) -> ClientWebSocketResponse:
+    async def _ws_connect(
+        self, path: str, token: str | None, **kwargs: Any
+    ) -> ClientWebSocketResponse:
         ws: ClientWebSocketResponse = await self.session.ws_connect(
             self.ws_url(path),
-            headers={AUTH_HEADER: self.session_token or ""},
+            headers={AUTH_HEADER: token or ""},
             **kwargs,
         )
         return ws
