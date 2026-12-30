@@ -42,46 +42,21 @@
   <br><sub>Box dessinées pour ce README, d'après leurs vraies formes et couleurs.</sub>
 </p>
 
-Pour les voir en photo : [Freebox Ultra sur free.fr](https://www.free.fr/freebox/freebox-ultra)
-· [toutes les Freebox sur Wikipédia](https://fr.wikipedia.org/wiki/Freebox).
+| Fonction | Delta | Ultra, Pop, Revolution, Mini 4K, One |
+|---|:---:|:---:|
+| Routeur, appareils du réseau, Wi-Fi, appels, disques | ✅ | ✅ |
+| Contrôle parental, redirections de ports, partages, téléchargements | ✅ | ✅ |
+| **Freebox Home** : alarme, détecteurs, volets, caméras, prises | ✅ | ❌ |
+| Ligne ADSL/VDSL ou fibre, secours 4G, écran de la box, téléphones, Freebox Player | *auto* | *auto* |
 
-| Votre box | Sortie | Comment la reconnaître |
-|---|:---:|---|
-| **Freebox Ultra** (et Ultra Essentiel) | 2024 | Livrée avec le Player Pop ou une Apple TV 4K |
-| **Freebox Delta** (et Delta S) | 2018 | Player conçu avec Devialet ; le Server porte la centrale d'alarme |
-| **Freebox Pop** | 2020 | Player Android TV (Player Pop) |
-| **Freebox Revolution** | 2010 | Server noir dessiné par Philippe Starck, horloge en façade |
-| **Freebox Mini 4K** | 2015 | Petit Server, Player Android TV |
-| **Freebox One** | 2018 | Un seul boîtier (Server et Player réunis), écran en façade. Service arrêté par Free fin 2025 |
-
-Le modèle s'affiche aussi dans Freebox OS, dans l'application Freebox et, une
-fois la box ajoutée, sur sa page dans Home Assistant.
-
-**Ce que vous obtenez selon votre box.** ✅ oui · ❌ non · *auto* : selon votre
-matériel ou votre abonnement, détecté tout seul.
-
-| Fonction | Ultra | Delta | Pop | Revolution | Mini 4K | One |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Routeur, appareils du réseau, Wi-Fi, appels, disques | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Freebox Home : alarme, détecteurs, volets, caméras | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Réseaux Wi-Fi, contrôle parental, redirections de ports, partages, téléchargements, réveil des appareils | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Détails de la ligne (ADSL/VDSL ou fibre) | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
-| Secours 4G | *auto* | ✅ | *auto* | ❌ | *auto* | *auto* |
-| Luminosité de l'écran de la box | *auto* | *auto* | *auto* | ✅ | *auto* | *auto* |
-| Faire sonner les téléphones | *auto* | *auto* | *auto* | *auto* | *auto* | *auto* |
-| Freebox Player (pas l'Apple TV) | *auto* | ✅ | ✅ | *auto* | *auto* | *auto* |
-
-**Freebox Home** (Delta uniquement) : alarme, détecteurs de mouvement et
-d'ouverture, télécommandes, caméras, volets et fenêtres io-homecontrol (Somfy
-io, Velux…), volets Somfy RTS et prises ou relais appairés. Le Pack Sécurité n'existe pas
-sur l'Ultra ; l'alarme Qiara proposée à la place passe par sa propre
-application, pas par la Freebox, et n'apparaît donc pas ici.
+*auto* : détecté selon votre matériel et votre abonnement. L'alarme Qiara de
+l'Ultra ne passe pas par la Freebox et n'apparaît donc pas ici.
 
 ## Installation
 
-Il faut Home Assistant 2026.9 ou plus récent ; rien d'autre à installer.
+Il faut Home Assistant 2026.9 ou plus récent.
 
-- **Avec HACS** (recommandé) : menu ⋮ → **Dépôts personnalisés**, ajoutez
+- **Avec HACS** (recommandé) : ⋮ → **Dépôts personnalisés**, ajoutez
   `https://github.com/echauvet/freebox_home` en tant qu'**Intégration**,
   installez **Freebox Home**, puis redémarrez Home Assistant.
 - **À la main** : copiez ce dépôt dans `config/custom_components/freebox_home/`,
@@ -95,31 +70,21 @@ Il faut Home Assistant 2026.9 ou plus récent ; rien d'autre à installer.
 </p>
 
 1. **Paramètres → Appareils et services → Ajouter une intégration → Freebox
-   Home**, ou acceptez la Freebox trouvée automatiquement. Chez vous : hôte
-   `mafreebox.freebox.fr`, port `443`.
-2. Acceptez la demande sur l'écran de la Freebox (ou dans l'app Freebox
-   Connect).
+   Home**. Chez vous : hôte `mafreebox.freebox.fr`, port `443`.
+2. Acceptez la demande sur l'écran de la Freebox ou dans l'app Freebox Connect.
 3. Dans Freebox OS, **Paramètres de la Freebox → Gestion des accès →
-   Applications**, cochez pour Home Assistant :
+   Applications**, donnez à Home Assistant les droits utiles :
 
    | Droit | Pour |
    |---|---|
    | Domotique et alarme | L'alarme, les détecteurs, les volets |
    | Caméras | Les images des caméras |
-   | Réglages de la Freebox | Le Wi-Fi, le redémarrage et les réglages optionnels |
+   | Réglages de la Freebox | Le Wi-Fi, le redémarrage, les réglages |
    | Appels | Les appels manqués |
-   | Contrôle parental\* | Les filtres parentaux |
-   | Gestionnaire de téléchargements\* | Les téléchargements |
-   | Contrôle du Freebox Player\* | Les Freebox Players |
+   | Contrôle parental, téléchargements, Freebox Player | Les entités du même nom, si vous les activez |
 
-   \* Seulement si vous activez ces entités, désactivées au départ.
-
-**Depuis l'extérieur de chez vous** : ouvrez
-http://mafreebox.freebox.fr/api_version et utilisez `api_domain` comme hôte et
-`https_port` comme port (par ex. `xxxxxxxx.fbxos.fr` et `44392`).
-
-Pour changer l'hôte ou le port plus tard : **⋮ → Reconfigurer** ; la box ne
-redemande pas d'autorisation.
+**Depuis l'extérieur** : ouvrez http://mafreebox.freebox.fr/api_version et
+utilisez `api_domain` comme hôte et `https_port` comme port.
 
 ## Entités
 
@@ -130,91 +95,27 @@ redemande pas d'autorisation.
 
 | Type | Ce que vous obtenez |
 |---|---|
-| Alarme | L'alarme Freebox : absent, présent, désarmé ; code facultatif |
-| Capteurs | Températures, ventilateurs, connexion et débits, appels manqués, espace disque, piles, dernière touche des télécommandes ; ligne ADSL/VDSL ou fibre\*, téléchargements\* |
-| Détecteurs | Mouvement, porte ou fenêtre ouverte, sabotage, câbles réseau branchés, disques en défaut |
-| Volets | Volets io-homecontrol avec position, affichés en ouverture ou en fermeture pendant leur course ([limite avec la télécommande](#limites-connues)) ; volets RTS (monter, descendre, stop) |
+| Alarme | Absent, présent, désarmé ; code facultatif |
+| Capteurs | Températures, ventilateurs, débits, appels manqués, disques, piles, télécommandes ; ligne\*, téléchargements\* |
+| Détecteurs | Mouvement, ouverture, sabotage, câbles réseau, disques en défaut |
+| Volets | io-homecontrol (Somfy io, Velux…) avec position ; Somfy RTS sans position |
 | Caméras | Vidéo en direct et images |
-| Présence | Les appareils connectés à votre Freebox |
-| Boutons | Redémarrer la Freebox, marquer les appels comme lus ; faire sonner les téléphones\*, WPS\*, réveiller un appareil\* |
-| Interrupteurs | Wi-Fi, prises et relais ; réseaux Wi-Fi\*, contrôle parental\*, redirections de ports\*, partages\*, secours 4G\*… |
-| Lecteurs | Freebox Players\* : état, volume, lecture |
-| Réglages | Luminosité de l'écran\*, mode de téléchargement\* |
+| Présence | Les appareils connectés à la Freebox |
+| Boutons | Redémarrer, marquer les appels comme lus ; faire sonner les téléphones\*, WPS\*, réveiller un appareil\* |
+| Interrupteurs | Wi-Fi, prises et relais ; réseaux Wi-Fi\*, contrôle parental\*, redirections\*, partages\*, secours 4G\*… |
+| Lecteurs et réglages | Freebox Players\*, luminosité de l'écran\*, mode de téléchargement\* |
 
-\* Désactivées au départ : activez celles qui vous servent, la box n'est
-sollicitée que pour elles.
-
-- Les nouveaux équipements Freebox Home apparaissent tout seuls.
-- Un équipement renommé dans l'application Freebox l'est aussi dans Home
-  Assistant, sauf si vous l'avez renommé dans Home Assistant.
-- L'action `freebox_home.add_download` ajoute un téléchargement depuis un lien.
+\* Désactivées au départ : la box n'est interrogée que pour celles que vous
+activez.
 
 ## Options
 
-**Paramètres → Appareils et services → Freebox Home → Configurer.**
+**Paramètres → Appareils et services → Freebox Home → Configurer** : code
+d'alarme, rythme de mise à jour et redémarrage automatique.
 
-- **Code d'alarme** : demandé pour armer et désarmer, si vous en mettez un.
-- **Rythme de mise à jour** de chaque type de donnée (alarme et détecteurs,
-  appareils connectés, état de la box…). Les valeurs par défaut conviennent à
-  la plupart des cas : plus court réagit plus vite mais fatigue la box.
-- **Redémarrage automatique** quand les volets io-homecontrol ne répondent
-  plus (activé), ou tous les N jours à heure fixe (désactivé).
-
-> [!WARNING]
-> Un redémarrage coupe internet, le téléphone et le lien avec l'alarme pendant
-> quelques minutes.
-
-## Comment faire ?
-
-**Armer ou désarmer l'alarme ?** Avec l'entité d'alarme (absent, présent,
-désarmé), par exemple dans une carte *Panneau d'alarme* ([exemple](#exemples)).
-Pour exiger un code : [Options](#options).
-
-**Savoir qui est à la maison ?** Chaque appareil connecté à la Freebox a une
-entité de *Présence* : « À la maison » quand il est connecté. Associez celle de
-votre téléphone à votre personne dans **Paramètres → Personnes**.
-
-**Fermer les volets automatiquement, être prévenu d'une porte ouverte ou d'une
-coupure d'internet ?** Copiez les automatisations prêtes à l'emploi des
-[Exemples](#exemples).
-
-**Activer le Wi-Fi invités, le contrôle parental, les téléchargements… ?**
-Ces entités sont désactivées au départ. **Paramètres → Appareils et services →
-Freebox Home → Entités**, choisissez-la, puis ⚙ → *Activée*. Cochez aussi le
-droit correspondant dans Freebox OS ([Configuration](#configuration)).
-
-**Redémarrer la Freebox ?** Bouton *Redémarrer* sur la page de la Freebox, ou
-laissez l'intégration le faire quand les volets ne répondent plus
-([Options](#options)).
-
-**Joindre la Freebox depuis ailleurs, ou changer son adresse ?** Sur la page
-**Freebox Home → ⋮ → Reconfigurer** ; voir aussi
-[Configuration](#configuration) pour l'hôte et le port à distance.
-
-**Ajouter un téléchargement à la Freebox ?** Action
-`freebox_home.add_download` avec la Freebox et le lien, depuis **Outils de développement →
-Actions** ou une automatisation.
-
-**Supprimer l'intégration ?** Voir [Désinstallation](#désinstallation).
-
-## Une box ménagée
-
-Interrogées sans arrêt, certaines Freebox fatiguent au bout d'un ou deux jours :
-le plus souvent, les volets io-homecontrol ne bougent plus alors que la box
-répond toujours. L'intégration la sollicite donc le moins possible :
-
-- la box signale elle-même les appareils qui arrivent ou partent, sans qu'on
-  ait à lui demander ;
-- une seule question à la fois, chacune à son rythme ;
-- rien n'est demandé pour les entités désactivées ou les fonctions que la box
-  n'a pas ;
-- quand la box redémarre, ses entités passent en indisponible, puis reviennent
-  dès qu'elle répond ;
-- si seule la partie domotique ne répond plus, seules ses entités passent en
-  indisponible.
-
-Gardez les rythmes par défaut : en réduire un est la première chose à annuler si
-la box devient instable.
+**Gardez les rythmes par défaut** : trop sollicitées, certaines Freebox
+deviennent instables au bout d'un ou deux jours, et les volets io-homecontrol
+ne bougent plus.
 
 ### Redémarrage quand les volets ne répondent plus
 
@@ -224,15 +125,23 @@ la box devient instable.
 </p>
 
 Si deux volets io-homecontrol de suite, ou trois fois le même, ignorent un ordre
-en moins d'une heure, l'intégration redémarre la box et vous prévient dans
-**Paramètres → Réparations**. Option désactivée : l'alerte vous conseille
-seulement de la redémarrer.
+en moins d'une heure, la box est redémarrée et une alerte vous prévient. Jamais
+dans les 6 heures qui suivent un démarrage. Option activée au départ ; sinon,
+l'alerte conseille seulement de redémarrer.
 
-- Jamais deux fois de suite : pas dans les 6 heures qui suivent un démarrage.
-- L'alerte disparaît dès qu'un volet réagit de nouveau.
-- Cela remplace une automatisation de redémarrage chaque nuit.
+> [!WARNING]
+> Un redémarrage coupe internet, le téléphone et le lien avec l'alarme pendant
+> quelques minutes.
 
-## Exemples
+## Comment faire ?
+
+| Vous voulez… | Faites |
+|---|---|
+| Savoir qui est à la maison | Associez la *Présence* de votre téléphone à votre personne : **Paramètres → Personnes** |
+| Activer une entité désactivée | **Freebox Home → Entités**, choisissez-la, puis ⚙ → *Activée* ; donnez aussi le droit dans Freebox OS |
+| Changer l'hôte ou le port | **Freebox Home → ⋮ → Reconfigurer** |
+| Ajouter un téléchargement | Action `freebox_home.add_download` avec un lien |
+| Automatiser | Partez des exemples ci-dessous |
 
 <details>
 <summary><b>Automatisations et carte</b> (les noms d'entités dépendent de vos appareils)</summary>
@@ -295,59 +204,40 @@ cards:
 
 | Problème | Que faire |
 |---|---|
-| **Home Assistant demande une nouvelle autorisation** | L'autorisation a été retirée ou la box remplacée : ouvrez la notification, validez, acceptez sur l'écran de la box. |
-| **Connexion impossible** | Vérifiez l'hôte et le port ; depuis l'extérieur, l'accès à distance doit être activé dans Freebox OS. Home Assistant réessaie tout seul. |
-| **Pas d'alarme ni de volets** | Cochez le droit *Domotique et alarme* (une alerte vous le rappelle) : ils apparaissent en moins d'une minute. |
-| **Les volets io-homecontrol ne bougent plus** | Redémarrez la box, ou laissez l'intégration le faire ([voir plus haut](#redémarrage-quand-les-volets-ne-répondent-plus)). |
-| **Alerte : fausses positions de volets** | La box indique une position que le volet n'a pas rejointe : redémarrez-la quand cela vous arrange. L'intégration ne le fait pas pour cela. |
-| **« Erreur de migration » après une mise à jour** | Votre installation date de la 1.x : installez d'abord la [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0) pour garder votre historique, ou supprimez puis rajoutez la Freebox. |
-| **Un appareil ne se met pas à jour** | Sur sa page : ⋮ → *Télécharger les diagnostics* (vos identifiants y sont masqués), et joignez-les à votre signalement. |
-| **Un appareil a été retiré de la Freebox** | Supprimez-le depuis sa page (⋮ → *Supprimer*). |
+| **Nouvelle autorisation demandée** | Ouvrez la notification, validez, puis acceptez sur l'écran de la box. |
+| **Connexion impossible** | Vérifiez l'hôte et le port ; depuis l'extérieur, activez l'accès à distance dans Freebox OS. |
+| **Pas d'alarme ni de volets** | Donnez le droit *Domotique et alarme*. |
+| **Les volets io-homecontrol ne bougent plus** | Redémarrez la box. |
+| **Alerte : fausses positions de volets** | Redémarrez la box quand cela vous arrange. |
+| **« Erreur de migration »** | Depuis une 1.x, installez d'abord la [2.1.0](https://github.com/echauvet/freebox_home/releases/tag/v2.1.0), ou supprimez puis rajoutez la Freebox. |
 
-**Pour signaler un problème** : sur la page **Freebox Home → ⋮**, activez la
-journalisation de débogage, reproduisez le problème, puis désactivez-la pour
-télécharger le journal. Indiquez le modèle de votre Freebox et les versions de
-Home Assistant et de l'intégration.
+**Pour signaler un problème**, joignez les diagnostics (page de l'appareil →
+⋮ → *Télécharger les diagnostics*), le modèle de votre Freebox et vos versions
+de Home Assistant et de l'intégration.
 
 ## Limites connues
 
-- L'alarme Freebox n'a pas de mode « nuit ».
-- Une alarme armée ou désarmée hors de Home Assistant peut mettre jusqu'à une
-  minute à s'afficher.
-- Un mouvement très bref peut ne pas apparaître dans Home Assistant (l'alarme
-  se déclenche quand même).
-- Un volet io-homecontrol actionné par sa télécommande peut garder une position
-  fausse dans Home Assistant : la Freebox ne signale pas toujours ces
-  mouvements, ou seulement en partie. Ne vous fiez pas à cette position dans
-  une automatisation.
-- Les caméras ne s'affichent que si Home Assistant est chez vous, sur le réseau
-  de la Freebox.
-- Si Home Assistant est relié à la box en Wi-Fi, couper le Wi-Fi le coupe aussi.
+- **Volet io-homecontrol actionné par sa télécommande** : sa position peut
+  rester fausse, car la Freebox ne signale pas toujours ces mouvements. Ne vous
+  y fiez pas dans une automatisation.
+- Une alarme armée ou désarmée hors de Home Assistant peut mettre une minute à
+  s'afficher ; elle n'a pas de mode « nuit ».
+- Un mouvement très bref peut ne pas apparaître (l'alarme se déclenche quand
+  même).
+- Les caméras demandent que Home Assistant soit sur le réseau de la Freebox.
 
 ## Désinstallation
 
-1. **Paramètres → Appareils et services → Freebox Home → ⋮ → Supprimer**.
-2. Dans Freebox OS, **Paramètres de la Freebox → Gestion des accès →
-   Applications**, retirez Home Assistant.
-3. Retirez le dépôt de HACS (ou supprimez
-   `config/custom_components/freebox_home/`), puis redémarrez Home Assistant.
+Supprimez **Freebox Home** dans **Appareils et services**, retirez Home
+Assistant des applications de Freebox OS, puis retirez le dépôt de HACS et
+redémarrez Home Assistant.
 
 ## Contribuer, crédits et licence
 
-Depuis la 3.4, l'intégration parle directement à la Freebox, sans bibliothèque
-externe ([détails techniques](api/README.md)).
-
-Signalements, traductions et code sont les bienvenus : voir
-[CONTRIBUTING.md](CONTRIBUTING.md) (en anglais), qui décrit aussi
-l'organisation du code. L'intégration atteint le niveau platine de l'[échelle de
-qualité](quality_scale.yaml) de Home Assistant, et chaque ligne de code est
-testée.
-
-Fondée sur l'intégration Freebox de Home Assistant, étendue à Freebox Home.
-Mainteneurs : [@hacf-fr](https://github.com/hacf-fr),
+Voir [CONTRIBUTING.md](CONTRIBUTING.md) (en anglais). Fondée sur l'intégration
+Freebox de Home Assistant. Mainteneurs : [@hacf-fr](https://github.com/hacf-fr),
 [@Quentame](https://github.com/Quentame) et
-[@echauvet](https://github.com/echauvet). Publiée sous
-[licence Apache 2.0](LICENSE).
+[@echauvet](https://github.com/echauvet). [Licence Apache 2.0](LICENSE).
 
 <sub>Freebox est une marque de Free SAS. Ce projet n'est ni affilié à Free ni
 approuvé par Free ; les illustrations sont dessinées pour ce README.</sub>
