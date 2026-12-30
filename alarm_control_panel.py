@@ -19,7 +19,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .box.router import FreeboxConfigEntry, FreeboxRouter
 from .const import DOMAIN, FreeboxHomeCategory
 from .entity import FreeboxHomeEntity, async_add_node_entities
-from .logic.nodes import alarm_state as freebox_alarm_state, find_endpoint_id
+from .logic.nodes import (
+    alarm_state as freebox_alarm_state,
+    direct_endpoint_id,
+    find_endpoint_id,
+)
 
 # Requests are serialised by the router: no limit needed here.
 PARALLEL_UPDATES = 0
@@ -60,7 +64,7 @@ class FreeboxAlarm(FreeboxHomeEntity, AlarmControlPanelEntity):
         self._command_arm_away = find_endpoint_id(endpoints, "slot", "alarm1")
         self._command_arm_home = find_endpoint_id(endpoints, "slot", "alarm2")
         self._command_disarm = find_endpoint_id(endpoints, "slot", "off")
-        self._command_state = find_endpoint_id(endpoints, "signal", "state")
+        self._command_state = direct_endpoint_id(node)
 
         features = AlarmControlPanelEntityFeature(0)
         if self._command_arm_away is not None:

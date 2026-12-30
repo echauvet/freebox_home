@@ -30,22 +30,20 @@ HOME_EVENT_CANDIDATES: tuple[str, ...] = (
 # ------------------------------------------------------- polling intervals (s)
 # Defaults of the polling options (bounds in validation.py).
 
-# Home nodes: one request for the whole list (plus the alarm detail).
+# Home nodes: one request for the whole list (plus the alarm state).
 HOME_INTERVAL_ALARM = 10  # alarm sensors present: motion, door
-HOME_INTERVAL_IDLE = 60  # only shutters and the like
+HOME_INTERVAL_IDLE = 60  # alarm disarmed, or only shutters and the like
 HOME_INTERVAL_PUSHED = 300  # the box pushes home events: safety net only
-# The alarm state is read from the alarm node detail: one more request, made
-# at most this often, and at once when a sensor of the alarm changes.
-ALARM_DETAIL_INTERVAL = 60
-# Covers with a position: one is read directly (one request) this often, in
-# turn, as the node list may miss the moves made with a remote.
-COVER_READ_INTERVAL = 30
+# The alarm state is unreliable in that list: one more request reads it, made
+# at most this often, and at once when a sensor of the alarm changes. Below
+# HOME_INTERVAL_IDLE: a poll a little early must not skip it.
+ALARM_STATE_INTERVAL = 50
 # LAN hosts
 HOSTS_INTERVAL = 30
 HOSTS_INTERVAL_PUSHED = 600  # presence is pushed: full list as a safety net
 # Router
-SYSTEM_INTERVAL = 120  # temperatures, fans, connection, reachability of the box
-LAN_PORTS_INTERVAL = 120  # switch ports, plus the traffic of the watched ones
+SYSTEM_INTERVAL = 600  # temperatures, fans, connection, reachability of the box
+LAN_PORTS_INTERVAL = 600  # switch ports, plus the traffic of the watched ones
 CALLS_INTERVAL = 300
 WIFI_INTERVAL = 300
 STORAGE_INTERVAL = 1800
@@ -75,16 +73,19 @@ RECONNECT_MAX = 300
 
 
 def home_interval(
-    categories: Iterable[Any], home_pushed: bool, base: int = HOME_INTERVAL_ALARM
+    categories: Iterable[Any],
+    home_pushed: bool,
+    base: int = HOME_INTERVAL_ALARM,
+    disarmed: bool = False,
 ) -> int:
     """Return the polling interval of the home nodes list.
 
-    ``base`` (user option) applies with alarm sensors; slower without them or
-    when home events are pushed, never faster than ``base``.
+    ``base`` (user option) applies with alarm sensors; slower without them, while
+    the alarm is ``disarmed`` or home events are pushed, never faster than ``base``.
     """
     if home_pushed:
         return max(base, HOME_INTERVAL_PUSHED)
-    if any(category in ALARM_CATEGORIES for category in categories):
+    if not disarmed and any(category in ALARM_CATEGORIES for category in categories):
         return base
     return max(base, HOME_INTERVAL_IDLE)
 

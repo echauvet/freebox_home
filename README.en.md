@@ -107,6 +107,10 @@ You need Home Assistant 2026.9 or later.
 
 \* Disabled at first: the box is only asked about those you enable.
 
+The box is asked as little as possible: every 10 seconds while the alarm is
+armed, every minute otherwise. To read a shutter or a sensor at once, use the
+`homeassistant.update_entity` action.
+
 ## Options
 
 **Settings → Devices & services → Freebox Home → Configure**: alarm code,
@@ -215,8 +219,9 @@ versions.
 ## Known limitations
 
 - **io-homecontrol shutter moved by its remote**: its position may stay wrong,
-  as the Freebox does not always report these moves. Do not rely on it in an
-  automation.
+  as the Freebox does not always report these moves. Read it again with
+  `homeassistant.update_entity`, and do not rely on it in an automation.
+- With the alarm disarmed, a door or a motion can take a minute to show.
 - An alarm armed or disarmed outside Home Assistant can take a minute to show;
   it has no "night" mode.
 - A very short motion may not show (the alarm still goes off).

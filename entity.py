@@ -251,6 +251,11 @@ class FreeboxHomeEntity(FreeboxEntity):
         )
         self._async_sync_device_name()
 
+    async def async_update(self) -> None:
+        """Read the node now: only on demand (homeassistant.update_entity)."""
+        if self.available:
+            await self._router.home.async_refresh_node(self._node_id, follow=True)
+
     @callback
     def _async_sync_device_name(self) -> None:
         """Give the device the node's label (``name_by_user`` still wins)."""

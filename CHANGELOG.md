@@ -12,12 +12,20 @@ and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A cover moved by a remote or the Freebox app is followed as soon as a poll
   finds it between its end stops: its position is then refreshed every few
   seconds until it stops, as after a command from Home Assistant.
-- On trial: the position of the covers is also read directly from the box, one
-  cover every 30 seconds in turn, as the node list may miss the moves made with
-  a remote. The log tells when both differ.
+- The position of a cover is read directly from the box, as the alarm state is:
+  after a command, while a move seen by a poll lasts, or on demand. The rest of
+  the time the box is not asked about it.
+- The `homeassistant.update_entity` action reads a home device at once.
 - Repair alert when the box reports a false position for an io-homecontrol
   cover: rebooting the box is advised, never done for this. It goes away once
   such a cover really moves.
+
+### Changed
+
+- Gentler on the box, about four times fewer requests while the alarm is
+  disarmed: home devices are then read every 60 seconds instead of 10. The box
+  state and the LAN ports are read every 10 minutes instead of 2 by default.
+  For the alarm, only its state is read, no longer its whole node as well.
 
 ### Fixed
 

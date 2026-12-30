@@ -172,11 +172,21 @@ def position_reached(current: int | None, target: int, tolerance: int = 1) -> bo
     return current is not None and abs(current - target) <= tolerance
 
 
-def position_endpoint_id(node: Node | None) -> int | None:
-    """Id of the reported position of a cover node, None for other nodes."""
-    if not node or node.get("category") not in POSITION_COVER_CATEGORIES:
+def direct_endpoint_id(node: Node | None) -> int | None:
+    """Id of the value to read directly, as the nodes are unreliable about it.
+
+    The position of a cover, the state of an alarm (declared by its type, not
+    always shown); None for other nodes.
+    """
+    if not node:
         return None
-    return find_endpoint_id(node.get("show_endpoints"), "signal", "position_set")
+    if node.get("category") == "alarm":
+        return find_endpoint_id(
+            (node.get("type") or {}).get("endpoints"), "signal", "state"
+        )
+    if node.get("category") in POSITION_COVER_CATEGORIES:
+        return find_endpoint_id(node.get("show_endpoints"), "signal", "position_set")
+    return None
 
 
 def cover_position(node: Node | None) -> int | None:

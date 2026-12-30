@@ -25,19 +25,17 @@ from custom_components.freebox_home.logic.nodes import (
     Reaction,
     alarm_state,
     cover_position,
+    direct_endpoint_id,
     endpoint_value,
-    find_endpoint_id,
     is_io_homecontrol,
     node_label,
     node_signature,
-    position_endpoint_id,
     signal_values,
     with_signal_value,
 )
 from custom_components.freebox_home.logic.polling import (
     ALARM_CATEGORIES,
-    ALARM_DETAIL_INTERVAL,
-    COVER_READ_INTERVAL,
+    ALARM_STATE_INTERVAL,
     HOME_FAILURES_UNAVAILABLE,
     HOME_VALUE_EVENT,
     PERMISSIONS_RECHECK_INTERVAL,
@@ -123,16 +121,10 @@ class FreeboxHome:
         self._node_event_pending: set[int] = set()
         # A home endpoint value change was pushed on the current connection
         self._event_seen = False
-        # Monotonic time of the last alarm node detail fetch
-        self._alarm_detail_at: float | None = None
-        # Failed readings in a row of the detail of an alarm node
-        self._detail_failures: dict[int, int] = {}
-        # Covers read directly: time of the last read (of any, of each), last raw
-        # value, and those seen moving, read at each poll until they are still
-        self._cover_read_at: float | None = None
-        self._covers_read_at: dict[int, float] = {}
-        self._covers_read: dict[int, Any] = {}
-        self._covers_moving: set[int] = set()
+        # Monotonic time of the last reading of the alarm state
+        self._alarm_read_at: float | None = None
+        # Failed readings in a row of the state of an alarm
+        self._alarm_failures: dict[int, int] = {}
         # Oddities already logged (refused reads, unknown alarm states)
         self._logged: set[tuple[Any, ...]] = set()
         # Monotonic time of the last permission check, while 'home' is missing
@@ -146,7 +138,17 @@ class FreeboxHome:
             (node.get("category") for node in self.nodes.values()),
             self.pushed(events_connected),
             configured,
+            self._disarmed(),
         )
+
+    def _disarmed(self) -> bool:
+        """True when the box has an alarm, known to be disarmed."""
+        states = [
+            alarm_state(endpoint_value(node, direct_endpoint_id(node)))
+            for node in self.nodes.values()
+            if node.get("category") == FreeboxHomeCategory.ALARM
+        ]
+        return bool(states) and all(state == "disarmed" for state in states)
 
     def pushed(self, events_connected: bool) -> bool:
         """True while the box pushes home automation events."""
@@ -162,7 +164,7 @@ class FreeboxHome:
         return (
             self.available
             and node_id in self.present_node_ids
-            and self._detail_failures.get(node_id, 0) < HOME_FAILURES_UNAVAILABLE
+            and self._alarm_failures.get(node_id, 0) < HOME_FAILURES_UNAVAILABLE
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -199,8 +201,7 @@ class FreeboxHome:
             _LOGGER.info("Home nodes of %s available again", self._host)
             self._failures = 0
         alarm_sensor_changed = self._merge_nodes(nodes)
-        await self._refresh_alarm_detail(force=alarm_sensor_changed)
-        await self._read_a_cover()
+        await self._refresh_alarm(force=alarm_sensor_changed)
 
     async def _permission_granted(self) -> bool:
         """Check the 'home' permission until granted (once a minute at most)."""
@@ -235,97 +236,32 @@ class FreeboxHome:
             position = cover_position(node)
             listed_move = self._listed_positions.get(node_id, position) != position
             self._listed_positions[node_id] = position
-            # A node being fast-refreshed holds fresher data (from its detail)
-            # than the list: do not move it back.
+            # A node being fast-refreshed holds fresher data than the
+            # list: do not move it back.
             if node_id in self._fast_refresh_tasks:
                 continue
             previous = self.nodes.get(node_id)
             category = node.get("category")
-            if previous is not None and category == FreeboxHomeCategory.ALARM:
-                # Keep the state read from the detail until it is fetched again.
-                self.nodes[node_id] = {**node, **previous}
-                continue
+            alarm = category == FreeboxHomeCategory.ALARM
+            direct_id = direct_endpoint_id(node)
+            if previous is not None and direct_id is not None:
+                # Read directly since: the list is wrong about the alarm, and
+                # late on a cover as long as it repeats the same position.
+                known = endpoint_value(previous, direct_id)
+                if alarm or (not listed_move and known is not None):
+                    node = with_signal_value(node, direct_id, known)
             if (
                 previous is not None
+                and not alarm
                 and category in ALARM_CATEGORIES
                 and node_signature(node) != node_signature(previous)
             ):
                 alarm_sensor_changed = True
-            if previous is not None and not listed_move:
-                node = self._keep_position(node, previous)
             self.nodes[node_id] = node
             if listed_move:
                 self._follow_outside_move(node_id, node, previous)
         self.present_node_ids = present
         return alarm_sensor_changed
-
-    @staticmethod
-    def _keep_position(
-        node: dict[str, Any], previous: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Keep the known position while the list repeats its own.
-
-        It was read since, from the node detail or directly: the list is late.
-        """
-        if cover_position(previous) in (None, cover_position(node)):
-            return node
-        endpoint_id = position_endpoint_id(node)
-        if endpoint_id is None:
-            return node
-        return with_signal_value(
-            node, endpoint_id, endpoint_value(previous, endpoint_id)
-        )
-
-    async def _read_a_cover(self) -> None:
-        """Read the position of one cover directly, in turn.
-
-        The node list may miss the moves made with a remote. One seen moving goes
-        first, at each poll, until its position no longer changes.
-        """
-        covers = [
-            node_id
-            for node_id in self.present_node_ids
-            if node_id not in self._fast_refresh_tasks
-            and position_endpoint_id(self.nodes.get(node_id)) is not None
-        ]
-        moving = [node_id for node_id in covers if node_id in self._covers_moving]
-        now, last = time.monotonic(), self._cover_read_at
-        if not covers or (
-            not moving and last is not None and now - last < COVER_READ_INTERVAL
-        ):
-            return
-        node_id = min(moving or covers, key=lambda i: self._covers_read_at.get(i, 0))
-        self._cover_read_at = self._covers_read_at[node_id] = now
-        try:
-            await self._read_cover(node_id)
-        except FREEBOX_ERRORS as err:
-            _LOGGER.debug("Error reading cover %s: %s", node_id, error_text(err))
-
-    async def _read_cover(self, node_id: int) -> None:
-        """Read one position directly, or the node detail if the box refuses."""
-        node = self.nodes[node_id]
-        endpoint_id = position_endpoint_id(node)
-        assert endpoint_id is not None
-        value = await self._read_endpoint(node_id, endpoint_id)
-        if value is None:
-            self._covers_moving.discard(node_id)
-            await self._fetch_node(node_id)
-            return
-        if value == self._covers_read.get(node_id):
-            self._covers_moving.discard(node_id)
-        self._covers_read[node_id] = value
-        known = cover_position(node)
-        read = with_signal_value(node, endpoint_id, value)
-        if cover_position(read) == known:
-            return
-        _LOGGER.info(
-            "Cover %s: %s %% read directly, %s %% known from the node",
-            node_label(node),
-            cover_position(read),
-            known,
-        )
-        self._covers_moving.add(node_id)
-        self.nodes[node_id] = read
 
     async def _read_endpoint(self, node_id: int, endpoint_id: int) -> Any:
         """Value of one endpoint, read directly; None when the box refuses."""
@@ -353,24 +289,20 @@ class FreeboxHome:
         """Follow a cover moved by a remote or the Freebox app, if still between ends.
 
         From the list, the caller checked that the position changed *in the list*:
-        a list late on the node detail must not start one fast refresh after another.
+        a late list must not start one fast refresh after another.
         """
         position, known = cover_position(node), cover_position(previous)
         if position is None or known in (None, position) or not 0 < position < 100:
             return
-        self._covers_moving.add(node_id)  # its detail may stop short of the end
         self.start_fast_refresh(node_id, initial_signature=node_signature(previous))
 
-    async def _refresh_alarm_detail(self, force: bool) -> None:
-        """Read the alarm state from its node detail; spared on most polls.
-
-        Earlier versions found the list unreliable for the alarm state.
-        """
+    async def _refresh_alarm(self, force: bool) -> None:
+        """Read the alarm state, once a minute, or now with ``force``."""
         now = time.monotonic()
-        last = self._alarm_detail_at
-        if not force and last is not None and now - last < ALARM_DETAIL_INTERVAL:
+        last = self._alarm_read_at
+        if not force and last is not None and now - last < ALARM_STATE_INTERVAL:
             return
-        self._alarm_detail_at = now
+        self._alarm_read_at = now
         for node_id, node in list(self.nodes.items()):
             if (
                 node_id in self.present_node_ids
@@ -379,8 +311,8 @@ class FreeboxHome:
                 try:
                     await self._fetch_node(node_id)
                 except FREEBOX_ERRORS as err:
-                    failures = self._detail_failures.get(node_id, 0) + 1
-                    self._detail_failures[node_id] = failures
+                    failures = self._alarm_failures.get(node_id, 0) + 1
+                    self._alarm_failures[node_id] = failures
                     _LOGGER.log(
                         logging.WARNING if failures == 1 else logging.DEBUG,
                         "Error reading the alarm %s: %s",
@@ -453,39 +385,37 @@ class FreeboxHome:
     # ------------------------------------------------------ per-node refreshing
 
     async def _fetch_node(self, node_id: int) -> None:
-        """Fetch one node and merge it into :attr:`nodes`."""
-        detail = await self._api.home.get_home_node(node_id)
-        if detail:
-            node = {**self.nodes.get(node_id, {}), **detail}
-            if node.get("category") == FreeboxHomeCategory.ALARM:
-                node = await self._with_alarm_state(node_id, node)
-            self.nodes[node_id] = node
-        if self._detail_failures.pop(node_id, 0):
-            _LOGGER.info("Alarm of %s readable again", self._host)
+        """Read one node: only its main value for a cover or an alarm.
 
-    async def _with_alarm_state(
-        self, node_id: int, node: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Add the alarm state, read directly when the node does not hold it."""
-        endpoint_id = find_endpoint_id(
-            (node.get("type") or {}).get("endpoints"), "signal", "state"
-        )
-        if endpoint_id is None:
-            self._log_once("The alarm %s has no state endpoint", node_label(node))
-            return node
-        if not (value := endpoint_value(node, endpoint_id)):
+        The box may leave this value out of the nodes, or not keep it up to date
+        there. The node detail is read for the others, or if the box refuses.
+        """
+        node = self.nodes.get(node_id, {})
+        endpoint_id = direct_endpoint_id(node)
+        value = None
+        if endpoint_id is not None:
             value = await self._read_endpoint(node_id, endpoint_id)
+        if value is None:
+            detail = await self._api.home.get_home_node(node_id)
+            node = {**node, **(detail or {})}
+        elif endpoint_id is not None:
             node = with_signal_value(node, endpoint_id, value)
-        if alarm_state(value) is None:
-            self._log_once("Unknown state of the alarm %s: %r", node_label(node), value)
-        return node
+        self.nodes[node_id] = node
+        if node.get("category") == FreeboxHomeCategory.ALARM:
+            state = endpoint_value(node, endpoint_id)
+            if alarm_state(state) is None:
+                self._log_once(
+                    "Unknown state of the alarm %s: %r", node_label(node), state
+                )
+            if self._alarm_failures.pop(node_id, 0):
+                _LOGGER.info("Alarm of %s readable again", self._host)
 
     async def async_refresh_node(self, node_id: int, follow: bool = False) -> bool:
         """Fetch one node now, notify its entities if it changed; False on error.
 
         ``follow``: a cover found moving is then followed until it stops.
         """
-        before = node_signature(self.nodes.get(node_id))
+        before, disarmed = node_signature(self.nodes.get(node_id)), self._disarmed()
         try:
             async with self._api_lock:
                 previous = self.nodes.get(node_id)
@@ -499,6 +429,8 @@ class FreeboxHome:
         if follow and node_id not in self._fast_refresh_tasks:
             # Before publishing: the cover shows its travel while it is followed
             self._follow_outside_move(node_id, self.nodes[node_id], previous)
+        if disarmed and not self._disarmed():
+            self._router.wake_group("home")  # sensors are now read more often
         if node_signature(self.nodes.get(node_id)) != before:
             self._signals.publish(node_topic(node_id))
         return True

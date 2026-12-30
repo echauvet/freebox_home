@@ -108,6 +108,10 @@ utilisez `api_domain` comme hôte et `https_port` comme port.
 \* Désactivées au départ : la box n'est interrogée que pour celles que vous
 activez.
 
+La box est interrogée le moins possible : toutes les 10 secondes quand l'alarme
+est armée, chaque minute sinon. Pour relire un volet ou un détecteur tout de
+suite, utilisez l'action `homeassistant.update_entity`.
+
 ## Options
 
 **Paramètres → Appareils et services → Freebox Home → Configurer** : code
@@ -218,8 +222,11 @@ de Home Assistant et de l'intégration.
 ## Limites connues
 
 - **Volet io-homecontrol actionné par sa télécommande** : sa position peut
-  rester fausse, car la Freebox ne signale pas toujours ces mouvements. Ne vous
-  y fiez pas dans une automatisation.
+  rester fausse, car la Freebox ne signale pas toujours ces mouvements.
+  Relisez-la avec `homeassistant.update_entity`, et ne vous y fiez pas dans une
+  automatisation.
+- Alarme désarmée, une porte ou un mouvement peut mettre une minute à
+  s'afficher.
 - Une alarme armée ou désarmée hors de Home Assistant peut mettre une minute à
   s'afficher ; elle n'a pas de mode « nuit ».
 - Un mouvement très bref peut ne pas apparaître (l'alarme se déclenche quand

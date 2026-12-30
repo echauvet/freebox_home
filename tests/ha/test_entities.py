@@ -304,11 +304,11 @@ async def test_alarm_without_code(
 
     router = init_integration.runtime_data
     _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "alarm1_armed"
-    router.home._alarm_detail_at = None  # the alarm detail is due
+    router.home._alarm_read_at = None  # the alarm state is due
     await async_poll(hass, init_integration, "home")
     assert hass.states.get(entity_id).state == AlarmControlPanelState.ARMED_AWAY
     _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "unexpected"
-    router.home._alarm_detail_at = None
+    router.home._alarm_read_at = None
     await async_poll(hass, init_integration, "home")
     assert hass.states.get(entity_id).state == STATE_UNKNOWN
 

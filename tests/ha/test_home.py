@@ -10,15 +10,19 @@ import time
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 from custom_components.freebox_home.api import HttpRequestError
 from custom_components.freebox_home.const import DOMAIN
 from custom_components.freebox_home.logic.nodes import Reaction, node_signature
 from custom_components.freebox_home.logic.polling import (
-    ALARM_DETAIL_INTERVAL,
+    ALARM_STATE_INTERVAL,
     HOME_FAILURES_UNAVAILABLE,
+    HOME_INTERVAL_ALARM,
+    HOME_INTERVAL_IDLE,
     HOME_VALUE_EVENT,
     PERMISSIONS_RECHECK_INTERVAL,
 )
+from custom_components.freebox_home.logic.pubsub import node_topic
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -29,12 +33,14 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
 from .conftest import async_poll
 from .const import (
     ALARM_ID,
     BASIC_SHUTTER_ID,
+    DWS_ID,
     MAC,
     OPENER_ID,
     PIR_ID,
@@ -131,30 +137,32 @@ async def test_home_events(
     assert not router.home_pushed
 
 
-async def test_alarm_detail_spared(
+async def test_alarm_state_spared(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
-    """The alarm detail is fetched at most every 30 s, or when a sensor changes."""
+    """The alarm state is read once a minute, or when a sensor changes."""
     router = init_integration.runtime_data
+    read = mock_api.home.get_home_endpoint_value
     alarm = "alarm_control_panel.alarme"
-    mock_api.home.get_home_node.reset_mock()
+    read.reset_mock()
     # The list says "armed": not trusted for the alarm state.
     _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "alarm1_armed"
     await async_poll(hass, init_integration, "home")
-    mock_api.home.get_home_node.assert_not_awaited()
+    read.assert_not_awaited()
     assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
 
-    # A sensor of the alarm changes: the detail is fetched at once.
+    # A sensor of the alarm changes: its state is read at once.
     _node(mock_api, PIR_ID)["show_endpoints"][0]["value"] = False
     await async_poll(hass, init_integration, "home")
-    mock_api.home.get_home_node.assert_awaited_once_with(ALARM_ID)
+    read.assert_awaited_once_with(ALARM_ID, 5)
     assert hass.states.get(alarm).state == AlarmControlPanelState.ARMED_AWAY
 
-    # 30 s later, without any change: fetched again.
-    mock_api.home.get_home_node.reset_mock()
-    router.home._alarm_detail_at -= ALARM_DETAIL_INTERVAL
+    # A minute later, without any change: read again.
+    read.reset_mock()
+    router.home._alarm_read_at -= ALARM_STATE_INTERVAL
     await async_poll(hass, init_integration, "home")
-    mock_api.home.get_home_node.assert_awaited_once_with(ALARM_ID)
+    read.assert_awaited_once_with(ALARM_ID, 5)
+    mock_api.home.get_home_node.assert_not_awaited()  # its detail is not needed
 
 
 async def test_node_refresh_errors(
@@ -270,6 +278,7 @@ async def test_outside_move_followed(
 
     # The detail is ahead of the list, which stays late: no refresh loop
     home.nodes[SHUTTER_ID]["show_endpoints"][0]["value"] = 50
+    init_integration.runtime_data.signals.publish(node_topic(SHUTTER_ID))
     await async_poll(hass, init_integration, "home")
     assert home.fast_refresh_node_ids == []
     assert hass.states.get("cover.cuisine").state == "open"
@@ -471,7 +480,7 @@ async def test_silent_box_is_no_io_failure(
     """Without an answer about the node, nothing is said of io-homecontrol."""
     router = init_integration.runtime_data
     router.options = replace(router.options, temp_refresh_duration=0)
-    mock_api.home.get_home_node.side_effect = TimeoutError
+    mock_api.home.get_home_endpoint_value.side_effect = TimeoutError
     record = AsyncMock()
     with (
         patch.object(router.home, "_record_io_command", record),
@@ -497,8 +506,10 @@ async def test_alarm_state_read_directly(
     read = mock_api.home.get_home_endpoint_value
     read.side_effect = None
 
+    home.nodes.pop(ALARM_ID)  # as at startup: never seen with its state
     read.return_value = {"value": "alarm2_armed"}
-    await home.async_refresh_node(ALARM_ID)
+    home._alarm_read_at = None
+    await async_poll(hass, init_integration, "home")
     read.assert_awaited_with(ALARM_ID, 5)
     assert hass.states.get(alarm).state == AlarmControlPanelState.ARMED_HOME
 
@@ -512,13 +523,22 @@ async def test_alarm_state_read_directly(
     await home.async_refresh_node(ALARM_ID)
     await home.async_refresh_node(ALARM_ID)
     assert caplog.text.count("refuses to read endpoint 5") == 1
-
-    node["type"]["endpoints"] = []
+    # Refused, but the node detail holds it
+    node["show_endpoints"].append(
+        {"id": 5, "name": "state", "ep_type": "signal", "value": "alarm1_armed"}
+    )
     await home.async_refresh_node(ALARM_ID)
-    assert "has no state endpoint" in caplog.text
+    assert hass.states.get(alarm).state == AlarmControlPanelState.ARMED_AWAY
+
+    # No such endpoint: nothing to read directly
+    node["type"]["endpoints"] = []
+    await async_poll(hass, init_integration, "home")
+    read.reset_mock()
+    await home.async_refresh_node(ALARM_ID)
+    read.assert_not_awaited()
 
 
-async def test_alarm_detail_failures(
+async def test_alarm_failures(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     mock_api: MagicMock,
@@ -527,71 +547,91 @@ async def test_alarm_detail_failures(
     """An alarm that cannot be read does not keep its last state for ever."""
     home = init_integration.runtime_data.home
     alarm = "alarm_control_panel.alarme"
-    detail = mock_api.home.get_home_node.side_effect
-    mock_api.home.get_home_node.side_effect = HttpRequestError("internal")
+    read = mock_api.home.get_home_endpoint_value.side_effect
+    mock_api.home.get_home_endpoint_value.side_effect = aiohttp.ClientError
     for _ in range(HOME_FAILURES_UNAVAILABLE):
         assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
-        home._alarm_detail_at = None
+        home._alarm_read_at = None
         await async_poll(hass, init_integration, "home")
     assert hass.states.get(alarm).state == STATE_UNAVAILABLE
     warnings = [r for r in caplog.records if "reading the alarm" in r.message]
     assert [r.levelname for r in warnings].count("WARNING") == 1
 
-    mock_api.home.get_home_node.side_effect = detail
-    home._alarm_detail_at = None
+    mock_api.home.get_home_endpoint_value.side_effect = read
+    home._alarm_read_at = None
     await async_poll(hass, init_integration, "home")
     assert hass.states.get(alarm).state == AlarmControlPanelState.DISARMED
 
 
-async def test_cover_read_directly(
+async def _update_entity(hass: HomeAssistant, entity_id: str) -> None:
+    await async_setup_component(hass, "homeassistant", {})
+    await hass.services.async_call(
+        "homeassistant", "update_entity", {"entity_id": entity_id}, blocking=True
+    )
+
+
+async def test_read_on_demand(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
-    """A move the node list misses is found by reading the covers in turn."""
-    home = init_integration.runtime_data.home
+    """Covers are read directly when asked, and only then; others by their node."""
     read = mock_api.home.get_home_endpoint_value
     read.side_effect = None
     read.return_value = {"value": 100}
-    home._covers_read_at = {OPENER_ID: time.monotonic()}  # the shutter is next
-
     read.reset_mock()
     await async_poll(hass, init_integration, "home")
-    read.assert_not_awaited()  # not at every poll
+    read.assert_not_awaited()
 
-    home._cover_read_at = None
-    await async_poll(hass, init_integration, "home")
+    await _update_entity(hass, "cover.cuisine")
     read.assert_awaited_once_with(SHUTTER_ID, 1)
     assert hass.states.get("cover.cuisine").state == "closed"
-
-    # Seen moving: read at the next poll, then left alone once still. The list
-    # keeps its old position meanwhile, and does not bring it back.
+    # The list keeps its old position, and does not bring it back
     await async_poll(hass, init_integration, "home")
-    await async_poll(hass, init_integration, "home")
-    assert read.await_count == 2
     assert hass.states.get("cover.cuisine").state == "closed"
-
     # The list moves again: it is right
     _node(mock_api, SHUTTER_ID)["show_endpoints"][0]["value"] = 0
     await async_poll(hass, init_integration, "home")
     assert hass.states.get("cover.cuisine").attributes["current_position"] == 100
 
+    mock_api.home.get_home_node.reset_mock()
+    await _update_entity(hass, "binary_sensor.porte")
+    mock_api.home.get_home_node.assert_awaited_once_with(DWS_ID)
 
-async def test_cover_direct_read_refused(
+    # Nothing is asked of a box that is down
+    init_integration.runtime_data.home.present_node_ids = set()
+    read.reset_mock()
+    await _update_entity(hass, "cover.cuisine")
+    read.assert_not_awaited()
+
+
+async def test_direct_read_refused(
     hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
 ) -> None:
     """The node detail is read instead; without any answer, nothing changes."""
-    home = init_integration.runtime_data.home
     read = mock_api.home.get_home_endpoint_value
     read.side_effect = HttpRequestError("nope")
-    home._cover_read_at, home._covers_read_at = None, {OPENER_ID: time.monotonic()}
     mock_api.home.get_home_node.reset_mock()
-    await async_poll(hass, init_integration, "home")
+    await _update_entity(hass, "cover.cuisine")
     mock_api.home.get_home_node.assert_awaited_once_with(SHUTTER_ID)
 
     read.side_effect = TimeoutError
-    home._cover_read_at = None
+    position = hass.states.get("cover.cuisine").attributes["current_position"]
+    await _update_entity(hass, "cover.cuisine")
     state = hass.states.get("cover.cuisine")
-    await async_poll(hass, init_integration, "home")
-    assert hass.states.get("cover.cuisine") == state
+    assert state.attributes["current_position"] == position
+
+
+async def test_polled_faster_once_armed(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_api: MagicMock
+) -> None:
+    """Sensors are read every minute while disarmed, and at once when arming."""
+    router = init_integration.runtime_data
+    assert router.poll_intervals["home"] == HOME_INTERVAL_IDLE
+    _node(mock_api, ALARM_ID)["show_endpoints"][4]["value"] = "alarm1_arming"
+    mock_api.home.get_home_nodes.reset_mock()
+    await router.home.async_refresh_node(ALARM_ID)
+    assert router.poll_intervals["home"] == HOME_INTERVAL_ALARM
+    await async_poll(hass, init_integration)
+    mock_api.home.get_home_nodes.assert_awaited_once()
 
 
 async def test_cover_endpoint_gone(

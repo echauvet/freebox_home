@@ -84,10 +84,10 @@
               "poll_players_interval": "Freebox Players"
             },
             "data_description": {
-              "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 10). Without alarm devices, or while the box pushes home events, polled every 60 s or 5 min at least.",
+              "poll_home_interval": "Alarm, sensors, keyfobs, shutters (2-300 s, default 10) while the alarm is armed. Every 60 s at most while it is disarmed or without alarm devices, every 5 min while the box pushes home events.",
               "poll_hosts_interval": "Presence of the devices on the network (10-600 s, default 30). While the box pushes presence, every 10 min at least.",
-              "poll_system_interval": "Temperatures, fans, connection, and detection of an unreachable box (15-600 s, default 120).",
-              "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 120).",
+              "poll_system_interval": "Temperatures, fans, connection, and detection of an unreachable box (15-600 s, default 600).",
+              "poll_lan_ports_interval": "Link, speed and traffic of the LAN ports (15-600 s, default 600).",
               "poll_calls_interval": "Missed calls (60-3600 s, default 300).",
               "poll_wifi_interval": "Wi-Fi state (60-3600 s, default 300).",
               "poll_storage_interval": "Disk free space and RAID state (300-86400 s, default 1800).",

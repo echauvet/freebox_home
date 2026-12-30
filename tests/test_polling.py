@@ -50,6 +50,9 @@ class TestIntervals:
         assert home_interval(["pir"], False, 10) == 10
         assert home_interval([], False, 10) == HOME_INTERVAL_IDLE
         assert home_interval([], False, 120) == 120
+        # Alarm disarmed: relaxed, never faster than the option
+        assert home_interval(["pir"], False, 10, True) == HOME_INTERVAL_IDLE
+        assert home_interval(["pir"], False, 120, True) == 120
         assert home_interval(["pir"], True, 10) == HOME_INTERVAL_PUSHED
         assert home_interval(["pir"], True, 300) == 300
 
